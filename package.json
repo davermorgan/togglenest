@@ -10,6 +10,6 @@
     "lint:api": "redocly lint"
   },
   "devDependencies": {
-    "@redocly/cli": "2.89.0"
+    "@redocly/cli": "2.91.0"
   }
 }
