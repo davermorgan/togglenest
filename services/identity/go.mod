@@ -10,7 +10,7 @@ require (
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/google/uuid v1.6.0
 	github.com/oapi-codegen/runtime v1.10.0
-	go.mongodb.org/mongo-driver/v2 v2.10.2
+	go.mongodb.org/mongo-driver/v2 v2.11.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/metric v1.48.0
 )
