@@ -1,0 +1,15 @@
+{
+  "name": "togglenest",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev": "pnpm --filter @togglenest/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint:api": "redocly lint"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.89.0"
+  }
+}

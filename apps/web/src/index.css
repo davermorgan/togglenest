@@ -1,0 +1,17 @@
+/*
+ * Cascade layers, lowest priority first. PrimeReact's theme goes after
+ * Tailwind's reset (`base`), so the reset doesn't strip its borders, and
+ * before `utilities`, so Tailwind classes can still adjust components (ADR 0008).
+ */
+@layer theme, base, primereact, components, utilities;
+
+@import "@fontsource-variable/inter";
+@import "primereact/resources/themes/lara-light-teal/theme.css" layer(primereact);
+@import "primeicons/primeicons.css";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #13201f;
+  --color-paper: #f7faf9;
+}

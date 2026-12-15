@@ -1,0 +1,352 @@
+openapi: 3.0.3
+info:
+  title: Togglenest identity API
+  version: 0.1.0
+  description: |
+    Accounts, the organisations they belong to, and the invite codes that let
+    people join while sign-up is by invitation (ADR 0006).
+
+    Signing in is the identity provider's job: any OpenID Connect provider.
+    An account is the caller's `sub` once they've joined: the gateway passes
+    it on as `X-User-Id`, which isn't part of this spec. Signing in doesn't
+    make an account: joining does (`POST /me`), with an invite code unless
+    the deployment allows open sign-up.
+
+    Every account gets an organisation of its own when it joins. Projects and
+    flags belong to organisations (the flags API), so a team can share them
+    once members can be added.
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /identity
+security:
+  - bearerAuth: []
+tags:
+  - name: accounts
+    description: The caller's own account, and joining.
+  - name: organisations
+    description: The organisations accounts belong to, which own projects and flags.
+  - name: invite-codes
+    description: Codes that let people join while sign-up is by invitation.
+paths:
+  /me:
+    get:
+      operationId: getMe
+      tags: [accounts]
+      summary: The caller's account, with the organisations they belong to
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The caller hasn't joined yet (`not_joined`): `POST /me` to join."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      operationId: join
+      tags: [accounts]
+      summary: Join, making the caller's account and its organisation
+      description: |
+        Needs an unused invite code that hasn't expired, unless sign-up is
+        open on this deployment or the caller is one of its operators. The
+        code is used up when the account is made.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinRequest"
+      responses:
+        "201":
+          description: Joined
+          headers:
+            Location:
+              schema:
+                type: string
+              description: /identity/me
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: |
+            `invite_required`: sign-up is by invitation and no code was
+            given. `invite_invalid`: there's no such code, or it's used or
+            expired.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "The caller has already joined (`already_joined`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /organisations/{organisationId}/membership:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+    get:
+      operationId: getMembership
+      tags: [organisations]
+      summary: The caller's membership of an organisation
+      description: |
+        Other services ask this, as the caller, before letting them near
+        what an organisation owns (ADR 0005).
+      responses:
+        "200":
+          description: The caller is a member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Membership"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "There's no such organisation, or the caller isn't in it (`not_member`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /invite-codes:
+    get:
+      operationId: listInviteCodes
+      tags: [invite-codes]
+      summary: Invite codes, newest first (operators only)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of invite codes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteCodeList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+    post:
+      operationId: createInviteCode
+      tags: [invite-codes]
+      summary: Make an invite code (operators only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewInviteCode"
+      responses:
+        "201":
+          description: The code. Send it to whoever is invited.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteCode"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    OrganisationId:
+      name: organisationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      description: "`nextCursor` from the previous page."
+      schema:
+        type: string
+        maxLength: 200
+  responses:
+    Unauthorized:
+      description: "No caller (`unauthorized`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ValidationFailed:
+      description: "The request doesn't match this spec (`validation_failed`), with an entry in `errors` for each field."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotOperator:
+      description: "Only the deployment's operators can do this (`not_operator`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Account:
+      type: object
+      required: [id, displayName, operator, createdAt, organisations]
+      properties:
+        id:
+          type: string
+          description: The caller's `sub` from their identity provider.
+          maxLength: 255
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        operator:
+          type: boolean
+          description: Whether the account runs this deployment, and so can invite people.
+        createdAt:
+          type: string
+          format: date-time
+        organisations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountOrganisation"
+    AccountOrganisation:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/OrganisationName"
+        role:
+          $ref: "#/components/schemas/Role"
+    JoinRequest:
+      type: object
+      required: [displayName]
+      additionalProperties: false
+      properties:
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        organisationName:
+          $ref: "#/components/schemas/OrganisationName"
+        inviteCode:
+          type: string
+          minLength: 1
+          maxLength: 40
+    Membership:
+      type: object
+      required: [organisationId, accountId, role]
+      properties:
+        organisationId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          maxLength: 255
+        role:
+          $ref: "#/components/schemas/Role"
+    Role:
+      type: string
+      enum: [owner, member]
+      description: "`owner` made the organisation. Members can be added later."
+    DisplayName:
+      type: string
+      minLength: 1
+      maxLength: 80
+    OrganisationName:
+      type: string
+      minLength: 1
+      maxLength: 80
+      description: Defaults to the display name when joining.
+    NewInviteCode:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: string
+          maxLength: 200
+          description: Who it's for, for the operator's own reference. Not shown to anyone else.
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+          default: 14
+    InviteCode:
+      type: object
+      required: [code, createdAt, expiresAt]
+      properties:
+        code:
+          type: string
+          example: KX7Q-M2PD-9WHF
+        note:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        usedAt:
+          type: string
+          format: date-time
+          description: When someone joined with it. A code is used once.
+    InviteCodeList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InviteCode"
+        nextCursor:
+          type: string
+          nullable: true
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457).
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string

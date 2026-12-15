@@ -1,0 +1,182 @@
+// Package flags holds the flags service's rules: projects and their
+// environments, flags and their variants, SDK keys, and evaluating flags for
+// OpenFeature (ADR 0001). Storage is behind Store, and who belongs to which
+// organisation is asked of the identity service, behind Members.
+package flags
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Environment is where flags are served, like development or production.
+// Each has its own on/off and variant for every flag, and its own SDK keys.
+type Environment struct {
+	Key  string
+	Name string
+}
+
+// DefaultEnvironments are every new project's environments.
+var DefaultEnvironments = []Environment{
+	{Key: "development", Name: "Development"},
+	{Key: "production", Name: "Production"},
+}
+
+// Project belongs to an organisation and holds its flags.
+type Project struct {
+	ID             uuid.UUID
+	OrganisationID uuid.UUID
+	Name           string
+	Environments   []Environment
+	CreatedAt      time.Time
+}
+
+// HasEnvironment reports whether the project has an environment with key.
+func (p Project) HasEnvironment(key string) bool {
+	for _, e := range p.Environments {
+		if e.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// Type is a flag's type: OpenFeature's flag types. Every variant's value is
+// of it.
+type Type string
+
+const (
+	Boolean Type = "boolean"
+	String  Type = "string"
+	Integer Type = "integer"
+	Float   Type = "float"
+	Object  Type = "object"
+)
+
+// Setting is how one environment serves a flag.
+type Setting struct {
+	// Enabled: off, evaluations defer to the code's default.
+	Enabled bool
+	// Variant is the variant served when it's on.
+	Variant string
+}
+
+// Flag is one feature flag in a project.
+type Flag struct {
+	ProjectID   uuid.UUID
+	Key         string
+	Name        string
+	Description string
+	Type        Type
+	// Variants are the flag's values by name, as decoded from JSON: bool,
+	// string, float64, map[string]any or []any.
+	Variants map[string]any
+	// Environments are the settings for each of the project's environments.
+	Environments map[string]Setting
+	// Version starts at 1 and goes up by one with every change.
+	Version   int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// SDKKey lets an OpenFeature SDK evaluate one environment's flags. Only the
+// secret's hash is kept.
+type SDKKey struct {
+	ID          uuid.UUID
+	ProjectID   uuid.UUID
+	Environment string
+	Name        string
+	// Hint is the secret's first characters, to tell keys apart.
+	Hint string
+	// Hash is the secret's SHA-256, in hex.
+	Hash      string
+	CreatedAt time.Time
+}
+
+// Page is a page of a list.
+type Page[T any] struct {
+	Items      []T
+	NextCursor string // "" on the last page
+}
+
+// Store keeps projects, flags and SDK keys.
+type Store interface {
+	CreateProject(ctx context.Context, p Project) error
+	// Project returns ErrNotFound if there's no such project.
+	Project(ctx context.Context, id uuid.UUID) (Project, error)
+	// Projects lists an organisation's projects, oldest first.
+	Projects(ctx context.Context, organisationID uuid.UUID, limit int, cursor string) (Page[Project], error)
+
+	// CreateFlag returns ErrFlagExists if the project has the key already.
+	CreateFlag(ctx context.Context, f Flag) error
+	// Flag returns ErrNotFound if the project has no such flag.
+	Flag(ctx context.Context, projectID uuid.UUID, key string) (Flag, error)
+	// Flags lists a project's flags by key.
+	Flags(ctx context.Context, projectID uuid.UUID, limit int, cursor string) (Page[Flag], error)
+	// AllFlags returns every flag in a project, by key, for evaluating them
+	// all at once.
+	AllFlags(ctx context.Context, projectID uuid.UUID) ([]Flag, error)
+	// UpdateFlag saves f if the stored flag's version is basedOn, and
+	// returns ErrVersionConflict if it isn't, or ErrNotFound.
+	UpdateFlag(ctx context.Context, f Flag, basedOn int) error
+	// DeleteFlag returns ErrNotFound if there's no such flag.
+	DeleteFlag(ctx context.Context, projectID uuid.UUID, key string) error
+
+	CreateSDKKey(ctx context.Context, k SDKKey) error
+	// SDKKeys lists a project's keys, oldest first.
+	SDKKeys(ctx context.Context, projectID uuid.UUID) ([]SDKKey, error)
+	// SDKKeyByHash returns ErrNotFound if no key has the hash.
+	SDKKeyByHash(ctx context.Context, hash string) (SDKKey, error)
+	// DeleteSDKKey returns ErrNotFound if the project has no such key.
+	DeleteSDKKey(ctx context.Context, projectID, id uuid.UUID) error
+}
+
+// Members says what the caller in ctx may do in an organisation: the
+// identity service's answer, asked as the caller (ADR 0005).
+type Members interface {
+	// Role returns ErrNotMember if the caller isn't in the organisation.
+	Role(ctx context.Context, organisationID uuid.UUID) (string, error)
+}
+
+var (
+	ErrNotFound        = errors.New("not found")
+	ErrNotMember       = errors.New("not a member")
+	ErrFlagExists      = errors.New("flag exists")
+	ErrVersionConflict = errors.New("version conflict")
+	ErrInvalidCursor   = errors.New("invalid cursor")
+	// ErrUnknownKey: the SDK key isn't one, or was revoked.
+	ErrUnknownKey = errors.New("unknown SDK key")
+)
+
+// FieldError is one problem with a request, by field, like
+// variants.on or environments.production.variant.
+type FieldError struct {
+	Field   string
+	Message string
+}
+
+// ValidationError lists what's wrong with a request.
+type ValidationError struct {
+	Fields []FieldError
+}
+
+func (e *ValidationError) Error() string {
+	if len(e.Fields) == 0 {
+		return "invalid"
+	}
+	return e.Fields[0].Field + " " + e.Fields[0].Message
+}
+
+func (e *ValidationError) add(field, message string) {
+	e.Fields = append(e.Fields, FieldError{Field: field, Message: message})
+}
+
+func (e *ValidationError) orNil() error {
+	if len(e.Fields) == 0 {
+		return nil
+	}
+	return e
+}

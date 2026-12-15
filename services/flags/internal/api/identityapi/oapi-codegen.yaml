@@ -1,0 +1,11 @@
+# Generates internal/api/identityapi: a client for the identity API
+# operations this service calls, through the gateway as its caller
+# (ADR 0002, ADR 0005). Run `go generate ./...`.
+package: identityapi
+output: client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  include-operation-ids:
+    - getMembership

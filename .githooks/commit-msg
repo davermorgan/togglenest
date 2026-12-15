@@ -1,0 +1,35 @@
+#!/bin/sh
+# Enforce Conventional Commits: https://www.conventionalcommits.org
+# Format: <type>(<optional scope>)<optional !>: <description>
+
+msg_file="$1"
+header=$(grep -v '^#' "$msg_file" | head -n 1)
+
+# Allow git-generated messages
+case "$header" in
+  "Merge "*|"Revert \""*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+types="feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
+pattern="^($types)(\([a-z0-9._/-]+\))?!?: [^ ].*$"
+
+if ! printf '%s' "$header" | grep -Eq "$pattern"; then
+  cat >&2 <<EOF
+✖ Commit message does not follow Conventional Commits.
+
+  Got:      $header
+  Expected: <type>(<scope>)!: <description>
+
+  Types: $(printf '%s' "$types" | sed 's/|/, /g')
+  e.g.   feat(flags): add percentage rollouts
+         fix: handle empty evaluation context
+         docs!: restructure README
+
+EOF
+  exit 1
+fi
+
+if [ "${#header}" -gt 100 ]; then
+  echo "✖ Commit header is ${#header} chars; keep it to 100 or fewer." >&2
+  exit 1
+fi

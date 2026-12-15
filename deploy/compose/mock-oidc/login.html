@@ -1,0 +1,58 @@
+<!doctype html>
+<!--
+  mock-oidc's sign-in page for local development (ADR 0004). Each button
+  signs in as a fixed test user. The gateway passes the token's `sub` to
+  services as X-User-Id (ADR 0006). Ops is the deployment's operator
+  (IDENTITY_OPERATORS in compose.yaml): they join without an invite code and
+  make codes for others. The same user always gets the same sub, so their
+  account and flags are still there next time.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in (local)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #f4f7f5; color: #1c2a24; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+      main { width: min(26rem, 90vw); }
+      h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+      p { color: #4b5b53; margin: 0 0 1.5rem; }
+      form { margin: 0 0 0.75rem; }
+      button { width: 100%; padding: 0.75rem 1rem; font: inherit; text-align: left; border: 1px solid #9cc5b0; border-radius: 0.5rem; background: white; cursor: pointer; }
+      button:hover, button:focus { background: #e3f1ea; }
+      small { display: block; color: #6b7a72; font-family: ui-monospace, monospace; font-size: 0.75rem; }
+      details { margin-top: 1.5rem; }
+      label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.875rem; }
+      input, textarea { width: 100%; box-sizing: border-box; font: 0.875rem ui-monospace, monospace; padding: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sign in (local)</h1>
+      <p>mock-oidc, standing in for your OpenID Connect provider. Pick a test user.</p>
+
+      <form method="post">
+        <input type="hidden" name="username" value="ops" />
+        <input type="hidden" name="claims" value='{"sub": "00000000-0000-4000-8000-000000000001", "name": "Ops", "email": "ops@example.com"}' />
+        <button type="submit">Ops, the operator <small>00000000-0000-4000-8000-000000000001</small></button>
+      </form>
+
+      <form method="post">
+        <input type="hidden" name="username" value="sam" />
+        <input type="hidden" name="claims" value='{"sub": "00000000-0000-4000-8000-000000000002", "name": "Sam Rivera", "email": "sam@example.com"}' />
+        <button type="submit">Sam Rivera <small>00000000-0000-4000-8000-000000000002</small></button>
+      </form>
+
+      <details>
+        <summary>Someone else</summary>
+        <form method="post">
+          <label for="username">Username</label>
+          <input id="username" name="username" required value="someone" />
+          <label for="claims">Claims (JSON). <code>sub</code> is any string, as from any provider.</label>
+          <textarea id="claims" name="claims" rows="4">{"sub": "someone-else", "name": "Someone Else"}</textarea>
+          <button type="submit" style="margin-top: 0.75rem">Sign in</button>
+        </form>
+      </details>
+    </main>
+  </body>
+</html>

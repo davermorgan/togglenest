@@ -1,0 +1,157 @@
+# Local development stack (ADR 0004). Start with `task up`.
+#
+# Ports avoid the usual defaults (8080, 27017, 3000...), so Togglenest can
+# run beside the apps that use it:
+#
+#   gateway    http://localhost:8180  (the API, on /api, as on AWS)
+#   mock-oidc  http://localhost:8190  (sign-in; issuer http://localhost:8190/default)
+#   MongoDB    localhost:27018
+#   identity   http://localhost:8181  (task identity, or --profile all)
+#   flags      http://localhost:8182  (task flags, or --profile all)
+#   Grafana    http://localhost:3010  (--profile observability)
+name: togglenest
+
+# Where the containers send traces, metrics and logs (ADR 0010): the lgtm
+# container, in the observability profile. Set OTEL_EXPORTER_OTLP_ENDPOINT to
+# empty to send nothing, as CI does.
+x-telemetry: &telemetry
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-http://lgtm:4318}
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=local
+  OTEL_METRIC_EXPORT_INTERVAL: "10000"
+
+services:
+  # A single-node replica set, like Atlas, so transactions work (ADR 0003).
+  # The health check sets it up on first start. Connect with
+  # directConnection=true.
+  mongo:
+    image: mongo:8.0.38
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}).ok }"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Stands in for the identity provider: any standard OpenID Connect server
+  # (ADR 0006). Its sign-in page (mock-oidc/login.html) offers test users.
+  mock-oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:8.0.1
+    environment:
+      SERVER_PORT: "8080"
+      JSON_CONFIG_PATH: /config/config.json
+    ports:
+      - "8190:8080"
+    volumes:
+      - ./mock-oidc/config.json:/config/config.json:ro
+      - ./mock-oidc/login.html:/config/login.html:ro
+
+  # Grafana with an OpenTelemetry collector, Tempo, Loki and Prometheus in
+  # one container (ADR 0010). Takes OTLP on 14317 (gRPC) and 14318 (HTTP)
+  # from services run on your machine. Big, so only with its profile.
+  lgtm:
+    profiles: [observability]
+    image: grafana/otel-lgtm:0.42.0
+    ports:
+      - "3010:3000"
+      - "14317:4317"
+      - "14318:4318"
+    volumes:
+      - lgtm-data:/data
+
+  # Stands in for API Gateway (HTTP API): checks tokens from mock-oidc, sets
+  # X-User-Id to their sub and routes /api/<service>/ to each service.
+  # OFREP's paths need no token: the flags service checks SDK keys itself,
+  # and browsers on any origin may call them (ADR 0007). Services are reached
+  # on your machine (host.docker.internal), so one run from your IDE and one
+  # in the `all` profile are found the same way.
+  gateway:
+    build:
+      context: ../..
+      dockerfile: gateway/Dockerfile
+    environment:
+      <<: *telemetry
+      OIDC_ISSUER: http://localhost:8190/default
+      OIDC_JWKS_URL: http://mock-oidc:8080/default/jwks
+      OIDC_AUDIENCE: togglenest-web
+      ROUTES: identity=http://host.docker.internal:8181,flags=http://host.docker.internal:8182
+      OPEN: /api/flags/ofrep
+      CORS_ORIGINS: "*"
+    ports:
+      - "8180:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - mock-oidc
+    develop:
+      watch:
+        - action: rebuild
+          path: ../../gateway
+        - action: rebuild
+          path: ../../libs/go
+
+  # Services: only with `--profile all` (task up:all). Otherwise run them
+  # from your IDE or with `task identity` and `task flags`.
+  identity:
+    profiles: [all]
+    build:
+      context: ../..
+      dockerfile: services/identity/Dockerfile
+    environment:
+      <<: *telemetry
+      MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      MONGODB_DATABASE: identity
+      IDENTITY_SIGN_UP: invite
+      # Ops, on mock-oidc's sign-in page.
+      IDENTITY_OPERATORS: 00000000-0000-4000-8000-000000000001
+    ports:
+      - "8181:8181"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: rebuild
+          path: ../../services/identity
+        - action: rebuild
+          path: ../../libs/go
+
+  # Asks the identity service who's in which organisation, through the
+  # gateway, as the caller (ADR 0005).
+  flags:
+    profiles: [all]
+    build:
+      context: ../..
+      dockerfile: services/flags/Dockerfile
+    environment:
+      <<: *telemetry
+      MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      MONGODB_DATABASE: flags
+      FLAGS_IDENTITY_URL: http://gateway:8080/api/identity
+    ports:
+      - "8182:8182"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+    develop:
+      watch:
+        - action: rebuild
+          path: ../../services/flags
+        - action: rebuild
+          path: ../../libs/go
+
+volumes:
+  mongo-data:
+  mongo-config:
+  lgtm-data:

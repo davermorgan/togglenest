@@ -1,0 +1,23 @@
+# Architecture decision records
+
+Short records of significant decisions: the context, what we chose, and what follows from it. Records aren't edited after they're accepted. To change a decision, write a new record that supersedes the old one.
+
+Copy [0000-template.md](0000-template.md) and use the next number.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-openfeature-over-ofrep.md) | OpenFeature, evaluated over OFREP | Accepted |
+| [0002](0002-go-rest-spec-first.md) | Go services with RESTful APIs, spec first | Accepted |
+| [0003](0003-monorepo-macro-services-mongodb.md) | One monorepo, macro services, a MongoDB database each | Accepted |
+| [0004](0004-gateway-and-local-development.md) | A gateway at the edge, and local development with Docker Compose | Accepted |
+| [0005](0005-how-go-services-are-built.md) | How Go services are built, and how they call each other | Accepted |
+| [0006](0006-sign-in-accounts-and-invites.md) | Sign-in with any OpenID Connect provider; accounts, organisations and invite codes | Accepted |
+| [0007](0007-evaluation-with-sdk-keys.md) | Evaluation is authenticated with SDK keys, and open to browsers | Accepted |
+| [0008](0008-web-admin-stack.md) | The web admin app's stack | Accepted |
+| [0009](0009-aws-serverless-terraform.md) | The hosted service runs serverless on AWS, built with Terraform | Accepted |
+| [0010](0010-telemetry-opentelemetry.md) | Telemetry through OpenTelemetry | Accepted |
+| [0011](0011-testing-and-ci.md) | Testing and CI | Accepted |
+| [0012](0012-releases-and-commits.md) | Conventional Commits, and releases deploy prod | Accepted |
+| [0013](0013-apache-2-licence.md) | Apache License 2.0 | Accepted |
+| [0014](0014-what-stays-open-and-what-is-paid.md) | What stays open source, and what may be paid for | Accepted |
+| [0015](0015-addresses-of-the-hosted-service.md) | Separate addresses for the public site, the web app and the API | Accepted |

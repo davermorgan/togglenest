@@ -1,0 +1,130 @@
+# Run `task --list` to see everything. ADR 0004.
+version: "3"
+
+vars:
+  COMPOSE: docker compose -f deploy/compose/compose.yaml
+  # Every Go module in go.work
+  GO_MODULES: libs/go gateway services/identity services/flags
+
+tasks:
+  install:
+    desc: Install JavaScript dependencies
+    cmds:
+      - pnpm install
+
+  up:
+    desc: Start MongoDB, mock-oidc and the gateway (http://localhost:8180)
+    cmds:
+      - "{{.COMPOSE}} up -d --wait --build"
+
+  up:all:
+    desc: Start the local stack and every service in Docker
+    cmds:
+      - "{{.COMPOSE}} --profile all up -d --wait --build"
+
+  up:observability:
+    desc: Start everything, plus Grafana on http://localhost:3010 (about 1 GB more memory)
+    cmds:
+      - "{{.COMPOSE}} --profile all --profile observability up -d --wait --build"
+
+  watch:
+    desc: Rebuild the gateway and services in Docker as you save (Compose Watch)
+    cmds:
+      - "{{.COMPOSE}} --profile all watch"
+
+  down:
+    desc: Stop the local stack (keeps data)
+    cmds:
+      - "{{.COMPOSE}} --profile all --profile observability down"
+
+  reset:
+    desc: Stop the local stack and wipe its data
+    prompt: This deletes all local database data. Continue?
+    cmds:
+      - "{{.COMPOSE}} --profile all --profile observability down -v"
+
+  logs:
+    desc: Follow logs from the local stack
+    cmds:
+      - "{{.COMPOSE}} logs -f"
+
+  web:
+    desc: Start the web app on http://localhost:5180
+    cmds:
+      - pnpm --filter @togglenest/web dev
+
+  dev:
+    desc: Start the local stack with every service, then the web app
+    cmds:
+      - task: up:all
+      - task: web
+
+  identity:
+    desc: Run the identity service on http://localhost:8181 (after `task up`)
+    dir: services/identity
+    dotenv: [".env", ".env.example"]
+    cmds:
+      - go run ./cmd/identity
+
+  flags:
+    desc: Run the flags service on http://localhost:8182 (after `task up`)
+    dir: services/flags
+    dotenv: [".env", ".env.example"]
+    cmds:
+      - go run ./cmd/flags
+
+  test:
+    desc: Run all tests (Go integration tests need Docker running)
+    cmds:
+      - pnpm -r test
+      - task: test:go
+
+  test:go:
+    desc: Run Go tests with coverage, as CI does (needs Docker running)
+    cmds:
+      - for: { var: GO_MODULES, split: " " }
+        cmd: sh .github/scripts/go-coverage.sh {{.ITEM}}
+
+  e2e:
+    desc: Run the web app's Playwright tests against the Docker stack (after `task up:all`)
+    dir: apps/web
+    cmds:
+      - pnpm e2e
+
+  generate:
+    desc: Regenerate code from the API specs (oapi-codegen for Go, orval for the web app)
+    cmds:
+      - go -C services/identity generate ./...
+      - go -C services/flags generate ./...
+      - pnpm --filter @togglenest/web generate:api
+
+  build:lambda:
+    desc: Build the Go services for Lambda into build/lambda (CI does this before Terraform)
+    cmds:
+      - bash .github/scripts/build-lambdas.sh
+
+  typecheck:
+    desc: Type-check all TypeScript
+    cmds:
+      - pnpm -r typecheck
+
+  lint:
+    desc: Lint the API specs, vet and format-check Go, and check Terraform formatting
+    cmds:
+      - pnpm lint:api
+      - for: { var: GO_MODULES, split: " " }
+        cmd: go -C {{.ITEM}} vet ./...
+      - test -z "$(gofmt -l libs gateway services)" || (gofmt -l libs gateway services; echo "Run gofmt -w on these"; exit 1)
+      - terraform -chdir=deploy/terraform fmt -recursive -check
+
+  tf:fmt:
+    desc: Format all Terraform
+    cmds:
+      - terraform -chdir=deploy/terraform fmt -recursive
+
+  tf:validate:
+    desc: Validate every Terraform root (no AWS access needed)
+    dir: deploy/terraform
+    cmds:
+      - for: [bootstrap, envs/dev, envs/prod]
+        cmd: terraform -chdir={{.ITEM}} init -backend=false -input=false > /dev/null && terraform -chdir={{.ITEM}} validate

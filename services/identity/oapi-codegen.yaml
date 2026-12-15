@@ -1,0 +1,10 @@
+# Generates internal/api from the identity spec (ADR 0002). Run `go generate ./...`.
+package: api
+output: api.gen.go # relative to internal/api, where go generate runs
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  embedded-spec: true
+output-options:
+  skip-prune: false

@@ -1,0 +1,13 @@
+# Normalise line endings to LF (shell hooks break with CRLF)
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+
+# Generated code: collapsed in GitHub diffs. Never edit by hand (ADR 0011).
+*.gen.go linguist-generated=true
+apps/web/src/api/generated/** linguist-generated=true

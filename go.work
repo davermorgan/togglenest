@@ -1,0 +1,8 @@
+go 1.27.4
+
+use (
+	./gateway
+	./libs/go
+	./services/flags
+	./services/identity
+)

@@ -1,0 +1,222 @@
+# Checks on every pull request and push to main (ADR 0011), unless the change
+# only touches Markdown. Commit messages are checked in pr-checks.yml, so
+# Markdown-only pull requests still get that check.
+# Only the checks a change needs run: the Changes job lists what changed, and
+# each job after it skips itself if none of its files did.
+# Actions are pinned to commit SHAs; the comment shows the release.
+name: CI
+
+on:
+  pull_request:
+    paths:
+      - "**"
+      - "!**/*.md"
+  push:
+    branches: [main]
+    paths:
+      - "**"
+      - "!**/*.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.changes.outputs.go }}
+      node: ${{ steps.changes.outputs.node }}
+      api: ${{ steps.changes.outputs.api }}
+      e2e: ${{ steps.changes.outputs.e2e }}
+      terraform: ${{ steps.changes.outputs.terraform }}
+    steps:
+      # History without file contents: enough to list what changed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: What changed
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A pull request is checked out as its merge into the base branch,
+          # so the merge's first parent is the base. On main, compare with
+          # the commit before the push; if there isn't one, check everything.
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only --no-renames "$BEFORE" HEAD)
+          else
+            files=""
+          fi
+          printf '%s\n' "$files"
+          printf '%s' "$files" | bash .github/scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
+
+  web:
+    name: Web app and API specs
+    needs: changes
+    if: needs.changes.outputs.node == 'true' || needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint the API specs (Redocly)
+        if: needs.changes.outputs.api == 'true'
+        run: pnpm lint:api
+      - name: Breaking changes in the API specs (oasdiff)
+        if: needs.changes.outputs.api == 'true' && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          OASDIFF: tufin/oasdiff:v1.35.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/base"
+          status=0
+          for spec in api/*/openapi.yaml; do
+            service=$(basename "$(dirname "$spec")")
+            if ! git cat-file -e "$BASE:$spec" 2>/dev/null; then
+              echo "$service: new spec, nothing to compare"
+              continue
+            fi
+            # A spec whose service isn't built yet on the base is a draft:
+            # nothing calls it, so changing it breaks nobody.
+            if ! git cat-file -e "$BASE:services/$service/go.mod" 2>/dev/null; then
+              echo "$service: no service on the base yet, nothing to compare"
+              continue
+            fi
+            git show "$BASE:$spec" > "$RUNNER_TEMP/base/$service.yaml"
+            echo "== $service"
+            docker run --rm -v "$RUNNER_TEMP/base:/base:ro" -v "$PWD:/work:ro" "$OASDIFF" \
+              breaking "/base/$service.yaml" "/work/$spec" --fail-on ERR || status=1
+          done
+          exit $status
+
+      - name: Generated API clients match the specs
+        if: needs.changes.outputs.node == 'true'
+        run: |
+          pnpm --filter @togglenest/web generate:api
+          git diff --exit-code -- apps/web/src/api/generated || {
+            echo "::error::apps/web/src/api/generated is out of date with api/. Run pnpm --filter @togglenest/web generate:api and commit the result."
+            exit 1
+          }
+      - name: Typecheck
+        if: needs.changes.outputs.node == 'true'
+        run: pnpm typecheck
+      - name: Test, with coverage
+        if: needs.changes.outputs.node == 'true'
+        run: pnpm --filter @togglenest/web test:coverage
+      - name: Build
+        if: needs.changes.outputs.node == 'true'
+        run: pnpm build
+
+  # The web app against the whole Docker Compose stack (ADR 0011):
+  # the gateway, the services, MongoDB and mock-oidc, built from this commit.
+  e2e:
+    name: End to end
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the stack
+        # Without Grafana (the observability profile), so nothing to send
+        # telemetry to.
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ""
+        run: docker compose -f deploy/compose/compose.yaml --profile all up -d --wait --build
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter @togglenest/web exec playwright install --with-deps chromium
+      - name: Playwright
+        run: pnpm --filter @togglenest/web e2e
+      - name: Service logs
+        if: failure()
+        run: docker compose -f deploy/compose/compose.yaml --profile all logs --no-color
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
+      # Leaves nothing running for the next job on a self-hosted runner.
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/compose/compose.yaml --profile all down -v
+
+  # The Go modules that changed, one after another in one job: each job is
+  # billed in whole minutes and sets up Go again, so one job is cheaper than a
+  # job per module (ADR 0011).
+  go:
+    name: Go
+    needs: changes
+    if: needs.changes.outputs.go != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: "**/go.sum"
+      - name: Check ${{ needs.changes.outputs.go }}
+        env:
+          MODULES: ${{ needs.changes.outputs.go }}
+        run: |
+          failed=""
+          for m in $MODULES; do
+            echo "::group::$m"
+            bash .github/scripts/go-check.sh "$m" || failed="$failed $m"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Failed:$failed"
+            exit 1
+          fi
+
+  terraform:
+    name: Terraform
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: deploy/terraform
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+      - run: terraform fmt -recursive -check -diff
+      - name: Validate
+        run: |
+          for dir in bootstrap envs/*; do
+            echo "== $dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done

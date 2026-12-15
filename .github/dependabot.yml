@@ -1,0 +1,50 @@
+# Weekly dependency updates, grouped so there's one pull request per
+# ecosystem each week. Commit messages follow Conventional Commits (ADR 0012).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories: ["/libs/go", "/gateway", "/services/*"]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      npm:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: terraform
+    directories: ["/deploy/terraform/bootstrap", "/deploy/terraform/envs/*"]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      terraform:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: ["/gateway", "/services/*"]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(deps)"

@@ -1,0 +1,199 @@
+package accounts
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// SignUp says who may join.
+type SignUp string
+
+const (
+	// ByInvite: only with an invite code, or as an operator. The hosted
+	// service's beta.
+	ByInvite SignUp = "invite"
+	// Open: anyone who can sign in with the identity provider.
+	Open SignUp = "open"
+)
+
+// Options configure a Service.
+type Options struct {
+	SignUp SignUp
+	// Operators are the subs of the accounts that run the deployment: they
+	// can always join, and they make invite codes.
+	Operators []string
+	// Now is the clock; time.Now if nil.
+	Now func() time.Time
+}
+
+// Service applies the rules on top of a Store.
+type Service struct {
+	store Store
+	opts  Options
+}
+
+func NewService(store Store, opts Options) *Service {
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	if opts.SignUp == "" {
+		opts.SignUp = ByInvite
+	}
+	return &Service{store: store, opts: opts}
+}
+
+// IsOperator reports whether the caller runs this deployment.
+func (s *Service) IsOperator(caller string) bool {
+	return caller != "" && slices.Contains(s.opts.Operators, caller)
+}
+
+// Me returns the caller's account and organisations, or ErrNotJoined.
+func (s *Service) Me(ctx context.Context, caller string) (Account, []Membership, error) {
+	a, err := s.store.Account(ctx, caller)
+	if err != nil {
+		return Account{}, nil, err
+	}
+	ms, err := s.store.Memberships(ctx, caller)
+	if err != nil {
+		return Account{}, nil, err
+	}
+	return a, ms, nil
+}
+
+// JoinInput is what someone joining gives.
+type JoinInput struct {
+	DisplayName string
+	// OrganisationName defaults to DisplayName.
+	OrganisationName string
+	InviteCode       string
+}
+
+// Join makes the caller's account and its organisation, which they own.
+func (s *Service) Join(ctx context.Context, caller string, in JoinInput) (Account, []Membership, error) {
+	name := strings.TrimSpace(in.DisplayName)
+	orgName := strings.TrimSpace(in.OrganisationName)
+	if orgName == "" {
+		orgName = name
+	}
+	var code string
+	if s.opts.SignUp == ByInvite && !s.IsOperator(caller) {
+		code = NormaliseCode(in.InviteCode)
+		if code == "" {
+			return Account{}, nil, ErrInviteRequired
+		}
+	}
+
+	now := s.opts.Now().UTC()
+	orgID, err := uuid.NewV7()
+	if err != nil {
+		return Account{}, nil, err
+	}
+	j := Joining{
+		Account:      Account{ID: caller, DisplayName: name, CreatedAt: now},
+		Organisation: Organisation{ID: orgID, Name: orgName, CreatedAt: now},
+		Membership:   Membership{OrganisationID: orgID, OrganisationName: orgName, AccountID: caller, Role: Owner, CreatedAt: now},
+		InviteCode:   code,
+	}
+	if err := s.store.Join(ctx, j); err != nil {
+		return Account{}, nil, err
+	}
+	return j.Account, []Membership{j.Membership}, nil
+}
+
+// Membership returns the caller's membership of an organisation, or
+// ErrNotMember.
+func (s *Service) Membership(ctx context.Context, caller string, organisationID uuid.UUID) (Membership, error) {
+	return s.store.Membership(ctx, organisationID, caller)
+}
+
+// DefaultInviteDays is how long an invite code lasts unless asked otherwise.
+const DefaultInviteDays = 14
+
+// CreateInviteCode makes a code that lets one person join. Operators only.
+func (s *Service) CreateInviteCode(ctx context.Context, caller, note string, expiresInDays int) (InviteCode, error) {
+	if !s.IsOperator(caller) {
+		return InviteCode{}, ErrNotOperator
+	}
+	if expiresInDays <= 0 {
+		expiresInDays = DefaultInviteDays
+	}
+	now := s.opts.Now().UTC()
+	// A clash is vanishingly rare (32^12 codes), but try again if it happens.
+	for range 3 {
+		code := InviteCode{
+			Code:      newCode(),
+			Note:      strings.TrimSpace(note),
+			CreatedBy: caller,
+			CreatedAt: now,
+			ExpiresAt: now.AddDate(0, 0, expiresInDays),
+		}
+		err := s.store.CreateInviteCode(ctx, code)
+		if !errors.Is(err, ErrCodeTaken) {
+			return code, err
+		}
+	}
+	return InviteCode{}, fmt.Errorf("create invite code: %w", ErrCodeTaken)
+}
+
+// InviteCodes lists invite codes, newest first. Operators only.
+func (s *Service) InviteCodes(ctx context.Context, caller string, limit int, cursor string) (Page[InviteCode], error) {
+	if !s.IsOperator(caller) {
+		return Page[InviteCode]{}, ErrNotOperator
+	}
+	return s.store.InviteCodes(ctx, limit, cursor)
+}
+
+// codeAlphabet has no 0/O, 1/I/L or U, so codes read out loud or retyped
+// survive: 30 characters, so 12 of them are about 59 bits.
+const codeAlphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
+
+const codeLength = 12
+
+func newCode() string {
+	code := make([]byte, 0, codeLength)
+	buf := make([]byte, 16)
+	for len(code) < codeLength {
+		_, _ = rand.Read(buf)
+		for _, b := range buf {
+			// 240 is the largest multiple of 30 under 256: anything above
+			// it would make some characters likelier than others.
+			if b < 240 && len(code) < codeLength {
+				code = append(code, codeAlphabet[int(b)%len(codeAlphabet)])
+			}
+		}
+	}
+	return string(code)
+}
+
+// NormaliseCode turns a typed code into the stored form: upper case, without
+// spaces or dashes. It returns "" if nothing is left.
+func NormaliseCode(code string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '-' || r == ' ' || r == '\t':
+			return -1
+		case r >= 'a' && r <= 'z':
+			return r - 'a' + 'A'
+		}
+		return r
+	}, code)
+}
+
+// FormatCode shows a stored code in groups of four, like KX7Q-M2PD-9WHF.
+func FormatCode(code string) string {
+	var b strings.Builder
+	for i, r := range code {
+		if i > 0 && i%4 == 0 {
+			b.WriteByte('-')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}

@@ -1,0 +1,19 @@
+# Redocly CLI config: lints every spec in api/ (ADR 0002)
+apis:
+  flags:
+    root: api/flags/openapi.yaml
+  identity:
+    root: api/identity/openapi.yaml
+
+extends:
+  - recommended
+
+rules:
+  info-license: error
+  operation-operationId: error
+  operation-operationId-url-safe: error
+  operation-summary: error
+  operation-4xx-response: error
+  paths-kebab-case: error
+  tag-description: warn
+  no-server-example.com: error

@@ -1,0 +1,42 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Node / build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+tfplan
+
+# Go
+cover.out
+
+# Lambda builds (.github/scripts/build-lambdas.sh)
+build/
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/

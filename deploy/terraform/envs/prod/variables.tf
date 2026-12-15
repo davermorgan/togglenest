@@ -1,0 +1,55 @@
+# Set in CI from the GitHub environment's variables, as TF_VAR_<name>.
+
+variable "aws_region" {
+  type    = string
+  default = "eu-west-2"
+}
+
+variable "name_prefix" {
+  description = "Prefix for every resource name. Change it if you run your own copy in an account that already has a togglenest."
+  type        = string
+  default     = "togglenest"
+}
+
+variable "atlas_org_id" {
+  type = string
+}
+
+variable "atlas_region" {
+  type    = string
+  default = "EU_WEST_2"
+}
+
+variable "domain_name" {
+  description = "The web app's hostname, e.g. app.example.com. Empty: CloudFront's own address."
+  type        = string
+  default     = ""
+}
+
+variable "api_domain_name" {
+  description = "The API's own hostname for apps, e.g. api.example.com, in the same zone (ADR 0015). Empty: /api on the web app's. Needs domain_name."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.api_domain_name == "" || var.domain_name != ""
+    error_message = "api_domain_name needs domain_name."
+  }
+}
+
+variable "cloudflare_zone_id" {
+  description = "The Cloudflare zone of domain_name. Only with a domain."
+  type        = string
+  default     = ""
+}
+
+variable "sign_up" {
+  type    = string
+  default = "invite"
+}
+
+variable "operators" {
+  description = "Subs of the deployment's operators."
+  type        = list(string)
+  default     = []
+}

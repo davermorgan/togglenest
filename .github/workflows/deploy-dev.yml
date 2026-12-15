@@ -1,0 +1,22 @@
+# Deploys dev on every push to main that CI would check (ADR 0009). Does
+# nothing until the dev environment is set up (deploy.yml lists what it needs).
+name: Deploy dev
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+    secrets: inherit

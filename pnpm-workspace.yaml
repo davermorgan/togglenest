@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Don't install package versions published less than 3 days ago
+# (gives the ecosystem time to catch compromised releases). In minutes.
+minimumReleaseAge: 4320
+
+# Dependencies' install scripts, approved one by one. esbuild (used by orval)
+# only checks its platform binary, which it gets from optional dependencies.
+allowBuilds:
+  esbuild: false

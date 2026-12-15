@@ -1,0 +1,141 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "primereact/button";
+import { Dropdown } from "primereact/dropdown";
+import { InputSwitch } from "primereact/inputswitch";
+import { Message } from "primereact/message";
+import { useState } from "react";
+import { ApiError } from "../api/client";
+import { ErrorMessage } from "../api/ErrorMessage";
+import {
+  getListFlagsQueryKey,
+  useDeleteFlag,
+  useListFlags,
+  useUpdateFlag,
+  type Flag,
+  type FlagEnvironment,
+  type Project,
+} from "../api/generated/flags";
+import { Loading } from "../app/RequireAuth";
+import { NewFlag } from "./NewFlag";
+
+// The project's flags: for each environment, on or off, and the variant
+// served when on.
+export function FlagTable({ project }: { project: Project }) {
+  const flags = useListFlags(project.id, { limit: 100 });
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <Button label="New flag" icon="pi pi-plus" size="small" onClick={() => setAdding(true)} />
+      </div>
+      <NewFlag project={project} visible={adding} onHide={() => setAdding(false)} />
+      {flags.isPending ? (
+        <Loading label="Loading flags" />
+      ) : flags.error ? (
+        <ErrorMessage error={flags.error} doing="load the flags" />
+      ) : flags.data.items.length === 0 ? (
+        <p className="text-stone-600">No flags yet.</p>
+      ) : (
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-teal-100">
+              <th className="py-2 pr-4 font-medium">Flag</th>
+              {project.environments.map((e) => (
+                <th key={e.key} className="py-2 pr-4 font-medium">
+                  {e.name}
+                </th>
+              ))}
+              <th className="py-2">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {flags.data.items.map((f) => (
+              <FlagRow key={f.key} project={project} flag={f} />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: getListFlagsQueryKey(project.id) });
+  const update = useUpdateFlag({ mutation: { onSettled: refresh } });
+  const remove = useDeleteFlag({ mutation: { onSuccess: refresh } });
+  const variants = Object.keys(flag.variants);
+
+  const change = (environment: string, setting: FlagEnvironment) =>
+    update.mutate({
+      projectId: project.id,
+      flagKey: flag.key,
+      data: {
+        name: flag.name,
+        ...(flag.description !== undefined && { description: flag.description }),
+        variants: flag.variants,
+        environments: { ...flag.environments, [environment]: setting },
+        version: flag.version,
+      },
+    });
+
+  return (
+    <tr className="border-b border-teal-50 align-top">
+      <td className="py-3 pr-4">
+        <span className="font-mono">{flag.key}</span>
+        {flag.name && flag.name !== flag.key && <span className="block text-stone-500">{flag.name}</span>}
+        <span className="block text-xs text-stone-400">{flag.type}</span>
+        {update.error && <Message severity="error" className="mt-2" text={updateError(update.error)} />}
+      </td>
+      {project.environments.map((e) => {
+        const setting = flag.environments[e.key] ?? { enabled: false, variant: variants[0] ?? "" };
+        return (
+          <td key={e.key} className="py-3 pr-4">
+            <div className="flex flex-col gap-2">
+              <InputSwitch
+                aria-label={`${flag.key} in ${e.name}`}
+                checked={setting.enabled}
+                disabled={update.isPending}
+                onChange={(ev) => change(e.key, { ...setting, enabled: ev.value })}
+              />
+              {variants.length > 1 && (
+                <Dropdown
+                  aria-label={`${flag.key} variant in ${e.name}`}
+                  value={setting.variant}
+                  options={variants}
+                  disabled={update.isPending}
+                  onChange={(ev) => change(e.key, { ...setting, variant: String(ev.value) })}
+                  className="w-36"
+                />
+              )}
+            </div>
+          </td>
+        );
+      })}
+      <td className="py-3 text-right">
+        <Button
+          icon="pi pi-trash"
+          text
+          severity="danger"
+          aria-label={`Delete ${flag.key}`}
+          loading={remove.isPending}
+          onClick={() => {
+            if (window.confirm(`Delete ${flag.key}? Apps asking for it will get their default.`)) {
+              remove.mutate({ projectId: project.id, flagKey: flag.key });
+            }
+          }}
+        />
+      </td>
+    </tr>
+  );
+}
+
+function updateError(error: unknown): string {
+  if (error instanceof ApiError && error.code === "version_conflict") {
+    return "Someone else changed this flag. Here's the latest: try again.";
+  }
+  return `Couldn't change the flag: ${error instanceof Error ? error.message : String(error)}`;
+}

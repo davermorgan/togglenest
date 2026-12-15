@@ -1,0 +1,750 @@
+openapi: 3.0.3
+info:
+  title: Togglenest flags API
+  version: 0.1.0
+  description: |
+    Feature flags, and their evaluation for OpenFeature.
+
+    **Managing flags** (`/projects/...`) needs a signed-in member of the
+    project's organisation (ADR 0006). An organisation has projects; a
+    project has environments (`development` and `production` to start with),
+    flags, and SDK keys. A flag has a type, named variants holding its
+    values, and for each environment whether it's on and which variant it
+    serves.
+
+    **Evaluating flags** (`/ofrep/...`) is the OpenFeature Remote Evaluation
+    Protocol (OFREP), so any OpenFeature SDK with an OFREP provider can use
+    Togglenest with no SDK of its own (ADR 0001). Point the provider at this
+    API's base URL (e.g. `https://togglenest.example.com/api/flags`) and give
+    it an SDK key, which says which project and environment to evaluate:
+    either as `X-API-Key` or as `Authorization: Bearer <key>` (ADR 0007).
+    These operations follow OFREP's own response shapes rather than this
+    API's Problem Details.
+
+    A flag that's off in the key's environment evaluates with reason
+    `DISABLED` and no value, so the SDK uses the default in the code. A flag
+    that's on serves its environment's variant, with reason `STATIC`.
+    Targeting rules and percentage rollouts come later.
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /flags
+security:
+  - bearerAuth: []
+tags:
+  - name: projects
+    description: An organisation's projects, each with its own environments, flags and SDK keys.
+  - name: flags
+    description: A project's flags, managed by members of its organisation.
+  - name: sdk-keys
+    description: The keys OpenFeature SDKs evaluate flags with, one environment each.
+  - name: ofrep
+    description: OpenFeature Remote Evaluation Protocol, authenticated by SDK key.
+paths:
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: An organisation's projects, by name
+      parameters:
+        - name: organisationId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of projects
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotMember"
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Make a project, with the environments development and production
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewProject"
+      responses:
+        "201":
+          description: The project
+          headers:
+            Location:
+              schema:
+                type: string
+              description: /flags/projects/{projectId}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotMember"
+  /projects/{projectId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: A project, with its environments
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /projects/{projectId}/flags:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: listFlags
+      tags: [flags]
+      summary: A project's flags, by key
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of flags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlagList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createFlag
+      tags: [flags]
+      summary: Make a flag, off in every environment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewFlag"
+      responses:
+        "201":
+          description: The flag
+          headers:
+            Location:
+              schema:
+                type: string
+              description: /flags/projects/{projectId}/flags/{flagKey}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flag"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The project already has a flag with that key (`flag_exists`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /projects/{projectId}/flags/{flagKey}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/FlagKey"
+    get:
+      operationId: getFlag
+      tags: [flags]
+      summary: A flag, with its variants and how each environment serves it
+      responses:
+        "200":
+          description: The flag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateFlag
+      tags: [flags]
+      summary: Change a flag, including turning it on or off in an environment
+      description: |
+        Send the whole flag as it should be, with the `version` the change
+        started from. If someone else has changed it since, nothing is saved
+        and the answer is `409 version_conflict`. A flag's type can't change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FlagChange"
+      responses:
+        "200":
+          description: The flag, as saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flag"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The flag has changed since `version` (`version_conflict`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: deleteFlag
+      tags: [flags]
+      summary: Delete a flag. SDKs then get FLAG_NOT_FOUND and use the code default.
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /projects/{projectId}/sdk-keys:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: listSdkKeys
+      tags: [sdk-keys]
+      summary: A project's SDK keys, without their secrets
+      responses:
+        "200":
+          description: The keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SdkKeyList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createSdkKey
+      tags: [sdk-keys]
+      summary: Make an SDK key for one of the project's environments
+      description: The answer is the only time the key's secret is shown. Only its hash is kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewSdkKey"
+      responses:
+        "201":
+          description: The key, with its secret
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedSdkKey"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /projects/{projectId}/sdk-keys/{sdkKeyId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: sdkKeyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: revokeSdkKey
+      tags: [sdk-keys]
+      summary: Revoke an SDK key. Evaluations with it are refused from then on.
+      responses:
+        "204":
+          description: Revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /ofrep/v1/evaluate/flags/{key}:
+    post:
+      operationId: evaluateFlag
+      tags: [ofrep]
+      summary: Evaluate one flag (OFREP, for server-side SDKs)
+      security:
+        - sdkKeyHeader: []
+        - sdkKeyBearer: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationRequest"
+      responses:
+        "200":
+          description: The flag's evaluation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationSuccess"
+        "400":
+          description: The request can't be evaluated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationFailure"
+        "401":
+          description: No SDK key, or one that isn't valid or was revoked
+        "404":
+          description: The key's project has no such flag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationFailure"
+  /ofrep/v1/evaluate/flags:
+    post:
+      operationId: evaluateFlags
+      tags: [ofrep]
+      summary: Evaluate every flag in the key's project (OFREP, for client-side SDKs)
+      security:
+        - sdkKeyHeader: []
+        - sdkKeyBearer: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          description: The ETag of the evaluations the client has.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationRequest"
+      responses:
+        "200":
+          description: Every flag's evaluation
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkEvaluationSuccess"
+        "304":
+          description: Nothing has changed since If-None-Match
+        "400":
+          description: The request can't be evaluated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkEvaluationFailure"
+        "401":
+          description: No SDK key, or one that isn't valid or was revoked
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A signed-in user's token, checked by the gateway.
+    sdkKeyHeader:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: An SDK key, checked by this service.
+    sdkKeyBearer:
+      type: http
+      scheme: bearer
+      description: An SDK key as a bearer token, for OFREP providers that send it that way.
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    FlagKey:
+      name: flagKey
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/FlagKey"
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      description: "`nextCursor` from the previous page."
+      schema:
+        type: string
+        maxLength: 200
+  responses:
+    Unauthorized:
+      description: "No caller (`unauthorized`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ValidationFailed:
+      description: "The request isn't valid (`validation_failed`), with an entry in `errors` for each field."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotMember:
+      description: "The caller isn't a member of the organisation (`not_member`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: "There's no such project, flag or key, or the caller isn't a member of its organisation (`not_found`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    FlagKey:
+      type: string
+      pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+      description: What code asks for, e.g. `new-checkout`.
+      example: new-checkout
+    EnvironmentKey:
+      type: string
+      pattern: "^[a-z0-9][a-z0-9-]{0,39}$"
+      example: production
+    NewProject:
+      type: object
+      required: [organisationId, name]
+      additionalProperties: false
+      properties:
+        organisationId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+    Project:
+      type: object
+      required: [id, organisationId, name, environments, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisationId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        environments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Environment"
+        createdAt:
+          type: string
+          format: date-time
+    Environment:
+      type: object
+      required: [key, name]
+      properties:
+        key:
+          $ref: "#/components/schemas/EnvironmentKey"
+        name:
+          type: string
+    ProjectList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+        nextCursor:
+          type: string
+          nullable: true
+    FlagType:
+      type: string
+      enum: [boolean, string, integer, float, object]
+      description: What type every variant's value is. OpenFeature's flag types.
+    Variants:
+      type: object
+      description: |
+        The values the flag can take, by name, e.g. `{"on": true, "off":
+        false}`. Names are 1 to 40 letters, digits, `.`, `_` or `-`. Every
+        value is of the flag's type.
+      minProperties: 1
+      maxProperties: 20
+      additionalProperties: {}
+      example:
+        "on": true
+        "off": false
+    FlagEnvironment:
+      type: object
+      required: [enabled, variant]
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+          description: Off, evaluations get reason DISABLED and the SDK uses the code default.
+        variant:
+          type: string
+          description: The variant served when it's on. One of the flag's variants.
+    FlagEnvironments:
+      type: object
+      description: Each of the project's environments, by key.
+      additionalProperties:
+        $ref: "#/components/schemas/FlagEnvironment"
+    NewFlag:
+      type: object
+      required: [key, type, variants, defaultVariant]
+      additionalProperties: false
+      properties:
+        key:
+          $ref: "#/components/schemas/FlagKey"
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        type:
+          $ref: "#/components/schemas/FlagType"
+        variants:
+          $ref: "#/components/schemas/Variants"
+        defaultVariant:
+          type: string
+          description: The variant every environment starts with. Every environment starts off.
+    FlagChange:
+      type: object
+      required: [variants, environments, version]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        variants:
+          $ref: "#/components/schemas/Variants"
+        environments:
+          $ref: "#/components/schemas/FlagEnvironments"
+        version:
+          type: integer
+          minimum: 1
+          description: The version this change started from.
+    Flag:
+      type: object
+      required: [key, name, description, type, variants, environments, version, createdAt, updatedAt]
+      properties:
+        key:
+          $ref: "#/components/schemas/FlagKey"
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          $ref: "#/components/schemas/FlagType"
+        variants:
+          $ref: "#/components/schemas/Variants"
+        environments:
+          $ref: "#/components/schemas/FlagEnvironments"
+        version:
+          type: integer
+          description: Goes up by one with every change.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    FlagList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Flag"
+        nextCursor:
+          type: string
+          nullable: true
+    NewSdkKey:
+      type: object
+      required: [environment, name]
+      additionalProperties: false
+      properties:
+        environment:
+          $ref: "#/components/schemas/EnvironmentKey"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: What uses it, e.g. "Web app" or "API".
+    SdkKey:
+      type: object
+      required: [id, environment, name, hint, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        environment:
+          $ref: "#/components/schemas/EnvironmentKey"
+        name:
+          type: string
+        hint:
+          type: string
+          description: The secret's first characters, to tell keys apart.
+          example: tn_3f9a2c
+        createdAt:
+          type: string
+          format: date-time
+    CreatedSdkKey:
+      allOf:
+        - $ref: "#/components/schemas/SdkKey"
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+              description: The key itself. Shown only now.
+    SdkKeyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SdkKey"
+    EvaluationRequest:
+      type: object
+      required: [context]
+      properties:
+        context:
+          $ref: "#/components/schemas/EvaluationContext"
+    EvaluationContext:
+      type: object
+      description: OpenFeature's evaluation context. Not used until targeting rules come.
+      additionalProperties: true
+      properties:
+        targetingKey:
+          type: string
+    EvaluationReason:
+      type: string
+      enum: [STATIC, TARGETING_MATCH, SPLIT, DISABLED, UNKNOWN]
+    EvaluationSuccess:
+      type: object
+      required: [key, reason]
+      properties:
+        key:
+          type: string
+        reason:
+          $ref: "#/components/schemas/EvaluationReason"
+        variant:
+          type: string
+        value:
+          description: The variant's value. Absent when the SDK should use the code default, as for a flag that's off.
+        metadata:
+          $ref: "#/components/schemas/EvaluationMetadata"
+    EvaluationFailure:
+      type: object
+      required: [key, errorCode]
+      properties:
+        key:
+          type: string
+        errorCode:
+          type: string
+          enum: [PARSE_ERROR, TARGETING_KEY_MISSING, INVALID_CONTEXT, GENERAL, FLAG_NOT_FOUND]
+        errorDetails:
+          type: string
+    EvaluationMetadata:
+      type: object
+      additionalProperties: {}
+    BulkEvaluationSuccess:
+      type: object
+      required: [flags]
+      properties:
+        flags:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvaluationSuccess"
+    BulkEvaluationFailure:
+      type: object
+      required: [errorCode]
+      properties:
+        errorCode:
+          type: string
+        errorDetails:
+          type: string
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457).
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string

@@ -1,0 +1,48 @@
+#!/bin/sh
+# Lightweight, dependency-free checks on staged files.
+# Go formatting and vetting run in CI (ADR 0011).
+
+fail=0
+max_kb=1024
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+for f in $staged; do
+  [ -f "$f" ] || continue
+
+  # 1. Accidentally committed env/secret files
+  case "$f" in
+    .env|*/.env|.env.*|*/.env.*)
+      case "$f" in *.env.example) ;; *)
+        echo "✖ $f: env files must not be committed (use .env.example)." >&2; fail=1 ;;
+      esac ;;
+    *.pem|*.key|*.p12|*.pfx|id_rsa*|id_ed25519*)
+      echo "✖ $f: looks like a key/certificate file." >&2; fail=1 ;;
+  esac
+
+  # 2. Large files 
+  size_kb=$(( $(wc -c < "$f") / 1024 ))
+  if [ "$size_kb" -gt "$max_kb" ]; then
+    echo "✖ $f: ${size_kb}KB exceeds ${max_kb}KB limit." >&2; fail=1
+  fi
+
+  # Text-only checks below; skip binaries
+  git diff --cached --numstat -- "$f" | grep -q '^-' && continue
+
+  # 3. Leftover merge conflict markers
+  if git diff --cached -- "$f" | grep -Eq '^\+(<{7}|>{7}|={7})( |$)'; then
+    echo "✖ $f: contains merge conflict markers." >&2; fail=1
+  fi
+
+  # 4. Private key material
+  if git diff --cached -- "$f" | grep -q '^+.*-----BEGIN [A-Z ]*PRIVATE KEY-----'; then
+    echo "✖ $f: contains a private key." >&2; fail=1
+  fi
+done
+
+if [ "$fail" -ne 0 ]; then
+  echo "" >&2
+  echo "Pre-commit checks failed. Fix the above, or bypass with --no-verify if you're sure." >&2
+  exit 1
+fi

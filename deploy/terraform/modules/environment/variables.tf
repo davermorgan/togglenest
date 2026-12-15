@@ -1,0 +1,59 @@
+variable "name" {
+  description = "Prefix for everything in the environment, e.g. togglenest-dev."
+  type        = string
+}
+
+variable "lambda_dir" {
+  description = "Where .github/scripts/build-lambdas.sh put the services' binaries."
+  type        = string
+}
+
+variable "atlas_org_id" {
+  description = "Atlas organisation ID (24 hex characters)."
+  type        = string
+}
+
+variable "atlas_region" {
+  description = "Atlas region for the cluster: one with M0, near the AWS region."
+  type        = string
+  default     = "EU_WEST_2"
+}
+
+variable "domain" {
+  description = "The web app's hostname, optionally the API's own (ADR 0015), and the Cloudflare zone they're in. Null: CloudFront's own address, no Cloudflare needed."
+  type = object({
+    name               = string
+    api_name           = optional(string)
+    cloudflare_zone_id = string
+  })
+  default = null
+}
+
+variable "sign_up" {
+  description = "Who may join: invite (with an invite code, for the beta) or open (ADR 0006)."
+  type        = string
+  default     = "invite"
+
+  validation {
+    condition     = contains(["invite", "open"], var.sign_up)
+    error_message = "sign_up is invite or open."
+  }
+}
+
+variable "operators" {
+  description = "Subs of the people who run the deployment: they join without a code and make invite codes."
+  type        = list(string)
+  default     = []
+}
+
+variable "cors_origins" {
+  description = "Origins browsers may evaluate flags from over OFREP (ADR 0007). [\"*\"] lets any site with an SDK key."
+  type        = list(string)
+  default     = ["*"]
+}
+
+variable "deletion_protection" {
+  description = "Protect the user pool from deletion. On for prod."
+  type        = bool
+  default     = true
+}

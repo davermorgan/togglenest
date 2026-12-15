@@ -1,0 +1,84 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/davermorgan/togglenest/services/identity/internal/api"
+)
+
+// Problems the service returns (RFC 9457). code is what clients act on.
+
+// problem builds a Problem whose type is the code in kebab case, like paths
+// (api/README.md): invite_required is /problems/invite-required.
+func problem(status int, code, title string) api.Problem {
+	return api.Problem{Type: "/problems/" + strings.ReplaceAll(code, "_", "-"), Title: title, Status: status, Code: code}
+}
+
+type fieldError = struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+func validationFailed(fields []fieldError) api.Problem {
+	p := problem(http.StatusBadRequest, "validation_failed", "The request isn't valid")
+	if len(fields) > 0 {
+		p.Errors = &fields
+	}
+	return p
+}
+
+func invalidCursor() api.Problem {
+	return validationFailed([]fieldError{{Field: "cursor", Message: "isn't a cursor from a previous page"}})
+}
+
+func notJoined() api.Problem {
+	return problem(http.StatusNotFound, "not_joined", "You haven't joined yet")
+}
+
+func alreadyJoined() api.Problem {
+	return problem(http.StatusConflict, "already_joined", "You've already joined")
+}
+
+func inviteRequired() api.Problem {
+	return problem(http.StatusForbidden, "invite_required", "You need an invite code to join")
+}
+
+func inviteInvalid() api.Problem {
+	return problem(http.StatusForbidden, "invite_invalid", "That invite code can't be used")
+}
+
+func notMember() api.Problem {
+	return problem(http.StatusNotFound, "not_member", "There's no such organisation")
+}
+
+func notOperator() api.Problem {
+	return problem(http.StatusForbidden, "not_operator", "Only operators can do that")
+}
+
+// notFound is for paths the spec doesn't have, or path parameters that
+// can't be valid.
+func notFound() api.Problem {
+	return problem(http.StatusNotFound, "not_found", "There's nothing here")
+}
+
+// Responses for things outside the spec's documented errors.
+
+func methodNotAllowed() api.Problem {
+	return problem(http.StatusMethodNotAllowed, "method_not_allowed", "That method isn't allowed here")
+}
+
+func tooLarge() api.Problem {
+	return problem(http.StatusRequestEntityTooLarge, "too_large", "The request is too large")
+}
+
+func internalError() api.Problem {
+	return problem(http.StatusInternalServerError, "internal", "Something went wrong")
+}
+
+func writeProblem(w http.ResponseWriter, p api.Problem) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(p.Status)
+	_ = json.NewEncoder(w).Encode(p)
+}

@@ -1,0 +1,10 @@
+# Images are built from the repo root so Go modules can use libs/go.
+# Send only what the Go builds need.
+*
+!go.work
+!go.work.sum
+!libs/go
+!gateway
+!services
+**/.env
+**/cover.out

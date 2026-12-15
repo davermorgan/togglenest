@@ -1,0 +1,80 @@
+// Package config reads the service's settings from environment variables
+// only, so the same build runs in Docker Compose and on Lambda (ADR 0004).
+// .env.example lists them.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"strconv"
+	"strings"
+
+	"github.com/davermorgan/togglenest/libs/go/caller"
+	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
+)
+
+type Config struct {
+	// Port to listen on when running as an HTTP server. PORT, default 8181.
+	Port int
+	// MongoURI: MONGODB_URI. Required.
+	MongoURI string
+	// MongoDatabase: MONGODB_DATABASE, default identity.
+	MongoDatabase string
+	// SignUp: IDENTITY_SIGN_UP, invite (default) or open (ADR 0006).
+	SignUp accounts.SignUp
+	// Operators: IDENTITY_OPERATORS, comma-separated subs of the people who
+	// run this deployment. They can join without a code, and make codes.
+	Operators []string
+	// LogLevel is debug, info, warn or error. LOG_LEVEL, default info.
+	LogLevel slog.Level
+}
+
+// Load reads the config using getenv (os.Getenv outside tests).
+func Load(getenv func(string) string) (Config, error) {
+	c := Config{
+		Port:          8181,
+		MongoURI:      getenv("MONGODB_URI"),
+		MongoDatabase: getenv("MONGODB_DATABASE"),
+		SignUp:        accounts.ByInvite,
+		LogLevel:      slog.LevelInfo,
+	}
+	var errs []error
+	if c.MongoURI == "" {
+		errs = append(errs, errors.New("MONGODB_URI is required"))
+	}
+	if c.MongoDatabase == "" {
+		c.MongoDatabase = "identity"
+	}
+	if v := getenv("PORT"); v != "" {
+		p, err := strconv.Atoi(v)
+		if err != nil || p < 1 || p > 65535 {
+			errs = append(errs, fmt.Errorf("PORT %q isn't a port number", v))
+		}
+		c.Port = p
+	}
+	switch v := accounts.SignUp(strings.ToLower(strings.TrimSpace(getenv("IDENTITY_SIGN_UP")))); v {
+	case "":
+	case accounts.ByInvite, accounts.Open:
+		c.SignUp = v
+	default:
+		errs = append(errs, fmt.Errorf("IDENTITY_SIGN_UP %q isn't invite or open", v))
+	}
+	for sub := range strings.SplitSeq(getenv("IDENTITY_OPERATORS"), ",") {
+		sub = strings.TrimSpace(sub)
+		if sub == "" {
+			continue
+		}
+		if !caller.Valid(sub) {
+			errs = append(errs, fmt.Errorf("IDENTITY_OPERATORS entry %q isn't a subject", sub))
+			continue
+		}
+		c.Operators = append(c.Operators, sub)
+	}
+	if v := getenv("LOG_LEVEL"); v != "" {
+		if err := c.LogLevel.UnmarshalText([]byte(strings.ToUpper(v))); err != nil {
+			errs = append(errs, fmt.Errorf("LOG_LEVEL %q isn't debug, info, warn or error", v))
+		}
+	}
+	return c, errors.Join(errs...)
+}

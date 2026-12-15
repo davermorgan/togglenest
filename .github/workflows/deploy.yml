@@ -1,0 +1,103 @@
+# Deploys one environment (ADR 0009): builds the Lambdas, applies Terraform,
+# then builds the web app with the environment's sign-in settings and uploads
+# it. Called by deploy-dev.yml and deploy-prod.yml.
+#
+# Each GitHub environment (dev, prod) needs:
+#   variables  AWS_ROLE_ARN (from bootstrap), ATLAS_ORG_ID, and optionally
+#              AWS_REGION, DOMAIN_NAME, API_DOMAIN_NAME,
+#              CLOUDFLARE_ZONE_ID, OPERATORS (comma-separated subs),
+#              SIGN_UP (invite or open)
+#   secrets    MONGODB_ATLAS_CLIENT_ID, MONGODB_ATLAS_CLIENT_SECRET, and
+#              CLOUDFLARE_API_TOKEN with a domain
+# and the repository needs the TF_STATE_BUCKET variable, also from bootstrap.
+# docs/development/infrastructure.md walks through it.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write # to take the deploy role through GitHub's OIDC
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.apply.outputs.site_url }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'eu-west-2' }}
+      TF_DIR: deploy/terraform/envs/${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: "**/go.sum"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build the Lambdas
+        run: bash .github/scripts/build-lambdas.sh
+
+      - name: Terraform apply
+        id: apply
+        env:
+          MONGODB_ATLAS_CLIENT_ID: ${{ secrets.MONGODB_ATLAS_CLIENT_ID }}
+          MONGODB_ATLAS_CLIENT_SECRET: ${{ secrets.MONGODB_ATLAS_CLIENT_SECRET }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_aws_region: ${{ env.AWS_REGION }}
+          TF_VAR_atlas_org_id: ${{ vars.ATLAS_ORG_ID }}
+          TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+          TF_VAR_api_domain_name: ${{ vars.API_DOMAIN_NAME }}
+          TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          TF_VAR_sign_up: ${{ vars.SIGN_UP || 'invite' }}
+          OPERATORS: ${{ vars.OPERATORS }}
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          export TF_VAR_operators=$(jq -cn --arg o "$OPERATORS" '$o | split(",") | map(select(. != ""))')
+          terraform -chdir="$TF_DIR" init -input=false \
+            -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$AWS_REGION"
+          terraform -chdir="$TF_DIR" apply -input=false -auto-approve
+          for out in site_url web_bucket distribution_id oidc_authority oidc_client_id; do
+            echo "$out=$(terraform -chdir="$TF_DIR" output -raw $out)" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Build the web app
+        env:
+          VITE_OIDC_AUTHORITY: ${{ steps.apply.outputs.oidc_authority }}
+          VITE_OIDC_CLIENT_ID: ${{ steps.apply.outputs.oidc_client_id }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @togglenest/web build
+
+      - name: Upload the web app
+        env:
+          BUCKET: ${{ steps.apply.outputs.web_bucket }}
+          DISTRIBUTION: ${{ steps.apply.outputs.distribution_id }}
+        run: |
+          # Hashed assets forever; index.html never, so a deploy shows at once.
+          aws s3 sync apps/web/dist/assets "s3://$BUCKET/assets" --cache-control "public,max-age=31536000,immutable" --delete
+          aws s3 sync apps/web/dist "s3://$BUCKET" --exclude "assets/*" --cache-control "no-cache" --delete
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/index.html" "/" > /dev/null
