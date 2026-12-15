@@ -45,7 +45,7 @@ OpenFeature can send details about a user, called the evaluation context, with e
 
 ### How do I join the hosted service?
 
-It's in private beta, and you need an invite code to join.
+It's in private beta, and you need an invite code to join. Email [hello@togglenest.com](mailto:hello@togglenest.com?subject=Togglenest%20invite) and tell us a little about the app you'd use it for.
 
 ### What does it cost?
 

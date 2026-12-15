@@ -22,3 +22,4 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0014](0014-what-stays-open-and-what-is-paid.md) | What stays open source, and what may be paid for | Accepted |
 | [0015](0015-addresses-of-the-hosted-service.md) | Separate addresses for the public site, the web app and the API | Accepted |
 | [0016](0016-public-site-in-astro.md) | The public site is static pages built with Astro | Accepted |
+| [0017](0017-hosting-the-public-site.md) | The public site is on S3 and CloudFront, deployed on its own | Accepted |
