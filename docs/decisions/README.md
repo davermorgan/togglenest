@@ -21,3 +21,4 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0013](0013-apache-2-licence.md) | Apache License 2.0 | Accepted |
 | [0014](0014-what-stays-open-and-what-is-paid.md) | What stays open source, and what may be paid for | Accepted |
 | [0015](0015-addresses-of-the-hosted-service.md) | Separate addresses for the public site, the web app and the API | Accepted |
+| [0016](0016-public-site-in-astro.md) | The public site is static pages built with Astro | Accepted |

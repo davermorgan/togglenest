@@ -1,0 +1,143 @@
+---
+// A flag to try: the switches are checkboxes, and CSS shows the answer an app
+// would get over OFREP for each setting (ADR 0001). No script needed.
+const key = "new-checkout";
+const environments = [
+  { id: "development", name: "Development", on: true },
+  { id: "production", name: "Production", on: false },
+];
+const on = JSON.stringify({ key, value: true, variant: "on", reason: "STATIC" }, null, 2);
+const off = JSON.stringify({ key, reason: "DISABLED" }, null, 2);
+---
+
+<section class="demo" aria-label="Try a flag">
+  <p class="flag"><code>{key}</code></p>
+  {
+    environments.map((env) => (
+      <div class="env">
+        <label for={`demo-${env.id}`}>{env.name}</label>
+        <input type="checkbox" role="switch" id={`demo-${env.id}`} checked={env.on} autocomplete="off" />
+        <div class="answer" role="status">
+          <div class="on">
+            <pre>{on}</pre>
+            <p>Your app gets <code>true</code>.</p>
+          </div>
+          <div class="off">
+            <pre>{off}</pre>
+            <p>No value, so your app uses its own default.</p>
+          </div>
+        </div>
+      </div>
+    ))
+  }
+</section>
+
+<style>
+  .demo {
+    padding: clamp(1.1rem, 3vw, 1.75rem);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--card);
+  }
+
+  .flag {
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+
+  .env {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  label {
+    font: 650 1.35rem/1.2 var(--display);
+    cursor: pointer;
+  }
+
+  /* The logo's proportions: 28 by 14, with a knob of 10. */
+  input {
+    position: relative;
+    width: 5.6rem;
+    height: 2.8rem;
+    margin: 0;
+    border-radius: 999px;
+    background: #82918e;
+    appearance: none;
+    cursor: pointer;
+    transition: background 0.18s;
+  }
+
+  input::before {
+    content: "";
+    position: absolute;
+    top: 0.4rem;
+    left: 0.4rem;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: #f0fdfa;
+    transition: translate 0.18s;
+  }
+
+  input:checked {
+    background: var(--teal);
+  }
+
+  input:checked::before {
+    translate: 2.8rem 0;
+  }
+
+  input:focus-visible {
+    border-radius: 999px;
+  }
+
+  /* Both answers share one cell, so nothing moves when they swap. */
+  .answer {
+    grid-column: 1 / -1;
+    display: grid;
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+  }
+
+  .answer > div {
+    grid-area: 1 / 1;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 0.5rem;
+  }
+
+  pre {
+    padding: 0.9rem 1.1rem;
+    color: #d7e8e4;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+  }
+
+  .env:has(:checked) .off,
+  .env:not(:has(:checked)) .on {
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    input,
+    input::before {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    input {
+      border: 2px solid;
+    }
+
+    input::before {
+      background: ButtonText;
+    }
+  }
+</style>

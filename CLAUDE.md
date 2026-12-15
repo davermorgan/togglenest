@@ -20,6 +20,7 @@ task up            # MongoDB, mock-oidc, gateway (http://localhost:8180)
 task up:all        # plus the services in Docker
 task identity      # run a service from source (also: task flags)
 task web           # web app on http://localhost:5180
+task site          # public site on http://localhost:5190
 task test          # everything; Go tests need Docker
 task generate      # regenerate Go and TypeScript from the specs
 task lint

@@ -121,6 +121,9 @@ jobs:
       - name: Test, with coverage
         if: needs.changes.outputs.node == 'true'
         run: pnpm --filter @togglenest/web test:coverage
+      - name: Test the public site
+        if: needs.changes.outputs.node == 'true'
+        run: pnpm --filter @togglenest/site test
       - name: Build
         if: needs.changes.outputs.node == 'true'
         run: pnpm build

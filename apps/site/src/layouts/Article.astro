@@ -1,0 +1,121 @@
+---
+// For Markdown pages: the text, and a list of its sections beside it.
+import type { MarkdownHeading } from "astro";
+import Base from "./Base.astro";
+
+interface Props {
+  frontmatter: { title: string; description: string };
+  headings: MarkdownHeading[];
+}
+
+const { frontmatter, headings } = Astro.props;
+const sections = headings.filter((h) => h.depth === 2);
+---
+
+<Base title={`${frontmatter.title} | Togglenest`} description={frontmatter.description}>
+  <div class="wrap page">
+    <article>
+      <h1>{frontmatter.title}</h1>
+      <slot />
+    </article>
+    <nav aria-label="On this page">
+      <p>On this page</p>
+      <ul>
+        {
+          sections.map((s) => (
+            <li>
+              <a href={`#${s.slug}`}>{s.text}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</Base>
+
+<style>
+  .page {
+    display: grid;
+    grid-template-columns: minmax(0, 44rem) 14rem;
+    justify-content: space-between;
+    gap: 3rem;
+    padding-top: 3rem;
+  }
+
+  h1 {
+    margin-bottom: 1.5rem;
+    font-size: clamp(2.2rem, 5vw, 3.1rem);
+  }
+
+  nav {
+    position: sticky;
+    top: 2rem;
+    align-self: start;
+    padding-top: 0.75rem;
+    font-size: 0.925rem;
+  }
+
+  nav p {
+    font-weight: 600;
+  }
+
+  nav ul {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  nav li {
+    margin-block: 0.4rem;
+    line-height: 1.4;
+  }
+
+  nav a {
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    color: var(--teal-dark);
+    text-decoration: underline;
+  }
+
+  article :global(h2) {
+    margin: 3rem 0 0.75rem;
+    font-size: 1.7rem;
+  }
+
+  article :global(h3) {
+    margin: 2rem 0 0.4rem;
+    font-size: 1.2rem;
+    letter-spacing: -0.01em;
+  }
+
+  article :global(p),
+  article :global(ul),
+  article :global(ol),
+  article :global(pre) {
+    margin-block: 0 1.1rem;
+  }
+
+  article :global(li) {
+    margin-block: 0.35rem;
+  }
+
+  article :global(:not(pre) > code) {
+    padding: 0.1em 0.35em;
+    border-radius: 5px;
+    background: var(--teal-pale);
+    overflow-wrap: break-word;
+  }
+
+  @media (max-width: 60rem) {
+    .page {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .page > nav {
+      display: none;
+    }
+  }
+</style>
