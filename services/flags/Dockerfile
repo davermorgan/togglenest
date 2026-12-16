@@ -1,6 +1,6 @@
 # The flags service for Docker Compose's `all` profile (ADR 0004).
 # Build from the repo root. On AWS it runs on Lambda instead (ADR 0009).
-FROM golang:1.27 AS build
+FROM mirror.gcr.io/library/golang:1.27 AS build
 WORKDIR /src
 COPY libs/go libs/go
 COPY services/flags services/flags
