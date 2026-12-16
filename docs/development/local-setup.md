@@ -7,6 +7,8 @@
 - Node (the version in `.node-version`) with pnpm
 - [Task](https://taskfile.dev)
 
+Images that come from Docker Hub (MongoDB, the Go build image, oasdiff) are pulled through `mirror.gcr.io`, Google's mirror of Docker Hub, which doesn't rate-limit anonymous pulls the way Docker Hub does on CI's shared runners. In CI, testcontainers pulls through it too (`TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX`). Write new Docker Hub images as `mirror.gcr.io/library/<name>` (official images) or `mirror.gcr.io/<owner>/<name>`.
+
 ## Start
 
 ```sh
