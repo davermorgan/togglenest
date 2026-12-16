@@ -16,6 +16,10 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      # PrimeReact stays on 10 (ADR 0008): 11 moved to the PrimeUI License.
+      - dependency-name: primereact
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "build(deps)"
     groups:
