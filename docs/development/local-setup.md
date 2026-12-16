@@ -21,6 +21,7 @@ To work on a service, start the rest with `task up` and run it from source: `tas
 | What | Where |
 | --- | --- |
 | Web app | http://localhost:5180 |
+| Public site (`task site`) | http://localhost:5190 |
 | API (gateway) | http://localhost:8180/api |
 | Sign-in (mock-oidc) | http://localhost:8190/default |
 | identity | http://localhost:8181 |

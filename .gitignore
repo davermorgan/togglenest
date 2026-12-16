@@ -17,6 +17,7 @@ Thumbs.db
 node_modules/
 dist/
 coverage/
+.astro/
 *.tsbuildinfo
 
 # Claude Code local settings

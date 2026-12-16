@@ -4,7 +4,7 @@
 # $GITHUB_OUTPUT:
 #
 #   go         the Go modules to check, space-separated (from go.work)
-#   node       the web app, tools and their typecheck, tests and build
+#   node       the web app, public site, tools and their typecheck, tests and build
 #   api        the API specs' lint and breaking-change check
 #   e2e        the end-to-end tests on the Compose stack
 #   terraform  Terraform's format and validate

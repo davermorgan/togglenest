@@ -1,0 +1,124 @@
+---
+import "../styles/global.css";
+import { APP_URL, REPO_URL } from "../links";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const nav = [
+  { href: "/docs/getting-started/", label: "Getting started" },
+  { href: "/faqs/", label: "FAQs" },
+  { href: REPO_URL, label: "GitHub" },
+];
+---
+
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Togglenest" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="wrap">
+      <a class="name" href="/"><img src="/favicon.svg" alt="" width="34" height="34" />Togglenest</a>
+      <nav aria-label="Main">
+        {
+          nav.map(({ href, label }) => (
+            <a href={href} aria-current={Astro.url.pathname === href ? "page" : undefined}>
+              {label}
+            </a>
+          ))
+        }
+        <a href={APP_URL}>Log in</a>
+      </nav>
+    </header>
+    <main id="content">
+      <slot />
+    </main>
+    <footer>
+      <div class="wrap">
+        <p>Togglenest is open source under the Apache License 2.0.</p>
+        <p>
+          <a href={REPO_URL}>Source</a>
+          <a href={`${REPO_URL}/issues`}>Report a problem</a>
+          <a href="https://openfeature.dev">OpenFeature</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    padding-block: 1.25rem;
+  }
+
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--ink);
+    font: 650 1.3rem/1 var(--display);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    font-size: 0.975rem;
+  }
+
+  nav a {
+    padding-block: 0.35rem;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  nav a:hover,
+  nav a[aria-current] {
+    text-decoration: underline;
+    text-decoration-color: var(--teal);
+    text-decoration-thickness: 2px;
+  }
+
+  footer {
+    margin-top: 6rem;
+    border-top: 1px solid var(--line);
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+  }
+
+  footer .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    padding-block: 2rem;
+  }
+
+  footer a + a {
+    margin-left: 1.25rem;
+  }
+</style>
