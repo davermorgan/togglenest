@@ -1,13 +1,14 @@
 ---
 import "../styles/global.css";
-import { APP_URL, REPO_URL } from "../links";
+import { APP_URL, EMAIL, REPO_URL } from "../links";
 
 interface Props {
   title: string;
   description: string;
+  draft?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, draft = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const nav = [
   { href: "/docs/getting-started/", label: "Getting started" },
@@ -24,6 +25,7 @@ const nav = [
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#0f766e" />
+    {draft && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="website" />
@@ -54,6 +56,9 @@ const nav = [
       <div class="wrap">
         <p>Togglenest is open source under the Apache License 2.0.</p>
         <p>
+          <a href="/privacy/">Privacy</a>
+          <a href="/terms/">Terms</a>
+          <a href={`mailto:${EMAIL}`}>Email us</a>
           <a href={REPO_URL}>Source</a>
           <a href={`${REPO_URL}/issues`}>Report a problem</a>
           <a href="https://openfeature.dev">OpenFeature</a>
@@ -118,7 +123,9 @@ const nav = [
     padding-block: 2rem;
   }
 
-  footer a + a {
-    margin-left: 1.25rem;
+  footer p + p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
   }
 </style>

@@ -2,7 +2,9 @@
 import { Code } from "astro:components";
 import FlagDemo from "../components/FlagDemo.astro";
 import Base from "../layouts/Base.astro";
-import { REPO_URL, SELF_HOSTING_URL } from "../links";
+import { EMAIL, REPO_URL, SELF_HOSTING_URL } from "../links";
+
+const invite = `mailto:${EMAIL}?subject=${encodeURIComponent("Togglenest invite")}`;
 
 const sample = `import { OpenFeature } from "@openfeature/web-sdk";
 import { OFREPWebProvider } from "@openfeature/ofrep-web-provider";
@@ -35,7 +37,7 @@ if (client.getBooleanValue("new-checkout", false)) {
         <a class="button primary" href="/docs/getting-started/">Get started</a>
         <a class="button" href={REPO_URL}>View the source</a>
       </p>
-      <p class="beta">The hosted service is in private beta, and you need an invite code to join.</p>
+      <p class="beta">The hosted service is in private beta. <a href={invite}>Email us for an invite code</a>.</p>
     </div>
     <FlagDemo />
   </div>
@@ -88,7 +90,7 @@ if (client.getBooleanValue("new-checkout", false)) {
           We run it and keep it up to date. It's in private beta, so you need an invite code. Prices haven't been set
           yet.
         </p>
-        <a href="/docs/getting-started/">Start with an invite code</a>
+        <a href={invite}>Email us for an invite code</a>
       </div>
       <div>
         <h3>Self-hosted</h3>

@@ -29,10 +29,11 @@ all() {
 
 [ "${1:-}" = "--all" ] && all
 
-# Nothing reads Markdown but people.
+# Nothing reads Markdown but people, except the public site, whose pages are
+# Markdown (ADR 0016).
 input=$(cat)
 [ -z "$input" ] && all
-files=$(grep -v -E '\.md$' <<< "$input" || true)
+files=$(awk '/^apps\/site\// || !/\.md$/' <<< "$input")
 files=$(sed '/^$/d' <<< "$files")
 
 # Only Markdown that nothing reads: nothing to check.
@@ -64,7 +65,7 @@ for m in $modules; do
 done
 echo "go=${go# }"
 
-node_files='^(apps/|tools/|packages/|api/|testdata/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$)'
+node_files='^(apps/|deploy/terraform/site/|tools/|packages/|api/|testdata/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$)'
 changed "$node_files" && echo "node=true" || echo "node=false"
 
 changed '^(api/|redocly\.yaml$|package\.json$|pnpm-lock\.yaml$)' && echo "api=true" || echo "api=false"
