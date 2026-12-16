@@ -40,6 +40,14 @@ describe.each(pages)("$path", ({ path, document }) => {
       });
     expect(broken).toEqual([]);
   });
+
+  test("has no missing images", () => {
+    const missing = [...document.querySelectorAll("img[src], link[rel~=icon], link[rel=apple-touch-icon]")]
+      .map((e) => e.getAttribute("src") ?? e.getAttribute("href") ?? "")
+      .concat(new URL(document.querySelector("meta[property='og:image']")?.getAttribute("content") ?? "").pathname)
+      .filter((src) => !existsSync(join(dist, src)));
+    expect(missing).toEqual([]);
+  });
 });
 
 test("the flag demo has a labelled switch for each environment", () => {

@@ -14,9 +14,11 @@ const sections = headings.filter((h) => h.depth === 2);
 ---
 
 <Base title={`${frontmatter.title} | Togglenest`} description={frontmatter.description} draft={draft}>
+  <div class="title">
+    <h1>{frontmatter.title}</h1>
+  </div>
   <div class="wrap page">
     <article>
-      <h1>{frontmatter.title}</h1>
       {
         // The deploy looks for data-draft, and won't publish it (ADR 0017).
         draft && (
@@ -43,24 +45,30 @@ const sections = headings.filter((h) => h.depth === 2);
 </Base>
 
 <style>
+  .title {
+    padding: clamp(1.5rem, 4vw, 3.5rem) var(--edge) clamp(2.5rem, 5vw, 4.5rem);
+    background: var(--sky);
+  }
+
   .page {
     display: grid;
     grid-template-columns: minmax(0, 44rem) 14rem;
     justify-content: space-between;
     gap: 3rem;
-    padding-top: 3rem;
+    padding-block: 3.5rem 6rem;
   }
 
   h1 {
-    margin-bottom: 1.5rem;
-    font-size: clamp(2.2rem, 5vw, 3.1rem);
+    max-width: 14em;
+    font-size: clamp(2.6rem, 6vw, 4.75rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
   }
 
   article .draft {
     padding: 0.9rem 1.1rem;
-    border: 1px solid #e5b454;
     border-radius: 12px;
-    background: #fdf3dc;
+    background: var(--chick);
   }
 
   nav {
@@ -92,18 +100,24 @@ const sections = headings.filter((h) => h.depth === 2);
   }
 
   nav a:hover {
-    color: var(--teal-dark);
+    color: var(--link);
     text-decoration: underline;
   }
 
   article :global(h2) {
     margin: 3rem 0 0.75rem;
-    font-size: 1.7rem;
+    font-size: 2rem;
+  }
+
+  article > :global(h2:first-child) {
+    margin-top: 0;
   }
 
   article :global(h3) {
     margin: 2rem 0 0.4rem;
-    font-size: 1.2rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
     letter-spacing: -0.01em;
   }
 
@@ -138,7 +152,7 @@ const sections = headings.filter((h) => h.depth === 2);
   article :global(:not(pre) > code) {
     padding: 0.1em 0.35em;
     border-radius: 5px;
-    background: var(--teal-pale);
+    background: var(--sky-pale);
     overflow-wrap: break-word;
   }
 
