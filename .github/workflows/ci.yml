@@ -1,5 +1,5 @@
 # Checks on every pull request and push to main (ADR 0011), unless the change
-# only touches Markdown. Commit messages are checked in pr-checks.yml, so
+# only touches Markdown outside the public site, whose pages are Markdown. Commit messages are checked in pr-checks.yml, so
 # Markdown-only pull requests still get that check.
 # Only the checks a change needs run: the Changes job lists what changed, and
 # each job after it skips itself if none of its files did.
@@ -11,11 +11,13 @@ on:
     paths:
       - "**"
       - "!**/*.md"
+      - "apps/site/**"
   push:
     branches: [main]
     paths:
       - "**"
       - "!**/*.md"
+      - "apps/site/**"
 
 permissions:
   contents: read
@@ -224,7 +226,7 @@ jobs:
       - run: terraform fmt -recursive -check -diff
       - name: Validate
         run: |
-          for dir in bootstrap envs/*; do
+          for dir in bootstrap envs/* site; do
             echo "== $dir"
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate

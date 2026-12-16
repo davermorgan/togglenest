@@ -131,5 +131,5 @@ tasks:
     desc: Validate every Terraform root (no AWS access needed)
     dir: deploy/terraform
     cmds:
-      - for: [bootstrap, envs/dev, envs/prod]
+      - for: [bootstrap, envs/dev, envs/prod, site]
         cmd: terraform -chdir={{.ITEM}} init -backend=false -input=false > /dev/null && terraform -chdir={{.ITEM}} validate

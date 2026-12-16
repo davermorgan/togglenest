@@ -45,6 +45,16 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 
 5. **Become an operator**: sign up on the site, find your `sub` (it's in the ID token, or the API's access logs), set `OPERATORS`, and deploy again.
 
+## The public site
+
+`togglenest.com` is separate (`deploy/terraform/site`, ADR 0017). You don't need it to run your own Togglenest. To set it up:
+
+1. Run bootstrap again with `-var 'environments=["dev","prod","site"]'`, to make its deploy role.
+2. Make a GitHub environment called `site`, with the variables `AWS_ROLE_ARN`, `DOMAIN_NAME` (`togglenest.com`) and `CLOUDFLARE_ZONE_ID`, and the secret `CLOUDFLARE_API_TOKEN`.
+3. In Cloudflare, turn on Email Routing for the domain and forward `hello@` to an inbox someone reads. Remove any existing A, AAAA or CNAME records for the domain and its `www`.
+4. Finish the privacy and terms pages, and remove `draft: true` from each. The deploy fails until you do.
+5. Set the repository variable `SITE_DEPLOY_ENABLED` to `true`, and run the **Deploy site** workflow. After that, it deploys whenever the site changes on main.
+
 ## Without AWS
 
 The services are plain Docker images configured by environment variables (each service's `.env.example`). Run them with MongoDB (a replica set), any OpenID Connect provider, and a gateway that checks tokens and sets `X-User-Id` (the one in `gateway/` works).
