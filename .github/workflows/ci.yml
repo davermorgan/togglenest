@@ -86,7 +86,9 @@ jobs:
         if: needs.changes.outputs.api == 'true' && github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          OASDIFF: tufin/oasdiff:v1.35.0
+          # Google's Docker Hub mirror: Docker Hub rate-limits anonymous
+          # pulls from shared runners.
+          OASDIFF: mirror.gcr.io/tufin/oasdiff:v1.35.0
         run: |
           mkdir -p "$RUNNER_TEMP/base"
           status=0
@@ -190,6 +192,10 @@ jobs:
       - name: Check ${{ needs.changes.outputs.go }}
         env:
           MODULES: ${{ needs.changes.outputs.go }}
+          # Testcontainers' own helper (Ryuk) comes from Docker Hub, which
+          # rate-limits anonymous pulls from shared runners: pull it through
+          # Google's Docker Hub mirror, like the other images.
+          TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/
         run: |
           failed=""
           for m in $MODULES; do
