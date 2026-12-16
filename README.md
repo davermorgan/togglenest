@@ -38,6 +38,7 @@ Two Go services, `identity` and `flags`, each with its own MongoDB database and 
 ```
 api/              OpenAPI specs: the contracts
 apps/web/         the admin web app (React, PrimeReact, TanStack Query)
+apps/site/        the public site, togglenest.com (Astro)
 gateway/          the local stand-in for API Gateway
 libs/go/          shared Go code, no domain logic
 services/         identity and flags
