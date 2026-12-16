@@ -38,8 +38,12 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
    | environment variable (optional) | `AWS_REGION`, `DOMAIN_NAME`, `API_DOMAIN_NAME`, `CLOUDFLARE_ZONE_ID`, `SIGN_UP` | |
    | environment secret | `MONGODB_ATLAS_CLIENT_ID`, `MONGODB_ATLAS_CLIENT_SECRET` | the Atlas service account |
    | environment secret (with a domain) | `CLOUDFLARE_API_TOKEN` | DNS edit on the zone |
+   | repository variable | `DOCKERHUB_USERNAME` | a Docker Hub account, for CI's image pulls |
+   | repository secret | `DOCKERHUB_TOKEN` | a read-only Docker Hub access token for that account; also as a Dependabot secret |
 
    The hosted service sets `DOMAIN_NAME` to `app.togglenest.com` and `API_DOMAIN_NAME` to `api.togglenest.com` (ADR 0015). Without `API_DOMAIN_NAME`, apps use `/api/flags` on the web app's address. Both must be in the same Cloudflare zone.
+
+   CI pulls its images (MongoDB, oasdiff, and the Go tests' testcontainers) from Docker Hub, which rate-limits anonymous pulls from GitHub's runners. Without the Docker Hub account CI still runs, pulling anonymously, but fails when the limit is hit.
 
 4. **Deploy**: push to main for dev; publish a release for prod. The workflow's summary links the site.
 
