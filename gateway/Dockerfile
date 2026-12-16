@@ -1,5 +1,5 @@
 # The local gateway, for Docker Compose only (ADR 0004). Build from the repo root.
-FROM golang:1.27 AS build
+FROM mirror.gcr.io/library/golang:1.27 AS build
 WORKDIR /src
 COPY libs/go libs/go
 COPY gateway gateway

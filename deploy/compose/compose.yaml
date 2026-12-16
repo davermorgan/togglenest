@@ -24,7 +24,7 @@ services:
   # The health check sets it up on first start. Connect with
   # directConnection=true.
   mongo:
-    image: mongo:8.0.38
+    image: mirror.gcr.io/library/mongo:8.0.38
     command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27018:27017"
