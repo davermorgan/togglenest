@@ -29,7 +29,7 @@ import (
 )
 
 // MongoImage matches deploy/compose/compose.yaml.
-const MongoImage = "mongo:8.0.38"
+const MongoImage = "mirror.gcr.io/library/mongo:8.0.38"
 
 // Mongo starts MongoDB as a single-node replica set, so transactions work
 // as on Atlas, runs the tests, and stops it. Call it from TestMain:
