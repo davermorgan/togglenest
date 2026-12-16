@@ -4,7 +4,7 @@ title: Getting started
 description: Make your first flag in Togglenest and read it from your app with OpenFeature.
 ---
 
-You'll make a flag, turn it on, and read it from your app. You need an invite code for the hosted service, or [your own Togglenest](https://github.com/davermorgan/togglenest/blob/main/docs/development/infrastructure.md).
+You'll make a flag, turn it on, and read it from your app. You need an invite code for the hosted service, which you can get by emailing [hello@togglenest.com](mailto:hello@togglenest.com?subject=Togglenest%20invite), or [your own Togglenest](https://github.com/davermorgan/togglenest/blob/main/docs/development/infrastructure.md).
 
 ## Make a flag
 

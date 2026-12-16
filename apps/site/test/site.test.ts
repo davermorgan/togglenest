@@ -16,7 +16,7 @@ const pages = readdirSync(dist, { recursive: true, encoding: "utf8" })
 const page = (path: string) => pages.find((p) => p.path === path)?.document;
 
 test("has the pages it should", () => {
-  expect(pages.map((p) => p.path).sort()).toEqual(["/", "/404.html", "/docs/getting-started/", "/faqs/"]);
+  expect(pages.map((p) => p.path).sort()).toEqual(["/", "/404.html", "/docs/getting-started/", "/faqs/", "/privacy/", "/terms/"]);
 });
 
 describe.each(pages)("$path", ({ path, document }) => {
@@ -39,6 +39,14 @@ describe.each(pages)("$path", ({ path, document }) => {
         return hash ? !found.getElementById(hash) : false;
       });
     expect(broken).toEqual([]);
+  });
+
+  test("has no missing images", () => {
+    const missing = [...document.querySelectorAll("img[src], link[rel~=icon], link[rel=apple-touch-icon]")]
+      .map((e) => e.getAttribute("src") ?? e.getAttribute("href") ?? "")
+      .concat(new URL(document.querySelector("meta[property='og:image']")?.getAttribute("content") ?? "").pathname)
+      .filter((src) => !existsSync(join(dist, src)));
+    expect(missing).toEqual([]);
   });
 });
 

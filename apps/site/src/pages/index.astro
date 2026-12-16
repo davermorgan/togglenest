@@ -2,7 +2,9 @@
 import { Code } from "astro:components";
 import FlagDemo from "../components/FlagDemo.astro";
 import Base from "../layouts/Base.astro";
-import { REPO_URL, SELF_HOSTING_URL } from "../links";
+import { EMAIL, REPO_URL, SELF_HOSTING_URL } from "../links";
+
+const invite = `mailto:${EMAIL}?subject=${encodeURIComponent("Togglenest invite")}`;
 
 const sample = `import { OpenFeature } from "@openfeature/web-sdk";
 import { OFREPWebProvider } from "@openfeature/ofrep-web-provider";
@@ -18,208 +20,355 @@ const client = OpenFeature.getClient();
 if (client.getBooleanValue("new-checkout", false)) {
   showNewCheckout();
 }`;
+
+const features = [
+  {
+    icon: "environments",
+    name: "Environments",
+    text: "Every project has development and production. Try a feature in one while the other stays as it is.",
+  },
+  {
+    icon: "flag-types",
+    name: "Flag types",
+    text: "Flags can be booleans, strings, numbers or JSON objects, with named variants.",
+  },
+  {
+    icon: "sdk-keys",
+    name: "SDK keys",
+    text: "A key reads one project in one environment. It can't change anything, and you can revoke it.",
+  },
+  {
+    icon: "evaluation",
+    name: "Safe defaults",
+    text: "Your app asks and Togglenest answers. When a flag is off, your app uses the default in its own code.",
+  },
+  {
+    icon: "run-your-own",
+    name: "Run your own",
+    text: "Put it in your AWS account with our Terraform, or run the Docker images anywhere.",
+  },
+  {
+    icon: "organisations",
+    name: "Organisations",
+    text: "Everyone who joins gets an organisation, which holds all their projects.",
+  },
+];
 ---
 
 <Base
   title="Togglenest: open-source feature flags for OpenFeature"
   description="Turn features on and off in each environment without a deploy. Open source, works with OpenFeature's own SDKs, hosted or on your own servers."
 >
-  <div class="wrap hero">
-    <div>
-      <h1>Feature flags for apps that use OpenFeature</h1>
-      <p class="lead">
-        Turn features on and off in each environment without a deploy. Your code uses OpenFeature's own SDKs, so
-        there's no Togglenest library to install, and nothing to rip out if you leave.
-      </p>
-      <p class="actions">
-        <a class="button primary" href="/docs/getting-started/">Get started</a>
-        <a class="button" href={REPO_URL}>View the source</a>
-      </p>
-      <p class="beta">The hosted service is in private beta, and you need an invite code to join.</p>
+  <div class="hero">
+    <div class="intro">
+      <h1>Keep it in the nest until it’s ready.</h1>
+      <div class="row">
+        <p>
+          Open-source feature flags for OpenFeature. Turn features on and off in each environment without a deploy. Use
+          the hosted service, or run your own.
+        </p>
+        <p class="actions">
+          <a class="button primary" href="/docs/getting-started/">Get started</a>
+          <a class="button" href={invite}>Email us for an invite code</a>
+        </p>
+      </div>
     </div>
     <FlagDemo />
   </div>
 
-  <section class="wrap code">
-    <div>
+  <section class="code">
+    <div class="text">
       <h2>Point OpenFeature at it</h2>
       <p>
-        Togglenest answers over the OpenFeature Remote Evaluation Protocol, an open standard. OpenFeature publishes
-        providers for JavaScript, Go, Java, .NET, Python and more.
+        There's no Togglenest library to install, and nothing to rip out if you leave. Use OpenFeature's own providers
+        for JavaScript, Go, Java, .NET, Python and more.
       </p>
-      <p>To move to another service that speaks the protocol, change the address and the key.</p>
+      <p>
+        Togglenest answers over the OpenFeature Remote Evaluation Protocol, an open standard. To move to another service
+        that speaks it, change the address and the key.
+      </p>
       <p><a href="/docs/getting-started/#connect-your-app">See it for servers and Go</a></p>
     </div>
     <Code code={sample} lang="ts" theme="github-dark-default" />
   </section>
 
-  <section class="wrap">
-    <h2>What you can do with it</h2>
-    <dl>
-      <div>
-        <dt>Set each environment separately</dt>
-        <dd>Try a feature in development while production stays as it is.</dd>
-      </div>
-      <div>
-        <dt>Serve more than on and off</dt>
-        <dd>Flags can be booleans, strings, numbers or JSON objects, with named variants.</dd>
-      </div>
-      <div>
-        <dt>Give each app its own key</dt>
-        <dd>An SDK key reads one project in one environment. It can't change anything, and you can revoke it.</dd>
-      </div>
-      <div>
-        <dt>Fall back safely</dt>
-        <dd>When a flag is off, your app uses the default written in its own code.</dd>
-      </div>
-    </dl>
-    <p class="next">
-      Togglenest is early. Targeting rules, percentage rollouts and inviting teammates come next, and all three will
-      be open source.
-    </p>
+  <section class="features">
+    <h2>What’s in the nest</h2>
+    <ul>
+      {
+        features.map(({ icon, name, text }) => (
+          <li>
+            <img src={`/images/${icon}.svg`} alt="" width="112" height="112" loading="lazy" />
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </li>
+        ))
+      }
+    </ul>
   </section>
 
-  <section class="wrap">
-    <h2>Use ours, or run your own</h2>
-    <div class="ways">
-      <div>
-        <h3>Hosted</h3>
-        <p>
-          We run it and keep it up to date. It's in private beta, so you need an invite code. Prices haven't been set
-          yet.
-        </p>
-        <a href="/docs/getting-started/">Start with an invite code</a>
-      </div>
-      <div>
-        <h3>Self-hosted</h3>
-        <p>
-          Free under the Apache License 2.0. Run the Docker images with MongoDB and your own sign-in provider, or use
-          our Terraform to put it in your AWS account.
-        </p>
-        <a href={SELF_HOSTING_URL}>Read the hosting guide</a>
-      </div>
+  <section class="next">
+    <img src="/images/next.svg" alt="" width="600" height="430" loading="lazy" />
+    <div class="text">
+      <h2>Still in the egg</h2>
+      <p>Togglenest is early. These come next, and all three will be open source.</p>
+      <dl>
+        <dt>Targeting rules</dt>
+        <dd>Choose who gets a feature.</dd>
+        <dt>Percentage rollouts</dt>
+        <dd>Start with a few people, then widen.</dd>
+        <dt>Inviting teammates</dt>
+        <dd>Work on the same flags together.</dd>
+      </dl>
     </div>
+  </section>
+
+  <section class="ways" aria-label="Use ours, or run your own">
+    <div class="hosted">
+      <img src="/images/invite.svg" alt="" width="320" height="200" loading="lazy" />
+      <h2>Use ours</h2>
+      <p>
+        We run it and keep it up to date. It's in private beta, so you need an invite code. Prices haven't been set yet.
+      </p>
+      <a class="button" href={invite}>Email us for an invite code</a>
+    </div>
+    <div class="own">
+      <img src="/images/run-your-own.svg" alt="" width="200" height="200" loading="lazy" />
+      <h2>Run your own</h2>
+      <p>
+        Free under the Apache License 2.0. Run the Docker images with MongoDB and your own sign-in provider, or use our
+        Terraform to put it in your AWS account.
+      </p>
+      <a class="button primary" href={SELF_HOSTING_URL}>Read the hosting guide</a>
+    </div>
+  </section>
+
+  <section class="promise">
+    <h2>What’s open stays open</h2>
+    <p>
+      Nothing we release as open source will move behind payment later. <a
+        href="/faqs/#will-features-move-behind-a-paywall">See what may be paid for</a
+      >, or <a href={REPO_URL}>read the source</a>.
+    </p>
   </section>
 </Base>
 
 <style>
   .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: clamp(2rem, 5vw, 4.5rem);
-    padding-top: clamp(2rem, 5vw, 4rem);
+    display: flex;
+    flex-direction: column;
+    /* With the header, one screen. */
+    min-height: calc(100svh - 5.5rem);
+    background: var(--sky);
+  }
+
+  .hero > :global(.demo) {
+    margin-top: auto;
+    padding-top: 1.5rem;
+  }
+
+  .intro {
+    padding: clamp(1rem, 2.5vw, 2.25rem) var(--edge) 0;
   }
 
   h1 {
-    font-size: clamp(2.6rem, 5.6vw, 4.3rem);
-    line-height: 1.02;
+    max-width: 11em;
+    font-size: clamp(3.1rem, 8.4vw, 7.5rem);
+    line-height: 0.95;
     letter-spacing: -0.035em;
   }
 
-  .lead {
-    max-width: 34rem;
-    margin-top: 1.5rem;
-    color: var(--ink-soft);
-    font-size: 1.2rem;
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem 3rem;
+    margin-top: 1.75rem;
+  }
+
+  .row p:first-child {
+    max-width: 35rem;
+    font-size: clamp(1.125rem, 1.5vw, 1.3rem);
+    line-height: 1.45;
   }
 
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin-top: 2rem;
-  }
-
-  .beta {
-    margin-top: 1.25rem;
-    color: var(--ink-soft);
-    font-size: 0.95rem;
   }
 
   section {
-    margin-top: clamp(5rem, 10vw, 7.5rem);
+    padding: clamp(4rem, 8vw, 7.5rem) var(--edge);
+    font-size: 1.125rem;
+    line-height: 1.5;
   }
 
   h2 {
-    font-size: clamp(1.9rem, 3.6vw, 2.6rem);
+    font-size: clamp(2.3rem, 4.6vw, 4rem);
+    line-height: 1;
+    letter-spacing: -0.025em;
+  }
+
+  h3,
+  dt {
+    font: 700 1.6rem/1.15 var(--display);
+    letter-spacing: -0.01em;
+  }
+
+  .text {
+    display: grid;
+    gap: 1.25rem;
   }
 
   .code {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: center;
-    gap: clamp(2rem, 5vw, 4rem);
+    gap: 3rem clamp(2.5rem, 6vw, 5.5rem);
   }
 
-  .code p {
-    margin-top: 1.1rem;
+  .code > :global(pre) {
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+    border-radius: 28px;
   }
 
-  dl {
+  .features {
+    background: var(--sky-pale);
+  }
+
+  ul {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2rem clamp(2rem, 6vw, 5rem);
-    margin: 2rem 0 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3.5rem clamp(2rem, 5vw, 4.5rem);
+    margin: clamp(2.5rem, 5vw, 4.5rem) 0 0;
+    padding: 0;
+    list-style: none;
   }
 
-  dt,
-  h3 {
-    font: 650 1.3rem/1.25 var(--display);
-    letter-spacing: -0.01em;
+  li img {
+    display: block;
+    margin-bottom: 1.25rem;
   }
 
-  dd {
-    margin: 0.35rem 0 0;
-    color: var(--ink-soft);
+  li p {
+    max-width: 34ch;
+    margin-top: 0.5rem;
   }
 
   .next {
-    max-width: 44rem;
-    margin-top: 2.5rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 2.5rem clamp(2.5rem, 6vw, 5.5rem);
+    background: var(--chick);
+  }
+
+  .next img {
+    width: 100%;
+    height: auto;
+  }
+
+  dl,
+  dd {
+    margin: 0;
+  }
+
+  dd + dt {
+    margin-top: 1.25rem;
   }
 
   .ways {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 2rem;
-    border-block: 1px solid var(--line);
+    padding: 0;
   }
 
+  /* Each half lines its outer side up with the bands above. */
   .ways > div {
-    padding-block: 2rem;
-  }
-
-  .ways > div + div {
-    padding-left: clamp(1.5rem, 4vw, 3.5rem);
-    border-left: 1px solid var(--line);
-  }
-
-  .ways > div:first-child {
-    padding-right: clamp(1.5rem, 4vw, 3.5rem);
+    --outer: max(1.25rem, calc((100vw - 78rem) / 2));
+    --inner: clamp(1.25rem, 5vw, 4.5rem);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding-block: clamp(3.5rem, 6vw, 5.5rem);
   }
 
   .ways p {
-    margin-block: 0.6rem 1rem;
-    color: var(--ink-soft);
+    max-width: 44ch;
   }
 
-  @media (max-width: 52rem) {
-    .hero,
+  .ways .button {
+    margin-top: auto;
+  }
+
+  .hosted {
+    padding-inline: var(--outer) var(--inner);
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .hosted :focus-visible {
+    outline-color: var(--chick);
+  }
+
+  .own {
+    padding-inline: var(--inner) var(--outer);
+    background: var(--sky);
+  }
+
+  .promise {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 1.5rem clamp(2.5rem, 6vw, 5.5rem);
+  }
+
+  @media (max-width: 56rem) {
     .code,
-    dl,
-    .ways {
+    .next,
+    .ways,
+    .promise {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .ways > div:first-child {
-      padding-right: 0;
+    .ways > div {
+      padding-inline: var(--outer);
     }
 
-    .ways > div + div {
-      padding-left: 0;
-      border-top: 1px solid var(--line);
-      border-left: 0;
+    ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .next img {
+      max-width: 29rem;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .actions,
+    .actions .button {
+      width: 100%;
+    }
+
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2.25rem;
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: 5.25rem minmax(0, 1fr);
+      column-gap: 1.25rem;
+    }
+
+    li img {
+      grid-row: span 2;
+      width: 5.25rem;
+      height: 5.25rem;
+      margin: 0;
     }
   }
 </style>
