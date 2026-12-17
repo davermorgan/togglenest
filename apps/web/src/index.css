@@ -15,3 +15,68 @@
   --color-ink: #13201f;
   --color-paper: #f7faf9;
 }
+
+/*
+ * The flag switch (projects/NestSwitch.tsx, ADR 0018): the knob slides
+ * across, and the egg gives way to a chick that pops out of it.
+ */
+@layer components {
+  .nest-switch {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    cursor: pointer;
+  }
+  .nest-switch:focus-visible {
+    outline: 3px solid #f4681e;
+    outline-offset: 2px;
+  }
+  .nest-switch:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
+  .nest-switch .track {
+    fill: #3e95a0;
+    transition: fill 200ms ease;
+  }
+  .nest-switch .knob {
+    transition: transform 260ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .nest-switch .egg,
+  .nest-switch .chick {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      opacity 160ms ease,
+      scale 320ms cubic-bezier(0.3, 1.6, 0.5, 1),
+      rotate 320ms ease;
+  }
+  .nest-switch .chick {
+    opacity: 0;
+    scale: 0.4;
+  }
+  .nest-switch[aria-checked="true"] .track {
+    fill: #9adfe0;
+  }
+  .nest-switch[aria-checked="true"] .knob {
+    transform: translateX(44px);
+  }
+  .nest-switch[aria-checked="true"] .egg {
+    opacity: 0;
+    scale: 0.6;
+    rotate: 20deg;
+  }
+  .nest-switch[aria-checked="true"] .chick {
+    opacity: 1;
+    scale: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nest-switch *,
+    .nest-switch .egg,
+    .nest-switch .chick {
+      transition: none;
+    }
+  }
+}
