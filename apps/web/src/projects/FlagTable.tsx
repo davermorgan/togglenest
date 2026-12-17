@@ -35,28 +35,36 @@ export function FlagTable({ project }: { project: Project }) {
       ) : flags.error ? (
         <ErrorMessage error={flags.error} doing="load the flags" />
       ) : flags.data.items.length === 0 ? (
-        <p className="text-stone-600">No flags yet.</p>
+        <p className="text-stone-600">
+          Nothing in the nest yet. Make a flag for a feature that isn't ready, and hatch it when it is.
+        </p>
       ) : (
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-teal-100">
-              <th className="py-2 pr-4 font-medium">Flag</th>
-              {project.environments.map((e) => (
-                <th key={e.key} className="py-2 pr-4 font-medium">
-                  {e.name}
+        <>
+          <p className="text-sm text-stone-600">
+            Switch a flag on to hatch it in that environment. While it's off, it stays in the nest and apps get
+            their own default.
+          </p>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-teal-100">
+                <th className="py-2 pr-4 font-medium">Flag</th>
+                {project.environments.map((e) => (
+                  <th key={e.key} className="py-2 pr-4 font-medium">
+                    {e.name}
+                  </th>
+                ))}
+                <th className="py-2">
+                  <span className="sr-only">Actions</span>
                 </th>
+              </tr>
+            </thead>
+            <tbody>
+              {flags.data.items.map((f) => (
+                <FlagRow key={f.key} project={project} flag={f} />
               ))}
-              <th className="py-2">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {flags.data.items.map((f) => (
-              <FlagRow key={f.key} project={project} flag={f} />
-            ))}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </>
       )}
     </div>
   );

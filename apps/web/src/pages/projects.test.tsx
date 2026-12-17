@@ -33,7 +33,7 @@ describe("projects", () => {
 
   it("says when there's no such project", async () => {
     renderApp("/projects/01940000-0000-7000-8000-0000000000ff");
-    expect(await screen.findByText(/There's nothing here/)).toBeInTheDocument();
+    expect(await screen.findByText(/There's nothing here, or it isn't yours/)).toBeInTheDocument();
   });
 });
 
@@ -67,7 +67,7 @@ describe("flags", () => {
   it("makes a boolean flag", async () => {
     const p = api.withProject();
     renderApp(`/projects/${p.id}`);
-    expect(await screen.findByText("No flags yet.")).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing in the nest yet/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "New flag" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("Key"), "dark-mode");
@@ -111,7 +111,7 @@ describe("flags", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderApp(`/projects/${p.id}`);
     await userEvent.click(await screen.findByRole("button", { name: "Delete old-thing" }));
-    expect(await screen.findByText("No flags yet.")).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing in the nest yet/)).toBeInTheDocument();
   });
 });
 
