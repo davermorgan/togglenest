@@ -17,23 +17,23 @@ export function Organisation() {
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{org?.name ?? "Projects"}</h1>
+      <h1 className="text-3xl">{org?.name ?? "Projects"}</h1>
       {projects.isPending ? (
         <Loading label="Loading projects" />
       ) : projects.error ? (
         <ErrorMessage error={projects.error} doing="load the projects" />
       ) : projects.data.items.length === 0 ? (
-        <p className="text-stone-600">The nest is empty. Make a project to hold the flags for one app or product.</p>
+        <p className="text-ink-soft">The nest is empty. Make a project to hold the flags for one app or product.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {projects.data.items.map((p) => (
             <li key={p.id}>
               <Link
                 to={`/projects/${p.id}`}
-                className="block rounded-lg border border-teal-100 bg-white p-4 hover:border-teal-400"
+                className="block rounded-2xl border-2 border-line bg-white p-5 transition-colors hover:border-ink hover:bg-sky-pale"
               >
-                <span className="font-medium">{p.name}</span>
-                <span className="block text-sm text-stone-500">
+                <span className="font-display text-lg font-extrabold">{p.name}</span>
+                <span className="block text-sm text-ink-soft">
                   {p.environments.map((e) => e.name).join(" · ")}
                 </span>
               </Link>
@@ -63,8 +63,8 @@ function NewProject({ organisationId }: { organisationId: string }) {
     create.mutate({ data: { organisationId, name: name.trim() } });
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 border-t border-teal-100 pt-6">
-      <h2 className="text-lg font-semibold">New project</h2>
+    <form onSubmit={submit} className="flex flex-col gap-2 border-t border-line pt-6">
+      <h2 className="text-xl">New project</h2>
       <div className="flex flex-wrap gap-2">
         <InputText
           aria-label="Project name"

@@ -48,17 +48,19 @@ function SignedIn() {
 function Landing() {
   const auth = useAuth();
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-paper px-4 text-ink">
-      <section className="flex max-w-xl flex-col items-start gap-5">
-        <h1 className="flex items-center gap-3 text-4xl font-semibold text-teal-800">
-          <img src="/favicon.svg" alt="" width={44} height={44} />
-          Togglenest
+    <main className="flex min-h-dvh items-center justify-center bg-sky px-4 text-ink">
+      <section className="flex max-w-xl flex-col items-start gap-6">
+        <h1>
+          <img src="/logo.svg" alt="Togglenest" width={260} height={48} />
         </h1>
-        <p className="text-lg text-stone-700">
+        <p className="font-display text-4xl leading-none font-extrabold tracking-tight sm:text-5xl">
+          Keep it in the nest until it’s ready to hatch.
+        </p>
+        <p className="text-lg">
           Feature flags for OpenFeature. If a feature isn't ready, keep it in the nest. When it's ready to hatch,
           switch it on in each environment, without a deploy. Your apps ask with any OpenFeature SDK.
         </p>
-        <p className="text-stone-600">Open source: use the hosted service, or run your own.</p>
+        <p className="text-ink-soft">Open source: use the hosted service, or run your own.</p>
         <Button label="Sign in" icon="pi pi-sign-in" onClick={() => void auth.signinRedirect()} />
       </section>
     </main>
