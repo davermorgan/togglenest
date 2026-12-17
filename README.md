@@ -64,7 +64,7 @@ See [infrastructure](docs/development/infrastructure.md) for deploying to your o
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [the development workflow](docs/development/workflow.md) first: specs change before code, commits follow Conventional Commits, and `task test` should pass.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: specs change before code, commits follow Conventional Commits, and `task test` should pass. Report security problems privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Licence
 
