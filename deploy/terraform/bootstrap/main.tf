@@ -3,7 +3,7 @@
 # with through OpenID Connect, so no AWS keys are stored anywhere.
 #
 #   terraform -chdir=deploy/terraform/bootstrap init
-#   terraform -chdir=deploy/terraform/bootstrap apply -var 'github_repository=<owner>/<repo>'
+#   terraform -chdir=deploy/terraform/bootstrap apply -var 'github_repository=<repository>'
 #
 # Then set the outputs as GitHub variables (docs/development/infrastructure.md).
 

@@ -9,7 +9,7 @@ variable "name_prefix" {
 }
 
 variable "github_repository" {
-  description = "The repository that deploys, as owner/name."
+  description = "The repository that deploys, as the start of the sub in its OIDC tokens after repo: (owner/name, or owner@id/name@id for repositories made since July 2026). See docs/development/infrastructure.md."
   type        = string
 }
 

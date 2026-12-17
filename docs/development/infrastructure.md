@@ -19,12 +19,18 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 
    ```sh
    terraform -chdir=deploy/terraform/bootstrap init
-   terraform -chdir=deploy/terraform/bootstrap apply -var 'github_repository=<owner>/<repo>'
+   terraform -chdir=deploy/terraform/bootstrap apply -var 'github_repository=<repository>'
    ```
 
-   It makes the state bucket and a deploy role per GitHub environment.
+   It makes the state bucket and a deploy role per GitHub environment. Add `-var 'environments=["dev","prod","site"]'` if you'll host the public site too.
 
-2. **Atlas**: make an organisation and a service account with Organization Owner, and note its ID.
+   `<repository>` must match the start of the `sub` in GitHub's tokens. Repositories made since July 2026 use owner and repository IDs, such as `octo-org@123456/octo-repo@456789`; older ones use `owner/repo`. `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` shows yours as `sub_claim_prefix`, after `repo:`. With the wrong one, deploys fail when they try to take the role.
+
+   Its state stays on your machine (`bootstrap/terraform.tfstate`, which git ignores). Keep a copy somewhere private: you'll need it to change the roles.
+
+2. **Atlas**: make an organisation, and note its ID (24 hex characters, in Organization Settings). There, turn off **Require IP Access List for the Atlas Administration API**: GitHub's runners have no fixed address. Then make a service account with Organization Owner, and keep its client ID and secret. Its secret expires (365 days at most), so note when.
+
+   Each environment's cluster is in Ireland (`EU_WEST_1`), as London has no free clusters. Pick another with `atlas_region`, from the regions that offer free clusters in [Atlas's list](https://www.mongodb.com/docs/atlas/reference/amazon-aws/).
 
 3. **GitHub**: make environments `dev` and `prod`. Set:
 
@@ -49,7 +55,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 
 `togglenest.com` is separate (`deploy/terraform/site`, ADR 0017). You don't need it to run your own Togglenest. To set it up:
 
-1. Run bootstrap again with `-var 'environments=["dev","prod","site"]'`, to make its deploy role.
+1. Make sure bootstrap ran with `-var 'environments=["dev","prod","site"]'`, so there's a deploy role for it. If it didn't, run it again with that.
 2. Make a GitHub environment called `site`, with the variables `AWS_ROLE_ARN`, `DOMAIN_NAME` (`togglenest.com`) and `CLOUDFLARE_ZONE_ID`, and the secret `CLOUDFLARE_API_TOKEN`.
 3. In Cloudflare, turn on Email Routing for the domain and forward `hello@` to an inbox someone reads. Remove any existing A, AAAA or CNAME records for the domain and its `www`.
 4. Finish the privacy and terms pages, and remove `draft: true` from each. The deploy fails until you do.
