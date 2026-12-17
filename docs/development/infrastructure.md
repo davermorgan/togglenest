@@ -48,7 +48,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 
    The hosted service sets `DOMAIN_NAME` to `app.togglenest.com` and `API_DOMAIN_NAME` to `api.togglenest.com` (ADR 0015). Without `API_DOMAIN_NAME`, apps use `/api/flags` on the web app's address. Both must be in the same Cloudflare zone.
 
-4. **Deploy**: push to main for dev; publish a release for prod. The workflow's summary links the site.
+4. **Deploy**: merging to main deploys dev; publishing an app release (a `v*` tag) deploys prod. The public site has its own releases (below). The workflow's summary links the site.
 
 5. **Become an operator**: sign up on the site, find your `sub` (it's in the ID token, or the API's access logs), set `OPERATORS`, and deploy again.
 
@@ -60,7 +60,11 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 2. Make a GitHub environment called `site`, with the variables `AWS_ROLE_ARN`, `DOMAIN_NAME` (`togglenest.com`) and `CLOUDFLARE_ZONE_ID`, and the secret `CLOUDFLARE_API_TOKEN`.
 3. In Cloudflare, turn on Email Routing for the domain and forward `hello@` to an inbox someone reads. Remove any existing A, AAAA or CNAME records for the domain and its `www`.
 4. The privacy and terms pages say they aren't ready yet. Drafts of the real ones are in `apps/site/drafts`; publish them before people outside the beta can sign up. The deploy refuses any page that still has `draft: true`.
-5. Set the repository variable `SITE_DEPLOY_ENABLED` to `true`, and run the **Deploy site** workflow. After that, it deploys whenever the site changes on main.
+5. Set the repository variable `SITE_DEPLOY_ENABLED` to `true`, and run the **Deploy site** workflow. After that, it deploys when you publish a site release, apart from the app (ADR 0021):
+
+   ```sh
+   gh release create site-$(date +%F) --target main --latest=false --title "Site $(date +%F)" --generate-notes
+   ```
 
 ## Without AWS
 
