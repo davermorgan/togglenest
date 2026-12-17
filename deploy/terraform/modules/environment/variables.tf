@@ -16,7 +16,7 @@ variable "atlas_org_id" {
 variable "atlas_region" {
   description = "Atlas region for the cluster: one with M0, near the AWS region."
   type        = string
-  default     = "EU_WEST_2"
+  default     = "EU_WEST_1"
 }
 
 variable "domain" {
