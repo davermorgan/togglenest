@@ -8,7 +8,7 @@ description: What Togglenest does, how it works with OpenFeature, what it costs,
 
 ### What's a feature flag?
 
-A named setting your app checks while it's running, such as `new-checkout`. You can release code with the feature switched off, then turn it on later without another deploy. If something goes wrong, you switch it off again.
+A named setting your app checks while it's running, such as `new-checkout`. If a feature isn't ready, release the code with its flag switched off: the feature stays in the nest. When it's ready to hatch, switch the flag on, without another deploy. If something goes wrong, switch it off and it's back in the nest.
 
 ### What's OpenFeature?
 
@@ -18,9 +18,9 @@ A named setting your app checks while it's running, such as `new-checkout`. You 
 
 You don't need one. Togglenest speaks the OpenFeature Remote Evaluation Protocol (OFREP), and OpenFeature already publishes providers for it. Switching to or from another OFREP service means changing an address and a key, not your code.
 
-### What can't it do yet?
+### What hasn't hatched yet?
 
-Togglenest is early. You can turn a flag on or off and choose its value in each environment. You can't yet target particular users, roll out to a percentage of them, or invite teammates to your organisation. Those come next.
+Togglenest is early. You can switch a flag on or off and choose its value in each environment. You can't yet target particular users, roll out to a percentage of them, or invite teammates to your organisation. They're next to hatch.
 
 ## Using it
 

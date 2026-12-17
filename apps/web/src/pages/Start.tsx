@@ -38,7 +38,7 @@ function SignedIn() {
   if (!first) {
     return (
       <AppShell>
-        <p>You're not in any organisation yet.</p>
+        <p>You're not in any organisation yet, so there's no nest to show you.</p>
       </AppShell>
     );
   }
@@ -55,8 +55,8 @@ function Landing() {
           Togglenest
         </h1>
         <p className="text-lg text-stone-700">
-          Feature flags for OpenFeature. Turn features on and off for each environment, and let your apps ask over
-          the OpenFeature Remote Evaluation Protocol, with any OpenFeature SDK.
+          Feature flags for OpenFeature. If a feature isn't ready, keep it in the nest. When it's ready to hatch,
+          switch it on in each environment, without a deploy. Your apps ask with any OpenFeature SDK.
         </p>
         <p className="text-stone-600">Open source: use the hosted service, or run your own.</p>
         <Button label="Sign in" icon="pi pi-sign-in" onClick={() => void auth.signinRedirect()} />

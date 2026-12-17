@@ -4,14 +4,14 @@ title: Getting started
 description: Make your first flag in Togglenest and read it from your app with OpenFeature.
 ---
 
-You'll make a flag, turn it on, and read it from your app. You need an invite code for the hosted service, which you can get by emailing [hello@togglenest.com](mailto:hello@togglenest.com?subject=Togglenest%20invite), or [your own Togglenest](https://github.com/davermorgan/togglenest/blob/main/docs/development/infrastructure.md).
+You'll make a flag, hatch it, and read it from your app. You need an invite code for the hosted service, which you can get by emailing [hello@togglenest.com](mailto:hello@togglenest.com?subject=Togglenest%20invite), or [your own Togglenest](https://github.com/davermorgan/togglenest/blob/main/docs/development/infrastructure.md).
 
 ## Make a flag
 
 1. Sign in at [app.togglenest.com](https://app.togglenest.com) and join with your invite code. You get an organisation of your own.
 2. Under **New project**, type a name and choose **Create project**. A project holds the flags for one app.
-3. Choose **New flag**, give it the key `new-checkout`, and choose **Create flag**. It starts off everywhere.
-4. Switch it on under **Development**.
+3. Choose **New flag**, give it the key `new-checkout`, and choose **Create flag**. It starts in the nest: switched off everywhere.
+4. Switch it on under **Development** to hatch it there.
 
 ## Make an SDK key
 
@@ -125,10 +125,10 @@ With the flag on, you get its value:
 { "key": "new-checkout", "value": true, "variant": "on", "reason": "STATIC" }
 ```
 
-With it off, the reason is `DISABLED` and there's no value, so the SDK returns the default from your code.
+While it's off and still in the nest, the reason is `DISABLED` and there's no value, so the SDK returns the default from your code.
 
 If you get a `401`, check the key. If you get a `404`, check the flag's key, and that the SDK key belongs to the same project.
 
-## Go live
+## Hatch it in production
 
-Make a second SDK key for **Production** and use it in your production app. The flag stays off there until you switch it on.
+Make a second SDK key for **Production** and use it in your production app. The flag stays in the nest there until you switch it on.
