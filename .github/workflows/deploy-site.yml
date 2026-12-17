@@ -1,5 +1,7 @@
-# Deploys the public site (ADR 0017) when it changes on main. Does nothing
-# until SITE_DEPLOY_ENABLED is true, and refuses to publish draft pages.
+# Deploys the public site (ADR 0017) when a site release (a site-* tag, e.g.
+# site-2026-12-17) is published. App releases (v* tags) deploy prod and not
+# this, so the two are released apart (ADR 0021). Does nothing until
+# SITE_DEPLOY_ENABLED is true, and refuses to publish draft pages.
 #
 # The `site` GitHub environment needs:
 #   variables  AWS_ROLE_ARN (from bootstrap), DOMAIN_NAME, CLOUDFLARE_ZONE_ID,
@@ -9,13 +11,8 @@
 name: Deploy site
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/site/**"
-      - "deploy/terraform/site/**"
-      - "deploy/terraform/modules/certificate/**"
-      - ".github/workflows/deploy-site.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +22,9 @@ permissions:
 jobs:
   deploy:
     name: Deploy the public site
-    if: vars.SITE_DEPLOY_ENABLED == 'true'
+    if: >-
+      vars.SITE_DEPLOY_ENABLED == 'true' &&
+      (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'site-'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
