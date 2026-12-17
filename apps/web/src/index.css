@@ -5,15 +5,176 @@
  */
 @layer theme, base, primereact, components, utilities;
 
-@import "@fontsource-variable/inter";
 @import "primereact/resources/themes/lara-light-teal/theme.css" layer(primereact);
 @import "primeicons/primeicons.css";
 @import "tailwindcss";
 
+/* The brand's type (ADR 0018), served by the app itself. Latin letters only;
+   the licences are beside the files. */
+@font-face {
+  font-family: Gabarito;
+  src: url("./fonts/gabarito.woff") format("woff");
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Figtree;
+  src: url("./fonts/figtree.woff") format("woff");
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Mono";
+  src: url("./fonts/dm-mono.woff") format("woff");
+  font-display: swap;
+}
+
+/* The brand's colours (ADR 0018), as Tailwind colours: bg-sky, text-ink... */
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #13201f;
-  --color-paper: #f7faf9;
+  --font-sans: Figtree, ui-sans-serif, system-ui, sans-serif;
+  --font-display: Gabarito, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, Menlo, Consolas, monospace;
+  --color-ink: #0b2e3b;
+  --color-ink-soft: #3a5661;
+  --color-paper: #f6fbfb;
+  --color-sky: #9adfe0;
+  --color-sky-pale: #d5f2f2;
+  --color-chick: #ffcb2d;
+  --color-beak: #f4681e;
+  --color-line: #cfe3e5;
+  --color-link: #1f6473;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+  }
+}
+
+/*
+ * PrimeReact in the brand. Its teal theme has its colours written into each
+ * rule rather than in variables, so the components the app uses are
+ * restyled here. The components layer comes after primereact's, so these
+ * win whatever their specificity.
+ */
+@layer components {
+  /* The theme ships Inter and uses it through --font-family. Pointing that
+     at Figtree means browsers never download Inter. */
+  :root {
+    --font-family: var(--font-sans);
+    font-family: var(--font-sans);
+    font-feature-settings: normal;
+  }
+  .p-component,
+  .p-inputtext {
+    font-family: var(--font-sans);
+  }
+
+  /* Buttons are pills like the site's: ink, and chick when you point at them. */
+  .p-button {
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
+    background: var(--color-ink);
+    color: #fff;
+    font-weight: 600;
+  }
+  .p-button:not(:disabled):hover {
+    border-color: var(--color-ink);
+    background: var(--color-chick);
+    color: var(--color-ink);
+  }
+  .p-button.p-button-outlined {
+    background: transparent;
+    color: var(--color-ink);
+  }
+  .p-button.p-button-text {
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-ink);
+  }
+  .p-button.p-button-text:not(:disabled):hover {
+    border-color: transparent;
+    background: var(--color-sky-pale);
+  }
+  .p-button.p-button-danger.p-button-text {
+    color: #b42318;
+  }
+  .p-button.p-button-danger.p-button-text:not(:disabled):hover {
+    background: #fdecea;
+    color: #b42318;
+  }
+
+  /* Focus: a sky ring around an ink edge, everywhere. */
+  .p-button:focus-visible,
+  .p-inputtext:enabled:focus,
+  .p-dropdown:not(.p-disabled).p-focus,
+  .p-inputnumber-input:enabled:focus,
+  .p-tabview .p-tabview-nav li .p-tabview-nav-link:not(.p-disabled):focus-visible {
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 3px var(--color-sky);
+    outline: none;
+  }
+  .p-button:focus {
+    box-shadow: none;
+  }
+  .p-button:focus-visible {
+    box-shadow: 0 0 0 3px var(--color-sky);
+  }
+  .p-inputtext:enabled:hover,
+  .p-dropdown:not(.p-disabled):hover {
+    border-color: var(--color-ink-soft);
+  }
+  .p-inputtext,
+  .p-dropdown {
+    border-color: var(--color-line);
+    border-radius: 10px;
+  }
+
+  .p-dropdown-panel .p-dropdown-items .p-dropdown-item.p-highlight {
+    background: var(--color-sky-pale);
+    color: var(--color-ink);
+  }
+  .p-dropdown-panel .p-dropdown-items .p-dropdown-item:not(.p-highlight):not(.p-disabled):hover {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  .p-tabview .p-tabview-nav,
+  .p-tabview .p-tabview-nav li .p-tabview-nav-link,
+  .p-tabview .p-tabview-panels {
+    background: transparent;
+  }
+  .p-tabview .p-tabview-nav {
+    border-color: var(--color-line);
+  }
+  .p-tabview .p-tabview-nav li .p-tabview-nav-link {
+    color: var(--color-ink-soft);
+    font-weight: 600;
+  }
+  .p-tabview .p-tabview-nav li.p-highlight .p-tabview-nav-link {
+    border-color: var(--color-ink);
+    color: var(--color-ink);
+  }
+
+  .p-dialog .p-dialog-header .p-dialog-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
+
+  /* PrimeReact adds the spinner's styles itself, outside any layer, and
+     cycles its colour; only !important beats that from a layer. */
+  .p-progress-spinner-circle {
+    animation: p-progress-spinner-dash 1.5s ease-in-out infinite !important;
+    stroke: var(--color-ink) !important;
+  }
 }
 
 /*

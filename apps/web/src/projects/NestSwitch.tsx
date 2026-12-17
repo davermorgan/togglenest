@@ -61,7 +61,7 @@ export function NestSwitch({
           </g>
         </svg>
       </button>
-      <span aria-hidden="true" className="text-xs text-stone-600">
+      <span aria-hidden="true" className="text-xs text-ink-soft">
         {checked ? "On · hatched" : "Off · in the nest"}
       </span>
     </span>

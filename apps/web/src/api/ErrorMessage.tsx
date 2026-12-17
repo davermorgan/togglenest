@@ -27,7 +27,7 @@ export function ErrorMessage({ error, doing }: Props) {
     return (
       <div role="alert" className="flex flex-col items-start gap-3">
         <Message severity="info" text="There's nothing here, or it isn't yours to see." />
-        <Link to="/" className="text-teal-700 underline">
+        <Link to="/" className="text-link underline">
           Back to the start
         </Link>
       </div>
