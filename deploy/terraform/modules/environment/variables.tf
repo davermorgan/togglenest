@@ -29,6 +29,13 @@ variable "domain" {
   default = null
 }
 
+variable "site_password" {
+  description = "If set, the web app's pages ask for it before anything else (ADR 0019). Not the API. Null: the pages are public."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 variable "sign_up" {
   description = "Who may join: invite (with an invite code, for the beta) or open (ADR 0006)."
   type        = string

@@ -122,6 +122,7 @@ module "site" {
   api_hostname    = module.api.hostname
   aliases         = local.has_domain ? [var.domain.name] : []
   certificate_arn = local.has_domain ? module.certificate[0].arn : null
+  password        = var.site_password
 }
 
 module "api_domain" {
