@@ -12,7 +12,7 @@ import { parseVariants, variantExamples } from "./variants";
 
 type Props = { project: Project; visible: boolean; onHide: () => void };
 
-// A new flag starts off everywhere, serving its default variant when turned on.
+// A new flag starts off everywhere, in the nest, serving its default variant once it hatches (is switched on).
 export function NewFlag({ project, visible, onHide }: Props) {
   const queryClient = useQueryClient();
   const [key, setKey] = useState("");
@@ -106,7 +106,7 @@ export function NewFlag({ project, visible, onHide }: Props) {
         )}
         {names.length > 0 && (
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium">Variant served when turned on</span>
+            <span className="text-sm font-medium">Variant served once it hatches</span>
             <Dropdown
               aria-label="Default variant"
               ariaLabel="Default variant" // names the arrow button; aria-label names the field
