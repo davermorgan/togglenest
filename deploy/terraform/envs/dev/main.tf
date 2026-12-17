@@ -80,6 +80,8 @@ module "environment" {
     api_name           = var.api_domain_name == "" ? null : var.api_domain_name
     cloudflare_zone_id = var.cloudflare_zone_id
   }
+  # Dev is never public: its pages ask for a password first (ADR 0019).
+  site_password       = var.site_password
   sign_up             = var.sign_up
   operators           = var.operators
   deletion_protection = false

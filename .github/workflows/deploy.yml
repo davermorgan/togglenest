@@ -7,8 +7,9 @@
 #              AWS_REGION, DOMAIN_NAME, API_DOMAIN_NAME,
 #              CLOUDFLARE_ZONE_ID, OPERATORS (comma-separated subs),
 #              SIGN_UP (invite or open)
-#   secrets    MONGODB_ATLAS_CLIENT_ID, MONGODB_ATLAS_CLIENT_SECRET, and
-#              CLOUDFLARE_API_TOKEN with a domain
+#   secrets    MONGODB_ATLAS_CLIENT_ID, MONGODB_ATLAS_CLIENT_SECRET,
+#              CLOUDFLARE_API_TOKEN with a domain, and in dev SITE_PASSWORD
+#              (ADR 0019)
 # and the repository needs the TF_STATE_BUCKET variable, also from bootstrap.
 # docs/development/infrastructure.md walks through it.
 name: Deploy
@@ -73,6 +74,8 @@ jobs:
           TF_VAR_api_domain_name: ${{ vars.API_DOMAIN_NAME }}
           TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
           TF_VAR_sign_up: ${{ vars.SIGN_UP || 'invite' }}
+          # Dev's pages ask for it (ADR 0019); envs/prod doesn't read it.
+          TF_VAR_site_password: ${{ secrets.SITE_PASSWORD }}
           OPERATORS: ${{ vars.OPERATORS }}
           STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
         run: |

@@ -24,3 +24,4 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0016](0016-public-site-in-astro.md) | The public site is static pages built with Astro | Accepted |
 | [0017](0017-hosting-the-public-site.md) | The public site is on S3 and CloudFront, deployed on its own | Accepted |
 | [0018](0018-the-brand.md) | The brand: off is an egg, on is a chick | Accepted |
+| [0019](0019-dev-is-behind-a-password.md) | Dev's web pages are behind a password | Accepted |
