@@ -32,10 +32,10 @@ export function Join() {
 
   return (
     <section className="flex max-w-md flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Join Togglenest</h1>
+      <h1 className="text-2xl font-semibold">Join the nest</h1>
       <p className="text-stone-600">
-        You'll get an organisation of your own, for your projects and flags. Togglenest is in beta: you need an invite
-        code to join.
+        You'll get an organisation of your own: a nest for your projects and flags. Togglenest is still in the egg, in
+        private beta, so you need an invite code to join.
       </p>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1">

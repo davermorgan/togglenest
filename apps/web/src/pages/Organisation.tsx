@@ -23,7 +23,7 @@ export function Organisation() {
       ) : projects.error ? (
         <ErrorMessage error={projects.error} doing="load the projects" />
       ) : projects.data.items.length === 0 ? (
-        <p className="text-stone-600">No projects yet. A project holds the flags for one app or product.</p>
+        <p className="text-stone-600">The nest is empty. Make a project to hold the flags for one app or product.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {projects.data.items.map((p) => (

@@ -43,12 +43,12 @@ describe("joining", () => {
   it("joins with an invite code, then shows the organisation", async () => {
     server.use(...api.handlers());
     renderApp("/");
-    expect(await screen.findByRole("heading", { name: "Join Togglenest" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Join the nest" })).toBeInTheDocument();
     expect(screen.getByLabelText("Your name")).toHaveValue("Sam Rivera");
     await userEvent.type(screen.getByLabelText("Invite code"), "ABCD-EFGH-JKMN");
     await userEvent.click(screen.getByRole("button", { name: "Join" }));
     expect(await screen.findByRole("heading", { name: "Sam's Shop" })).toBeInTheDocument();
-    expect(await screen.findByText(/No projects yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/The nest is empty/)).toBeInTheDocument();
   });
 
   it("says when the code is missing or wrong", async () => {
@@ -116,7 +116,7 @@ describe("signed in", () => {
     api.joined();
     server.use(...api.handlers());
     renderApp("/nowhere");
-    expect(await screen.findByRole("heading", { name: "There's nothing here" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "This page has flown" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Log out" }));
     expect(removeUser).toHaveBeenCalled();
   });
