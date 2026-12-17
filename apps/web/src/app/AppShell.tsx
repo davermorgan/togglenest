@@ -15,14 +15,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-ink">
-      <header className="border-b border-teal-100 bg-white px-4 py-3">
+      <header className="bg-sky px-4 py-4">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2 text-lg font-semibold text-teal-800">
-            <img src="/favicon.svg" alt="" width={28} height={28} />
-            Togglenest
+          <Link to="/" className="rounded-full">
+            <img src="/logo.svg" alt="Togglenest" width={162} height={30} />
           </Link>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-stone-600 sm:inline">{account?.displayName}</span>
+            <span className="hidden text-sm font-semibold sm:inline">{account?.displayName}</span>
             <Button
               label="Log out"
               icon="pi pi-sign-out"
@@ -34,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       {account && (
-        <nav aria-label="Main" className="border-b border-teal-100 bg-white/60 px-4">
+        <nav aria-label="Main" className="border-b border-line bg-white px-4">
           <ul className="mx-auto flex max-w-5xl gap-6">
             {account.organisations.map((org) => (
               <MainLink key={org.id} to={`/organisations/${org.id}`} label={org.name} />
@@ -54,7 +53,7 @@ function MainLink({ to, label }: { to: string; label: string }) {
       <NavLink
         to={to}
         className={({ isActive }) =>
-          `inline-block border-b-2 py-3 text-sm ${isActive ? "border-teal-600 text-ink" : "border-transparent text-stone-600 hover:text-ink"}`
+          `inline-block border-b-[3px] py-3 text-sm font-semibold ${isActive ? "border-beak text-ink" : "border-transparent text-ink-soft hover:text-ink"}`
         }
       >
         {label}

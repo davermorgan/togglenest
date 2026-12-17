@@ -26,7 +26,7 @@ export function InviteCodes() {
   }
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Invite codes</h1>
+      <h1 className="text-3xl">Invite codes</h1>
       <NewInviteCode />
       {codes.isPending ? (
         <Loading label="Loading invite codes" />
@@ -36,7 +36,7 @@ export function InviteCodes() {
         <>
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-teal-100">
+              <tr className="border-b border-line">
                 <th className="py-2 pr-4 font-medium">Code</th>
                 <th className="py-2 pr-4 font-medium">Note</th>
                 <th className="py-2 pr-4 font-medium">Status</th>
@@ -46,7 +46,7 @@ export function InviteCodes() {
               {codes.data.pages
                 .flatMap((p) => p.items)
                 .map((c) => (
-                  <tr key={c.code} className="border-b border-teal-50">
+                  <tr key={c.code} className="border-b border-line">
                     <td className="py-2 pr-4 font-mono">{c.code}</td>
                     <td className="py-2 pr-4">{c.note}</td>
                     <td className="py-2 pr-4">{status(c)}</td>

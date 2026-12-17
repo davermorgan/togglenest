@@ -56,14 +56,14 @@ export function SdkKeys({ project }: { project: Project }) {
       ) : keys.error ? (
         <ErrorMessage error={keys.error} doing="load the SDK keys" />
       ) : keys.data.items.length === 0 ? (
-        <p className="text-stone-600">No SDK keys yet. Make one for each app and environment.</p>
+        <p className="text-ink-soft">No SDK keys yet. Make one for each app and environment.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-teal-50">
+        <ul className="flex flex-col divide-y divide-line">
           {keys.data.items.map((k) => (
             <li key={k.id} className="flex items-center justify-between gap-4 py-3">
               <div>
                 <span className="font-medium">{k.name}</span>
-                <span className="block text-sm text-stone-500">
+                <span className="block text-sm text-ink-soft">
                   {envName(k.environment)} · <span className="font-mono">{k.hint}…</span>
                 </span>
               </div>

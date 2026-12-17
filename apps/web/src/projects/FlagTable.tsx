@@ -35,18 +35,18 @@ export function FlagTable({ project }: { project: Project }) {
       ) : flags.error ? (
         <ErrorMessage error={flags.error} doing="load the flags" />
       ) : flags.data.items.length === 0 ? (
-        <p className="text-stone-600">
+        <p className="text-ink-soft">
           Nothing in the nest yet. Make a flag for a feature that isn't ready, and hatch it when it is.
         </p>
       ) : (
         <>
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-ink-soft">
             Switch a flag on to hatch it in that environment. While it's off, it stays in the nest and apps get
             their own default.
           </p>
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-teal-100">
+              <tr className="border-b border-line">
                 <th className="py-2 pr-4 font-medium">Flag</th>
                 {project.environments.map((e) => (
                   <th key={e.key} className="py-2 pr-4 font-medium">
@@ -91,11 +91,11 @@ function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
     });
 
   return (
-    <tr className="border-b border-teal-50 align-top">
+    <tr className="border-b border-line align-top">
       <td className="py-3 pr-4">
         <span className="font-mono">{flag.key}</span>
-        {flag.name && flag.name !== flag.key && <span className="block text-stone-500">{flag.name}</span>}
-        <span className="block text-xs text-stone-400">{flag.type}</span>
+        {flag.name && flag.name !== flag.key && <span className="block text-ink-soft">{flag.name}</span>}
+        <span className="block text-xs text-ink-soft">{flag.type}</span>
         {update.error && <Message severity="error" className="mt-2" text={updateError(update.error)} />}
       </td>
       {project.environments.map((e) => {

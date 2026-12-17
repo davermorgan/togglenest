@@ -72,7 +72,7 @@ export function NewFlag({ project, visible, onHide }: Props) {
             aria-describedby="flag-key-hint"
           />
         </label>
-        <small id="flag-key-hint" className="-mt-3 text-stone-500">
+        <small id="flag-key-hint" className="-mt-3 text-ink-soft">
           What your code asks for. Letters, digits, dots, dashes, underscores.
         </small>
         <label className="flex flex-col gap-1">
@@ -84,7 +84,7 @@ export function NewFlag({ project, visible, onHide }: Props) {
           <select
             value={type}
             onChange={(e) => setType(e.target.value as FlagType)}
-            className="rounded-md border border-stone-300 bg-white p-3"
+            className="rounded-md border border-line bg-white p-3"
           >
             {Object.values(FlagType).map((t) => (
               <option key={t}>{t}</option>
