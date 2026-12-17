@@ -26,9 +26,9 @@ Workflows that run for pull requests use `pull_request`, never `pull_request_tar
 
 Settings → Environments:
 
-- **prod**: required reviewer: a maintainer. Deployment branches and tags: `main` and release tags.
+- **prod**: required reviewer: a maintainer. Deployment branches and tags: `main` and `v*` tags.
 - **dev**: deployment branches: `main`.
-- **site**: deployment branches: `main`. Only if you host the public site (ADR 0017).
+- **site**: deployment branches and tags: `main` and `site-*` tags (ADR 0021). Only if you host the public site (ADR 0017).
 
 Their secrets (Atlas, Cloudflare) and the AWS role live here, not in repository secrets (see [infrastructure](infrastructure.md)).
 

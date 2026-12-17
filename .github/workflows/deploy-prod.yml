@@ -1,5 +1,7 @@
-# Deploys prod, the hosted service, when a release is published (ADR 0012).
-# Self-hosters can use the same workflow in their own fork.
+# Deploys prod, the hosted service, when an app release (a v* tag) is
+# published (ADR 0012). The public site has its own releases, site-* tags,
+# which this ignores (ADR 0021). Self-hosters can use the same workflow in
+# their own fork.
 name: Deploy prod
 
 on:
@@ -13,7 +15,9 @@ permissions:
 
 jobs:
   deploy:
-    if: vars.DEPLOY_ENABLED == 'true'
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v'))
     uses: ./.github/workflows/deploy.yml
     with:
       environment: prod

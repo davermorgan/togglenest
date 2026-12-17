@@ -1,6 +1,6 @@
 # 0017. The public site is on S3 and CloudFront, deployed on its own
 
-- Status: Accepted
+- Status: Accepted. When it deploys is superseded by [0021](0021-releases-deploy-the-public-site.md), which gives it its own releases
 - Date: 2026-12-15
 
 ## Context

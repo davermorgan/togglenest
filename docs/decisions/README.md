@@ -22,7 +22,8 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0014](0014-what-stays-open-and-what-is-paid.md) | What stays open source, and what may be paid for | Accepted |
 | [0015](0015-addresses-of-the-hosted-service.md) | Separate addresses for the public site, the web app and the API | Accepted |
 | [0016](0016-public-site-in-astro.md) | The public site is static pages built with Astro | Accepted |
-| [0017](0017-hosting-the-public-site.md) | The public site is on S3 and CloudFront, deployed on its own | Accepted |
+| [0017](0017-hosting-the-public-site.md) | The public site is on S3 and CloudFront, deployed on its own | Accepted, partly superseded by 0021 |
 | [0018](0018-the-brand.md) | The brand: off is an egg, on is a chick | Accepted |
 | [0019](0019-dev-is-behind-a-password.md) | Dev's web pages are behind a password | Accepted |
 | [0020](0020-the-voice.md) | The voice: keep it in the nest until it's ready to hatch | Accepted |
+| [0021](0021-releases-deploy-the-public-site.md) | The public site has its own releases | Accepted |
