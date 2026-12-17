@@ -13,6 +13,24 @@ variable "aliases" {
   default     = []
 }
 
+variable "username" {
+  description = "The username for password."
+  type        = string
+  default     = "togglenest"
+}
+
+variable "password" {
+  description = "If set, the web app's pages ask for it (HTTP basic auth) before anything else, so the public can't see them (ADR 0019). Not the API. Null: no password."
+  type        = string
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition     = var.password == null || try(length(var.password) >= 12, false)
+    error_message = "password needs at least 12 characters."
+  }
+}
+
 variable "certificate_arn" {
   description = "A us-east-1 certificate for the aliases. Null without a domain."
   type        = string
