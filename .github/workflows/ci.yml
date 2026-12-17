@@ -1,23 +1,16 @@
-# Checks on every pull request and push to main (ADR 0011), unless the change
-# only touches Markdown outside the public site, whose pages are Markdown. Commit messages are checked in pr-checks.yml, so
-# Markdown-only pull requests still get that check.
+# Checks on every pull request and push to main (ADR 0011). Commit messages
+# are checked in pr-checks.yml.
 # Only the checks a change needs run: the Changes job lists what changed, and
-# each job after it skips itself if none of its files did.
+# each job after it skips itself if none of its files did. CI runs even when
+# only Markdown changed, so the checks main's ruleset requires always report
+# (a skipped job counts as passing); the Changes job skips the rest.
 # Actions are pinned to commit SHAs; the comment shows the release.
 name: CI
 
 on:
   pull_request:
-    paths:
-      - "**"
-      - "!**/*.md"
-      - "apps/site/**"
   push:
     branches: [main]
-    paths:
-      - "**"
-      - "!**/*.md"
-      - "apps/site/**"
 
 permissions:
   contents: read
