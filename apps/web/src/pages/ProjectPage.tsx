@@ -15,10 +15,10 @@ export function ProjectPage() {
   const p = project.data;
   return (
     <section className="flex flex-col gap-4">
-      <Link to={`/organisations/${p.organisationId}`} className="text-sm text-teal-700 underline">
+      <Link to={`/organisations/${p.organisationId}`} className="text-sm text-link underline">
         All projects
       </Link>
-      <h1 className="text-2xl font-semibold">{p.name}</h1>
+      <h1 className="text-3xl">{p.name}</h1>
       <TabView>
         <TabPanel header="Flags">
           <FlagTable project={p} />
