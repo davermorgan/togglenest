@@ -43,6 +43,17 @@ variable "cloudflare_zone_id" {
   default     = ""
 }
 
+variable "site_password" {
+  description = "The password dev's pages ask for, with the username togglenest, so the public never sees them (ADR 0019). From the dev environment's SITE_PASSWORD secret. Required: dev is never public."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.site_password) >= 12
+    error_message = "Set the dev environment's SITE_PASSWORD secret (at least 12 characters): dev is never public (ADR 0019)."
+  }
+}
+
 variable "sign_up" {
   type    = string
   default = "invite"

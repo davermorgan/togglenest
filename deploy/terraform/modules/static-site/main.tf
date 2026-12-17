@@ -30,12 +30,15 @@ resource "aws_cloudfront_origin_access_control" "this" {
   signing_protocol                  = "sigv4"
 }
 
-# The app is one page: paths that aren't files get index.html.
+# The app is one page: paths that aren't files get index.html. With a
+# password (ADR 0019), the pages ask for it first.
 resource "aws_cloudfront_function" "spa" {
   name    = "${var.name}-spa"
   runtime = "cloudfront-js-2.0"
   publish = true
-  code    = file("${path.module}/viewer-request.js")
+  code = templatefile("${path.module}/viewer-request.js", {
+    expected_authorization = var.password == null ? "" : "Basic ${base64encode("${var.username}:${var.password}")}"
+  })
 }
 
 data "aws_cloudfront_cache_policy" "optimised" {

@@ -65,7 +65,7 @@ for m in $modules; do
 done
 echo "go=${go# }"
 
-node_files='^(apps/|deploy/terraform/site/|tools/|packages/|api/|testdata/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$)'
+node_files='^(apps/|deploy/terraform/site/|deploy/terraform/modules/static-site/|tools/|packages/|api/|testdata/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$)'
 changed "$node_files" && echo "node=true" || echo "node=false"
 
 changed '^(api/|redocly\.yaml$|package\.json$|pnpm-lock\.yaml$)' && echo "api=true" || echo "api=false"

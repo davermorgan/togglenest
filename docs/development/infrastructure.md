@@ -44,6 +44,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
    | environment variable (optional) | `AWS_REGION`, `DOMAIN_NAME`, `API_DOMAIN_NAME`, `CLOUDFLARE_ZONE_ID`, `SIGN_UP` | |
    | environment secret | `MONGODB_ATLAS_CLIENT_ID`, `MONGODB_ATLAS_CLIENT_SECRET` | the Atlas service account |
    | environment secret (with a domain) | `CLOUDFLARE_API_TOKEN` | DNS edit on the zone |
+   | environment secret (`dev` only) | `SITE_PASSWORD` | at least 12 characters: dev's pages ask for it, with the username `togglenest` (ADR 0019) |
 
    The hosted service sets `DOMAIN_NAME` to `app.togglenest.com` and `API_DOMAIN_NAME` to `api.togglenest.com` (ADR 0015). Without `API_DOMAIN_NAME`, apps use `/api/flags` on the web app's address. Both must be in the same Cloudflare zone.
 
