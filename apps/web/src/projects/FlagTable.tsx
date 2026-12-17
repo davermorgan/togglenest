@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "primereact/button";
 import { Dropdown } from "primereact/dropdown";
-import { InputSwitch } from "primereact/inputswitch";
 import { Message } from "primereact/message";
 import { useState } from "react";
 import { ApiError } from "../api/client";
@@ -16,6 +15,7 @@ import {
   type Project,
 } from "../api/generated/flags";
 import { Loading } from "../app/RequireAuth";
+import { NestSwitch } from "./NestSwitch";
 import { NewFlag } from "./NewFlag";
 
 // The project's flags: for each environment, on or off, and the variant
@@ -103,11 +103,11 @@ function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
         return (
           <td key={e.key} className="py-3 pr-4">
             <div className="flex flex-col gap-2">
-              <InputSwitch
-                aria-label={`${flag.key} in ${e.name}`}
+              <NestSwitch
+                label={`${flag.key} in ${e.name}`}
                 checked={setting.enabled}
                 disabled={update.isPending}
-                onChange={(ev) => change(e.key, { ...setting, enabled: ev.value })}
+                onChange={(enabled) => change(e.key, { ...setting, enabled })}
               />
               {variants.length > 1 && (
                 <Dropdown
