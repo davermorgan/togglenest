@@ -59,7 +59,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 1. Make sure bootstrap ran with `-var 'environments=["dev","prod","site"]'`, so there's a deploy role for it. If it didn't, run it again with that.
 2. Make a GitHub environment called `site`, with the variables `AWS_ROLE_ARN`, `DOMAIN_NAME` (`togglenest.com`) and `CLOUDFLARE_ZONE_ID`, and the secret `CLOUDFLARE_API_TOKEN`.
 3. In Cloudflare, turn on Email Routing for the domain and forward `hello@` to an inbox someone reads. Remove any existing A, AAAA or CNAME records for the domain and its `www`.
-4. Finish the privacy and terms pages, and remove `draft: true` from each. The deploy fails until you do.
+4. The privacy and terms pages say they aren't ready yet. Drafts of the real ones are in `apps/site/drafts`; publish them before people outside the beta can sign up. The deploy refuses any page that still has `draft: true`.
 5. Set the repository variable `SITE_DEPLOY_ENABLED` to `true`, and run the **Deploy site** workflow. After that, it deploys whenever the site changes on main.
 
 ## Without AWS
