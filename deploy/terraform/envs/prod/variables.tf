@@ -17,7 +17,7 @@ variable "atlas_org_id" {
 
 variable "atlas_region" {
   type    = string
-  default = "EU_WEST_2"
+  default = "EU_WEST_1"
 }
 
 variable "domain_name" {
