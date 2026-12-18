@@ -37,7 +37,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: terraform
-    directories: ["/deploy/terraform/bootstrap", "/deploy/terraform/envs/*", "/deploy/terraform/site"]
+    directories: ["/deploy/terraform/bootstrap", "/deploy/terraform/envs/*"]
     schedule:
       interval: weekly
     commit-message:

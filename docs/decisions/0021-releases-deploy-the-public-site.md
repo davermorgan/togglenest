@@ -1,6 +1,6 @@
 # 0021. The public site has its own releases
 
-- Status: Accepted
+- Status: Moved to the `togglenest-site` repository ([0022](0022-the-public-site-has-its-own-repository.md))
 - Date: 2026-12-17
 
 ## Context
