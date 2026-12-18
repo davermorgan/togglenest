@@ -118,9 +118,6 @@ jobs:
       - name: Test, with coverage
         if: needs.changes.outputs.node == 'true'
         run: pnpm --filter @togglenest/web test:coverage
-      - name: Test the public site
-        if: needs.changes.outputs.node == 'true'
-        run: pnpm --filter @togglenest/site test
       - name: Build
         if: needs.changes.outputs.node == 'true'
         run: pnpm build
@@ -219,7 +216,7 @@ jobs:
       - run: terraform fmt -recursive -check -diff
       - name: Validate
         run: |
-          for dir in bootstrap envs/* site; do
+          for dir in bootstrap envs/*; do
             echo "== $dir"
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate

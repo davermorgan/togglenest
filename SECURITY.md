@@ -10,7 +10,7 @@ Include what you found, how to reproduce it, and what someone could do with it. 
 
 ## What's covered
 
-- The code in this repository: the services, the gateway, the web app, the public site and the Terraform.
+- The code in this repository: the services, the gateway, the web app and the Terraform.
 - The hosted service at togglenest.com and its API.
 
 Please don't test against other people's data on the hosted service, run denial-of-service tests, or use social engineering. Run your own copy (see the README) to try things out.

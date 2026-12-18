@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://togglenest.com/sitemap-index.xml

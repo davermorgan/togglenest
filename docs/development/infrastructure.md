@@ -22,7 +22,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
    terraform -chdir=deploy/terraform/bootstrap apply -var 'github_repository=<repository>'
    ```
 
-   It makes the state bucket and a deploy role per GitHub environment. Add `-var 'environments=["dev","prod","site"]'` if you'll host the public site too.
+   It makes the state bucket and a deploy role per GitHub environment.
 
    `<repository>` must match the start of the `sub` in GitHub's tokens. Repositories made since July 2026 use owner and repository IDs, such as `octo-org@123456/octo-repo@456789`; older ones use `owner/repo`. `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` shows yours as `sub_claim_prefix`, after `repo:`. With the wrong one, deploys fail when they try to take the role.
 
@@ -48,23 +48,13 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 
    The hosted service sets `DOMAIN_NAME` to `app.togglenest.com` and `API_DOMAIN_NAME` to `api.togglenest.com` (ADR 0015). Without `API_DOMAIN_NAME`, apps use `/api/flags` on the web app's address. Both must be in the same Cloudflare zone.
 
-4. **Deploy**: merging to main deploys dev; publishing an app release (a `v*` tag) deploys prod. The public site has its own releases (below). The workflow's summary links the site.
+4. **Deploy**: merging to main deploys dev; publishing an app release (a `v*` tag) deploys prod. The workflow's summary links the site.
 
 5. **Become an operator**: sign up on the site, find your `sub` (it's in the ID token, or the API's access logs), set `OPERATORS`, and deploy again.
 
 ## The public site
 
-`togglenest.com` is separate (`deploy/terraform/site`, ADR 0017). You don't need it to run your own Togglenest. To set it up:
-
-1. Make sure bootstrap ran with `-var 'environments=["dev","prod","site"]'`, so there's a deploy role for it. If it didn't, run it again with that.
-2. Make a GitHub environment called `site`, with the variables `AWS_ROLE_ARN`, `DOMAIN_NAME` (`togglenest.com`) and `CLOUDFLARE_ZONE_ID`, and the secret `CLOUDFLARE_API_TOKEN`.
-3. In Cloudflare, turn on Email Routing for the domain and forward `hello@` to an inbox someone reads. Remove any existing A, AAAA or CNAME records for the domain and its `www`.
-4. The privacy and terms pages say they aren't ready yet. Drafts of the real ones are in `apps/site/drafts`; publish them before people outside the beta can sign up. The deploy refuses any page that still has `draft: true`.
-5. Set the repository variable `SITE_DEPLOY_ENABLED` to `true`, and run the **Deploy site** workflow. After that, it deploys when you publish a site release, apart from the app (ADR 0021):
-
-   ```sh
-   gh release create site-$(date +%F) --target main --latest=false --title "Site $(date +%F)" --generate-notes
-   ```
+`togglenest.com` has its own private repository, `togglenest-site`, with its own deploys (ADR 0022). You don't need it to run your own Togglenest.
 
 ## Without AWS
 
