@@ -53,11 +53,6 @@ tasks:
     cmds:
       - pnpm --filter @togglenest/web dev
 
-  site:
-    desc: Start the public site on http://localhost:5190
-    cmds:
-      - pnpm --filter @togglenest/site dev
-
   dev:
     desc: Start the local stack with every service, then the web app
     cmds:
@@ -131,5 +126,5 @@ tasks:
     desc: Validate every Terraform root (no AWS access needed)
     dir: deploy/terraform
     cmds:
-      - for: [bootstrap, envs/dev, envs/prod, site]
+      - for: [bootstrap, envs/dev, envs/prod]
         cmd: terraform -chdir={{.ITEM}} init -backend=false -input=false > /dev/null && terraform -chdir={{.ITEM}} validate

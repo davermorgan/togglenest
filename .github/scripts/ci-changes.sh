@@ -4,7 +4,7 @@
 # $GITHUB_OUTPUT:
 #
 #   go         the Go modules to check, space-separated (from go.work)
-#   node       the web app, public site, tools and their typecheck, tests and build
+#   node       the web app, tools and their typecheck, tests and build
 #   api        the API specs' lint and breaking-change check
 #   e2e        the end-to-end tests on the Compose stack
 #   terraform  Terraform's format and validate
@@ -29,11 +29,10 @@ all() {
 
 [ "${1:-}" = "--all" ] && all
 
-# Nothing reads Markdown but people, except the public site, whose pages are
-# Markdown (ADR 0016).
+# Nothing reads Markdown but people.
 input=$(cat)
 [ -z "$input" ] && all
-files=$(awk '/^apps\/site\// || !/\.md$/' <<< "$input")
+files=$(awk '!/\.md$/' <<< "$input")
 files=$(sed '/^$/d' <<< "$files")
 
 # Only Markdown that nothing reads: nothing to check.
@@ -65,7 +64,7 @@ for m in $modules; do
 done
 echo "go=${go# }"
 
-node_files='^(apps/|deploy/terraform/site/|deploy/terraform/modules/static-site/|tools/|packages/|api/|testdata/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$)'
+node_files='^(apps/|deploy/terraform/modules/static-site/|tools/|packages/|api/|testdata/|package\.json$|pnpm-(lock|workspace)\.yaml$|\.node-version$)'
 changed "$node_files" && echo "node=true" || echo "node=false"
 
 changed '^(api/|redocly\.yaml$|package\.json$|pnpm-lock\.yaml$)' && echo "api=true" || echo "api=false"
