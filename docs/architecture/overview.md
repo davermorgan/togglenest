@@ -19,7 +19,7 @@
 - **flags** (`services/flags`): projects with their environments (development and production), flags with variants and per-environment settings, SDK keys, and OFREP evaluation (ADR 0001, ADR 0007). Before acting for a signed-in user it asks identity whether they're in the project's organisation, through the gateway, with their own token (ADR 0005).
 - **gateway**: checks OpenID Connect tokens, sets `X-User-Id` from `sub`, leaves OFREP's paths open, and routes by the first path segment (ADR 0004).
 - **web** (`apps/web`): the admin app (ADR 0008).
-- **site** (`apps/site`): the public site, static pages that don't use the API (ADR 0016).
+- The public site, `togglenest.com`, is in its own private repository, `togglenest-site` (ADR 0022).
 
 ## A request, end to end
 
