@@ -29,6 +29,9 @@ resource "mongodbatlas_advanced_cluster" "this" {
   name         = var.name
   cluster_type = "REPLICASET"
 
+  # Prod can't be deleted from the Atlas console by mistake (ADR 0024).
+  termination_protection_enabled = var.termination_protection
+
   replication_specs = [
     {
       region_configs = [
