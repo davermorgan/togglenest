@@ -125,6 +125,11 @@ module "site" {
   aliases         = local.has_domain ? [var.domain.name] : []
   certificate_arn = local.has_domain ? module.certificate[0].arn : null
   password        = var.site_password
+  # Sign-in: the issuer's metadata and keys, and the token endpoint.
+  connect_origins = [
+    regex("^https://[^/]+", module.users.issuer),
+    module.users.sign_in_origin,
+  ]
 }
 
 module "api_domain" {

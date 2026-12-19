@@ -30,7 +30,6 @@
                 {
                     "resource": "module.environment.module.api_domain.aws_cloudfront_distribution.this",
                     "check_ids": [
-                        "CKV2_AWS_32",
                         "CKV_AWS_305",
                         "CKV_AWS_86"
                     ]
@@ -71,7 +70,6 @@
                 {
                     "resource": "module.environment.module.site.aws_cloudfront_distribution.this",
                     "check_ids": [
-                        "CKV2_AWS_32",
                         "CKV_AWS_86"
                     ]
                 },
