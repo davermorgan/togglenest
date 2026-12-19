@@ -9,7 +9,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 - a Cognito user pool and the web app's client, with the managed sign-in pages in the brand (`modules/user-pool`, `branding.tf`)
 - a Lambda per service (`modules/service-lambda`), each signing in to Atlas with its IAM role
 - an API Gateway HTTP API with a JWT authorizer, and open routes for OFREP (`modules/http-api`)
-- an S3 bucket and CloudFront distribution for the web app, with `/api/*` going to the API (`modules/static-site`)
+- an S3 bucket and CloudFront distribution for the web app, with `/api/*` going to the API (`modules/static-site`), served with security headers: a content security policy that allows only the app's own files and the sign-in provider, HSTS, and no framing. A self-hosted deployment with another OpenID Connect provider adds its origins to `connect_origins`, or sign-in is blocked.
 - an Atlas project with a free M0 cluster (`modules/mongodb-atlas`)
 - with a domain: an ACM certificate and DNS records in Cloudflare (`modules/certificate`), and optionally the API's own address for apps (`modules/api-domain`)
 
