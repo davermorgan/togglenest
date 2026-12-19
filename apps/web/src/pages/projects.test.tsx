@@ -53,6 +53,36 @@ describe("flags", () => {
     });
   });
 
+  it("has no variant to choose for a boolean flag, and serves true when on", async () => {
+    const p = api.withProject();
+    api.withFlag(p.id, {
+      key: "dark-mode",
+      environments: { production: { enabled: false, variant: "off" }, development: { enabled: false, variant: "on" } },
+    });
+    renderApp(`/projects/${p.id}`);
+    await userEvent.click(await screen.findByRole("switch", { name: "dark-mode in Production" }));
+    expect(await screen.findByRole("switch", { name: "dark-mode in Production" })).toBeChecked();
+    expect(screen.queryByLabelText("dark-mode variant in Production")).not.toBeInTheDocument();
+    expect(api.updates[0]).toMatchObject({ environments: { production: { enabled: true, variant: "on" } } });
+  });
+
+  it("chooses the variant a string flag serves", async () => {
+    const p = api.withProject();
+    api.withFlag(p.id, {
+      key: "button-text",
+      type: "string",
+      variants: { control: "Buy now", treatment: "Add to basket" },
+      environments: {
+        production: { enabled: true, variant: "control" },
+        development: { enabled: false, variant: "control" },
+      },
+    });
+    renderApp(`/projects/${p.id}`);
+    await userEvent.click(await screen.findByRole("switch", { name: "button-text in Development" }));
+    expect(api.updates[0]).toMatchObject({ environments: { development: { enabled: true, variant: "control" } } });
+    expect(screen.getByLabelText("button-text variant in Production")).toBeInTheDocument();
+  });
+
   it("says when someone else changed the flag", async () => {
     const p = api.withProject();
     api.withFlag(p.id, { key: "new-checkout", version: 1 });
