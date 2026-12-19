@@ -141,7 +141,10 @@ resource "aws_cloudfront_response_headers_policy" "api" {
   }
 }
 
-resource "aws_cloudfront_distribution" "this" {
+# Semgrep flags TLSv1 below: CloudFront's own certificate allows nothing
+# else, and it's used only without a domain. With one, as the hosted service
+# has, the minimum is TLSv1.2_2021.
+resource "aws_cloudfront_distribution" "this" { # nosemgrep: terraform.aws.security.aws-cloudfront-insecure-tls.aws-insecure-cloudfront-distribution-tls-version
   enabled             = true
   is_ipv6_enabled     = true
   comment             = var.name
