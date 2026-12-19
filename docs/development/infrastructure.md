@@ -57,6 +57,21 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 
 6. **Back up prod** (ADR 0024): after prod's first deploy, in Atlas, open the prod project's **Backups** section and choose **Add daily backups** ($0.10 a day, at most $3 a month; it needs a payment method). Terraform can't turn this on. If Atlas doesn't offer it yet, check again later. Prod's cluster has termination protection: to delete it on purpose, turn that off first.
 
+## Security scans
+
+ADR 0025. On every change, CI's Security job looks for secrets (gitleaks) and code problems (Semgrep) in what the change adds; the Go job runs govulncheck and the Terraform job Checkov; CodeQL runs in GitHub's default setup. After each deploy of dev, ZAP scans the web app passively. Weekly (Sundays, early) and on demand, **Security** (`security.yml`) runs every static scan in full, an active ZAP scan of dev's API, and a passive ZAP scan of prod. A failed run is the alert. ZAP's reports are the run's artifacts. The ZAP scans are of our hosted service, so they run only in this repository, not in forks.
+
+- **Never run an active scan against prod.** It creates, changes and deletes data.
+- **A Checkov finding to accept**: skip it in `.checkov.yaml` with why, or on the resource with a `#checkov:skip=CKV_...:why` comment. Fixing one in `deploy/terraform/.checkov.baseline`: take it out of the baseline too, or regenerate it (`checkov -d deploy/terraform --config-file .checkov.yaml --create-baseline`).
+- **A gitleaks false positive**: allow it in `.gitleaks.toml`. A real secret: revoke it first; deleting the commit doesn't make it secret again.
+- **A ZAP alert**: change its level in `.zap/baseline.tsv` or `.zap/api.tsv`, with why.
+
+One-off setup:
+
+1. **CodeQL**: Settings → Advanced Security → Code scanning → CodeQL analysis → **Set up** → **Default**.
+2. **Semgrep** (optional): sign up at semgrep.dev with GitHub, add the repository, create a CI token, and `gh secret set SEMGREP_APP_TOKEN`. Without it, Semgrep's community rules run.
+3. **Aikido** (a trial): sign up at aikido.dev with GitHub, install its GitHub app on the repository, and add `app.togglenest.com` and `api.togglenest.com` as domains.
+
 ## The public site
 
 `togglenest.com` has its own private repository, `togglenest-site`, with its own deploys (ADR 0022). You don't need it to run your own Togglenest.

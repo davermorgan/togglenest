@@ -41,6 +41,13 @@ for f in $staged; do
   fi
 done
 
+# 5. Secrets, with gitleaks if it's installed (ADR 0025); CI checks anyway.
+if command -v gitleaks > /dev/null 2>&1; then
+  if ! gitleaks git --pre-commit --staged --config .gitleaks.toml --redact --no-banner --log-level warn -v; then
+    echo "✖ gitleaks found what looks like a secret (above)." >&2; fail=1
+  fi
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo "" >&2
   echo "Pre-commit checks failed. Fix the above, or bypass with --no-verify if you're sure." >&2

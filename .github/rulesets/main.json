@@ -33,7 +33,8 @@
           { "context": "Web app and API specs", "integration_id": 15368 },
           { "context": "End to end", "integration_id": 15368 },
           { "context": "Go", "integration_id": 15368 },
-          { "context": "Terraform", "integration_id": 15368 }
+          { "context": "Terraform", "integration_id": 15368 },
+          { "context": "Security", "integration_id": 15368 }
         ]
       }
     }

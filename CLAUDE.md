@@ -10,6 +10,7 @@ Open-source OpenFeature flag service, hosted and self-hosted. Start with README.
 - **libs/go has no domain logic.**
 - **OFREP answers in OFREP's shapes**, not Problem Details (ADR 0001). Never log the evaluation context or SDK secrets (ADR 0007).
 - **Tests:** at least 80% coverage per Go module (`task test:go`) and for the web app (lines and branches). Integration tests use a real MongoDB through testcontainers.
+- **Security scans** (ADR 0025): CodeQL, Semgrep, gitleaks, govulncheck and Checkov; only what a change adds fails CI. Fix findings or accept them with a reason (`.checkov.yaml`, `.gitleaks.toml`, `.zap/`); never run an active scan against prod.
 - **Commits:** Conventional Commits. Commit or push only when asked.
 - British English in docs and UI text.
 

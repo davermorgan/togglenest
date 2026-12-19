@@ -1,0 +1,9 @@
+# Left out of Semgrep's scans (ADR 0025). This replaces Semgrep's own defaults,
+# so they're repeated here.
+node_modules/
+dist/
+coverage/
+.terraform/
+# Generated: never edited, so findings in it can't be fixed there.
+*.gen.go
+apps/web/src/api/generated/

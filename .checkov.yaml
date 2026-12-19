@@ -1,0 +1,40 @@
+# Checkov's checks of the Terraform (ADR 0025). Skipped here: checks that go
+# against a decision already recorded, each with why. What else failed when
+# this was added is in deploy/terraform/.checkov.baseline, to fix or skip one
+# at a time; anything new fails CI.
+framework:
+  - terraform
+compact: true
+quiet: true
+# Checkov otherwise calls Prisma Cloud for guidelines it doesn't need.
+skip-download: true
+skip-check:
+  # Lambdas in a VPC need a NAT gateway to reach Atlas and AWS (ADR 0009).
+  - CKV_AWS_117
+  # Customer-managed KMS keys: data is already encrypted with AWS-managed
+  # keys, and each CMK costs a monthly fee (ADR 0009).
+  - CKV_AWS_26
+  - CKV_AWS_145
+  - CKV_AWS_158
+  - CKV_AWS_173
+  # A year of logs: retention is kept short on purpose, for cost.
+  - CKV_AWS_338
+  # X-Ray: tracing is OpenTelemetry (ADR 0010).
+  - CKV_AWS_50
+  # Code signing: Lambdas are built and deployed only by CI, through OIDC.
+  - CKV_AWS_272
+  # Dead-letter queues apply to asynchronous invocations; the APIs are
+  # synchronous.
+  - CKV_AWS_116
+  # One region, keeping cost near zero (ADR 0009): no cross-region
+  # replication or origin failover.
+  - CKV_AWS_144
+  - CKV_AWS_310
+  # A WAF costs a monthly fee per web ACL and rule (ADR 0009); revisit if
+  # abuse shows up.
+  - CKV_AWS_68
+  - CKV2_AWS_47
+  # Geo restriction: the service is for everyone.
+  - CKV_AWS_374
+  # S3 event notifications: nothing needs them.
+  - CKV2_AWS_62

@@ -7,7 +7,7 @@ The repository is public: anyone can read it, fork it and open a pull request, b
 Settings → Rules → Rulesets → New ruleset → **Import a ruleset**, and choose [`.github/rulesets/main.json`](../../.github/rulesets/main.json). On the default branch it:
 
 - requires a pull request, with every review thread resolved and stale approvals dismissed on a new push (0 approvals, so a sole maintainer can merge their own);
-- requires CI's checks to pass: `Changes`, `Conventional Commits`, `Web app and API specs`, `End to end`, `Go` and `Terraform`, from GitHub Actions only. A job that skips itself because its files didn't change counts as passing;
+- requires CI's checks to pass: `Changes`, `Conventional Commits`, `Web app and API specs`, `End to end`, `Go`, `Terraform` and `Security`, from GitHub Actions only. A job that skips itself because its files didn't change counts as passing;
 - allows merge commits only;
 - blocks force pushes and deletion.
 
@@ -38,7 +38,7 @@ Settings → Advanced Security:
 - Dependabot alerts and security updates: on.
 - Secret scanning and push protection: on.
 - Private vulnerability reporting: on (see [SECURITY.md](../../SECURITY.md)).
-- Code scanning, CodeQL default setup: on.
+- Code scanning, CodeQL default setup: on, with the default query suite ([ADR 0025](../decisions/0025-security-scanning.md)).
 
 ## General
 

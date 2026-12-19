@@ -1,0 +1,4 @@
+# ZAP's rules for the active scans of the API (ADR 0025), tab-separated: rule
+# ID, FAIL (fails the scan), WARN (reported) or IGNORE, and why. Rules not
+# listed are WARN; any high-risk alert fails the scan whatever this says.
+# IDs: https://www.zaproxy.org/docs/alerts/
