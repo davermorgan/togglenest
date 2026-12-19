@@ -11,3 +11,7 @@ Locally, `task up:observability` adds Grafana's `otel-lgtm` container: open http
 - JSON logs with the trace and span IDs.
 
 **Never recorded**: evaluation contexts (the customer's users' data), SDK secrets, tokens, query strings.
+
+## Alarms
+
+Each environment on AWS has CloudWatch alarms (ADR 0023): any error or throttle in a service's Lambda, and five or more 5xx answers from the API, in five minutes. They email the environment's `ALERT_EMAIL` secret when it's set, and the account's budget emails the address given to bootstrap. See [infrastructure](infrastructure.md).
