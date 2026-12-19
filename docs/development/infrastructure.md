@@ -6,7 +6,7 @@ The hosted service runs on AWS (ADR 0009). The same Terraform works in your own 
 
 For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modules/environment`):
 
-- a Cognito user pool and the web app's client (`modules/user-pool`)
+- a Cognito user pool and the web app's client, with the managed sign-in pages in the brand (`modules/user-pool`, `branding.tf`)
 - a Lambda per service (`modules/service-lambda`), each signing in to Atlas with its IAM role
 - an API Gateway HTTP API with a JWT authorizer, and open routes for OFREP (`modules/http-api`)
 - an S3 bucket and CloudFront distribution for the web app, with `/api/*` going to the API (`modules/static-site`)
