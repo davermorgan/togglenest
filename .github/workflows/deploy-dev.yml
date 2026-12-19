@@ -45,7 +45,10 @@ jobs:
         run: |
           # Dev's pages ask for a password (ADR 0019).
           ZAP_AUTH_HEADER_VALUE="Basic $(printf 'togglenest:%s' "$SITE_PASSWORD" | base64 -w0)"
-          echo "::add-mask::$ZAP_AUTH_HEADER_VALUE"
+          # Masked in case anything prints it. Semgrep warns that a workflow
+          # could stop command processing first and so get round the mask, but
+          # only main's workflows run with this secret (ADR 0025).
+          echo "::add-mask::$ZAP_AUTH_HEADER_VALUE" # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
           export ZAP_AUTH_HEADER_VALUE
           bash .github/scripts/zap.sh baseline dev https://app.dev.togglenest.com/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
