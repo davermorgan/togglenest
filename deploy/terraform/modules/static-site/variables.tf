@@ -36,3 +36,9 @@ variable "certificate_arn" {
   type        = string
   default     = null
 }
+
+variable "connect_origins" {
+  description = "Origins the web app fetches from besides its own, for its content security policy: the OpenID Connect provider's issuer and token endpoint."
+  type        = list(string)
+  default     = []
+}
