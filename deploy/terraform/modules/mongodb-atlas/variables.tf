@@ -18,3 +18,9 @@ variable "region" {
   type        = string
   default     = "EU_WEST_1"
 }
+
+variable "termination_protection" {
+  description = "Stop Atlas deleting the cluster until this is turned off (ADR 0024)."
+  type        = bool
+  default     = false
+}

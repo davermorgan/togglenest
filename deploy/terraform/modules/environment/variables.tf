@@ -60,7 +60,7 @@ variable "cors_origins" {
 }
 
 variable "deletion_protection" {
-  description = "Protect the user pool from deletion. On for prod."
+  description = "Protect the user pool and the database cluster from deletion. On for prod."
   type        = bool
   default     = true
 }
