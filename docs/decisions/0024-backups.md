@@ -1,6 +1,6 @@
 # 0024. Prod's database is backed up daily; dev's isn't
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 
 ## Context
@@ -16,7 +16,8 @@ Atlas offers, as of December 2026:
 
 ## Decision
 
-- **Prod's cluster is Flex from its first release.** Daily snapshots, eight days kept, managed by Atlas, for $8 a month. Starting there means no move between cluster types later, which Atlas and Terraform may not do in place; `prevent_destroy` stops Terraform from replacing a cluster that holds data.
+- **Prod starts on a free M0, with Atlas's daily backups turned on**: four days of snapshots, for at most $3 a month. While the maintainer is its only user, that covers the likely losses (a bad migration, a bug that deletes data, a slip in the Atlas console) without paying for Flex. The add-on is turned on in the Atlas UI, as Terraform can't manage it; `docs/development/infrastructure.md` says so. If Atlas doesn't offer it yet, prod runs without backups until it does: a risk accepted while the only data is the maintainer's.
+- **Prod moves to Flex once it has users besides the maintainer**: daily snapshots, eight days kept, always on, for $8 a month, with room to grow. The move is planned when it comes, with a snapshot taken first: it may need a new cluster and a restore, and `prevent_destroy` stops Terraform from replacing a cluster that holds data.
 - **Dev stays on a free M0 with no backups.** Its data is test data; if it's lost, sign in again.
 - **Termination protection is on** for prod's cluster, as well as `prevent_destroy`, so it can't be deleted from the Atlas console by mistake either. Deleting a cluster deletes its snapshots.
 - **A restore is tried before open sign-up**: restore a snapshot of prod to a new cluster, and check the services can read it. A backup that's never been restored isn't known to work.
@@ -24,6 +25,6 @@ Atlas offers, as of December 2026:
 
 ## Consequences
 
-- Prod costs $8 a month or more from its first release, on Atlas's bill, not AWS's budget (ADR 0023).
+- Prod costs up to $3 a month for backups, then $8 or more on Flex, on Atlas's bill, not AWS's budget (ADR 0023). Atlas needs a payment method for either.
+- The backup add-on is set by hand, outside Terraform: a self-hoster turns it on themselves.
 - Up to a day of changes can be lost: snapshots are daily, with no point-in-time restore.
-- A self-hoster chooses per environment: the module takes the cluster's tier.

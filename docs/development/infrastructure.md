@@ -55,6 +55,8 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 
 5. **Become an operator**: sign up on the site, find your `sub` (it's in the ID token, or the API's access logs), set `OPERATORS`, and deploy again.
 
+6. **Back up prod** (ADR 0024): after prod's first deploy, in Atlas, open the prod project's **Backups** section and choose **Add daily backups** ($0.10 a day, at most $3 a month; it needs a payment method). Terraform can't turn this on. If Atlas doesn't offer it yet, check again later. Prod's cluster has termination protection: to delete it on purpose, turn that off first.
+
 ## The public site
 
 `togglenest.com` has its own private repository, `togglenest-site`, with its own deploys (ADR 0022). You don't need it to run your own Togglenest.
