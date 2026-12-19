@@ -4,6 +4,10 @@
 # each job after it skips itself if none of its files did. CI runs even when
 # only Markdown changed, so the checks main's ruleset requires always report
 # (a skipped job counts as passing); the Changes job skips the rest.
+# Security scans (ADR 0025): the Security job looks for secrets and code
+# problems in what the change adds, the Go job runs govulncheck and the
+# Terraform job Checkov. Full scans run weekly in security.yml; CodeQL runs
+# in GitHub's default setup.
 # Actions are pinned to commit SHAs; the comment shows the release.
 name: CI
 
@@ -54,6 +58,42 @@ jobs:
           fi
           printf '%s\n' "$files"
           printf '%s' "$files" | bash .github/scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
+
+  # Secrets (gitleaks) and code (Semgrep) in what the change adds (ADR 0025):
+  # what was there before is the weekly scan's (security.yml). Needs no
+  # Changes job: every change that runs CI can add a secret.
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Full history: both compare with the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Where to compare from
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # As in the Changes job: a pull request's merge commit's first
+          # parent is the base; on main, the commit before the push.
+          if [ "$EVENT" = pull_request ]; then
+            echo "commit=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "commit=$BEFORE" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Secrets (gitleaks)
+        env:
+          BASE: ${{ steps.base.outputs.commit }}
+        run: bash .github/scripts/gitleaks.sh "${BASE:+$BASE..HEAD}"
+      - name: Code (Semgrep)
+        env:
+          BASE: ${{ steps.base.outputs.commit }}
+          # Unset (e.g. for Dependabot), Semgrep's community rules run instead.
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+        run: bash .github/scripts/semgrep.sh "$BASE"
 
   web:
     name: Web app and API specs
@@ -214,6 +254,13 @@ jobs:
           terraform_version: 1.17.1
           terraform_wrapper: false
       - run: terraform fmt -recursive -check -diff
+      # Only findings that aren't in the baseline fail (ADR 0025). To accept
+      # one, skip it in .checkov.yaml with why, or inline with a
+      # checkov:skip comment on the resource.
+      - name: Checkov
+        run: |
+          pipx install --quiet checkov==3.4.15 > /dev/null
+          checkov -d . --config-file ../../.checkov.yaml --baseline .checkov.baseline
       - name: Validate
         run: |
           for dir in bootstrap envs/*; do

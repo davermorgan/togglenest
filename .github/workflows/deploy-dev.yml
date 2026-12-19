@@ -1,5 +1,6 @@
 # Deploys dev on every push to main that CI would check (ADR 0009). Does
 # nothing until the dev environment is set up (deploy.yml lists what it needs).
+# After a deploy, ZAP scans the web app passively (ADR 0025).
 name: Deploy dev
 
 on:
@@ -20,3 +21,39 @@ jobs:
     with:
       environment: dev
     secrets: inherit
+
+  # A passive scan of dev's web app after each deploy (ADR 0025): ZAP looks at
+  # what comes back and attacks nothing. The active scan of the API runs
+  # weekly (security.yml).
+  zap:
+    name: ZAP baseline
+    needs: deploy
+    # Our hosted service's address: a fork's dev is somewhere else.
+    if: github.repository == 'davermorgan/togglenest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # For SITE_PASSWORD, which is the dev environment's.
+    environment: dev
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scan dev
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          ZAP_AUTH_HEADER_SITE: app.dev.togglenest.com
+        run: |
+          # Dev's pages ask for a password (ADR 0019).
+          ZAP_AUTH_HEADER_VALUE="Basic $(printf 'togglenest:%s' "$SITE_PASSWORD" | base64 -w0)"
+          # Masked in case anything prints it. Semgrep warns that a workflow
+          # could stop command processing first and so get round the mask, but
+          # only main's workflows run with this secret (ADR 0025).
+          echo "::add-mask::$ZAP_AUTH_HEADER_VALUE" # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
+          export ZAP_AUTH_HEADER_VALUE
+          bash .github/scripts/zap.sh baseline dev https://app.dev.togglenest.com/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap
+          path: zap
+          retention-days: 30

@@ -1,0 +1,89 @@
+{
+    "failed_checks": [
+        {
+            "file": "/bootstrap/main.tf",
+            "findings": [
+                {
+                    "resource": "aws_iam_role_policy_attachment.deploy[\"dev\"]",
+                    "check_ids": [
+                        "CKV_AWS_274"
+                    ]
+                },
+                {
+                    "resource": "aws_iam_role_policy_attachment.deploy[\"prod\"]",
+                    "check_ids": [
+                        "CKV_AWS_274"
+                    ]
+                },
+                {
+                    "resource": "aws_s3_bucket.state",
+                    "check_ids": [
+                        "CKV2_AWS_61",
+                        "CKV_AWS_18"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/modules/api-domain/main.tf",
+            "findings": [
+                {
+                    "resource": "module.environment.module.api_domain.aws_cloudfront_distribution.this",
+                    "check_ids": [
+                        "CKV2_AWS_32",
+                        "CKV_AWS_305",
+                        "CKV_AWS_86"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/modules/http-api/main.tf",
+            "findings": [
+                {
+                    "resource": "module.environment.module.api.aws_apigatewayv2_route.open",
+                    "check_ids": [
+                        "CKV_AWS_309"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/modules/service-lambda/main.tf",
+            "findings": [
+                {
+                    "resource": "module.environment.module.flags.aws_lambda_function.this",
+                    "check_ids": [
+                        "CKV_AWS_115"
+                    ]
+                },
+                {
+                    "resource": "module.environment.module.identity.aws_lambda_function.this",
+                    "check_ids": [
+                        "CKV_AWS_115"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/modules/static-site/main.tf",
+            "findings": [
+                {
+                    "resource": "module.environment.module.site.aws_cloudfront_distribution.this",
+                    "check_ids": [
+                        "CKV2_AWS_32",
+                        "CKV_AWS_86"
+                    ]
+                },
+                {
+                    "resource": "module.environment.module.site.aws_s3_bucket.this",
+                    "check_ids": [
+                        "CKV2_AWS_61",
+                        "CKV_AWS_18",
+                        "CKV_AWS_21"
+                    ]
+                }
+            ]
+        }
+    ]
+}
