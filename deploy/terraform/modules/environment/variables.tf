@@ -64,3 +64,10 @@ variable "deletion_protection" {
   type        = bool
   default     = true
 }
+
+variable "alert_email" {
+  description = "Where the environment's alarms send email (ADR 0023). Null for none."
+  type        = string
+  sensitive   = true
+  default     = null
+}

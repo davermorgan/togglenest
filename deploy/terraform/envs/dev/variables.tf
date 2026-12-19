@@ -64,3 +64,10 @@ variable "operators" {
   type        = list(string)
   default     = []
 }
+
+variable "alert_email" {
+  description = "Where alarms send email (ADR 0023). Empty for none."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
