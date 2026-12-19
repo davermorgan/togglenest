@@ -24,3 +24,15 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "budget_email" {
+  description = "Where budget alerts go (ADR 0023). Null for no budget."
+  type        = string
+  default     = null
+}
+
+variable "monthly_budget_usd" {
+  description = "The account's monthly budget, in US dollars."
+  type        = number
+  default     = 10
+}
