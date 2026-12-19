@@ -5,7 +5,11 @@
 # Settings follow Cognito's managed login branding schema, colours as
 # rrggbbaa. Anything left out keeps Cognito's default. The logo and favicon
 # are copies of apps/web/public's, without the attributes Cognito refuses
-# in SVGs (role, aria-label).
+# in SVGs (role, aria-label). The logo's viewBox is taller than the web
+# app's, because Cognito refuses logos wider than 4:1.
+#
+# Changing an asset replaces the style: the sign-in pages are unstyled
+# between the delete and the create, and stay so if the create fails.
 
 locals {
   brand = {
