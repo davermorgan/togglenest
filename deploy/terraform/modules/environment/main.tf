@@ -36,6 +36,8 @@ module "mongodb" {
   name   = var.name
   org_id = var.atlas_org_id
   region = var.atlas_region
+
+  termination_protection = var.deletion_protection
 }
 
 locals {
