@@ -158,3 +158,12 @@ resource "cloudflare_dns_record" "site" {
   proxied = false
   comment = "Togglenest ${var.name}. Managed by Terraform."
 }
+
+module "alarms" {
+  source = "../alarms"
+
+  name           = var.name
+  email          = var.alert_email
+  function_names = [module.identity.function_name, module.flags.function_name]
+  api_id         = module.api.id
+}
