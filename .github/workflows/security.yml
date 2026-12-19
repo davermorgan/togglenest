@@ -1,0 +1,136 @@
+# Weekly security scans (ADR 0025), and on demand from the Actions tab:
+#
+# - Static: everything, not only what a change adds as in CI. Secrets in the
+#   whole history, Semgrep on all the code, govulncheck on every Go module,
+#   pnpm audit, and Checkov (new findings only, against its baseline).
+# - ZAP's active scan of dev's API, from the specs. Never prod's.
+# - ZAP's passive scan of prod's web app: it looks, and attacks nothing.
+#
+# CodeQL isn't here: it runs in GitHub's default setup, on pull requests and
+# weekly.
+#
+# A failed run is the alert: GitHub emails it. Actions are pinned to commit
+# SHAs; the comment shows the release.
+name: Security
+
+on:
+  schedule:
+    # Sundays, early, when nobody's using dev.
+    - cron: "17 5 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # One job, so one setup. Every scan runs even if one
+  # before it failed, so a run shows them all.
+  static:
+    name: Static scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache-dependency-path: "**/go.sum"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Secrets in the whole history (gitleaks)
+        if: success() || failure()
+        run: bash .github/scripts/gitleaks.sh
+      - name: Code (Semgrep)
+        if: success() || failure()
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+        run: bash .github/scripts/semgrep.sh
+      - name: Go vulnerabilities (govulncheck)
+        if: success() || failure()
+        run: |
+          failed=""
+          for m in $(sed -n 's|^[[:space:]]*\./\([^[:space:]]*\).*|\1|p' go.work); do
+            echo "::group::$m"
+            go -C "$m" run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./... || failed="$failed $m"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::govulncheck found vulnerabilities in:$failed"
+            exit 1
+          fi
+      # Dependabot opens the fixes; this catches what it can't fix.
+      - name: JavaScript dependencies (pnpm audit)
+        if: success() || failure()
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm audit --prod --audit-level high
+      - name: Terraform (Checkov)
+        if: success() || failure()
+        working-directory: deploy/terraform
+        run: |
+          pipx install --quiet checkov==3.4.15 > /dev/null
+          checkov -d . --config-file ../../.checkov.yaml --baseline .checkov.baseline
+
+  # Attacks every operation in the specs, through the API's own address (ADR
+  # 0015), at no more than about ten requests a second. Without signing in:
+  # there are no test users, so it checks what anyone can reach, and that
+  # everything else turns them away.
+  zap-api:
+    name: ZAP API scan (dev)
+    # Our hosted service only: never from a fork, and not until dev is set up.
+    if: github.repository == 'davermorgan/togglenest' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      API: https://api.dev.togglenest.com
+      ZAP_OPTIONS: >-
+        -config scanner.threadPerHost=1
+        -config scanner.delayInMs=100
+        -config scanner.maxScanDurationInMins=10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scan each service's API
+        run: |
+          mkdir -p "$RUNNER_TEMP/specs"
+          failed=""
+          for service in flags identity; do
+            # The spec's servers are relative to the gateway; ZAP needs the
+            # full address.
+            URL="$API/$service" yq '.servers = [{"url": strenv(URL)}]' \
+              "api/$service/openapi.yaml" > "$RUNNER_TEMP/specs/$service.yaml"
+            bash .github/scripts/zap.sh api "$service" "$RUNNER_TEMP/specs/$service.yaml" ||
+              failed="$failed $service"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::ZAP API scan failed for:$failed"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-api
+          path: zap
+          retention-days: 30
+
+  zap-prod:
+    name: ZAP baseline (prod)
+    # Our hosted service only: never from a fork.
+    if: github.repository == 'davermorgan/togglenest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scan prod
+        run: bash .github/scripts/zap.sh baseline prod https://app.togglenest.com/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-prod
+          path: zap
+          retention-days: 30

@@ -30,3 +30,4 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0022](0022-the-public-site-has-its-own-repository.md) | The public site has its own private repository | Accepted |
 | [0023](0023-alerts-by-email.md) | A budget and alarms that send email | Accepted |
 | [0024](0024-backups.md) | Prod's database is backed up daily; dev's isn't | Accepted |
+| [0025](0025-security-scanning.md) | Security scanning: static analysis in CI, ZAP against the hosted service, and Aikido to try | Proposed |

@@ -1,0 +1,12 @@
+# Secret scanning with gitleaks (ADR 0025): its default rules, less what's
+# known not to be a secret. Run in CI (.github/scripts/gitleaks.sh) and, if
+# gitleaks is installed, in the pre-commit hook.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated code: oapi-codegen embeds each spec, compressed and base64-encoded, which looks like a key"
+paths = [
+  '''(^|/)internal/api/.*\.gen\.go$''',
+  '''^apps/web/src/api/generated/''',
+]
