@@ -55,12 +55,6 @@ resource "aws_cognito_user_pool_domain" "this" {
   managed_login_version = 2
 }
 
-resource "aws_cognito_managed_login_branding" "this" {
-  client_id                   = aws_cognito_user_pool_client.web.id
-  user_pool_id                = aws_cognito_user_pool.this.id
-  use_cognito_provided_values = true
-}
-
 resource "aws_cognito_user_pool_client" "web" {
   name         = "web"
   user_pool_id = aws_cognito_user_pool.this.id
