@@ -76,6 +76,10 @@ function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
   const update = useUpdateFlag({ mutation: { onSettled: refresh } });
   const remove = useDeleteFlag({ mutation: { onSuccess: refresh } });
   const variants = Object.keys(flag.variants);
+  // A boolean flag that's on serves true, so it has no variant to choose:
+  // switching it on picks the variant whose value is true.
+  const boolean = flag.type === "boolean";
+  const onVariant = boolean ? Object.keys(flag.variants).find((v) => flag.variants[v] === true) : undefined;
 
   const change = (environment: string, setting: FlagEnvironment) =>
     update.mutate({
@@ -107,9 +111,11 @@ function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
                 label={`${flag.key} in ${e.name}`}
                 checked={setting.enabled}
                 disabled={update.isPending}
-                onChange={(enabled) => change(e.key, { ...setting, enabled })}
+                onChange={(enabled) =>
+                  change(e.key, { ...setting, enabled, ...(enabled && onVariant && { variant: onVariant }) })
+                }
               />
-              {variants.length > 1 && (
+              {!boolean && variants.length > 1 && (
                 <Dropdown
                   aria-label={`${flag.key} variant in ${e.name}`}
                   value={setting.variant}
