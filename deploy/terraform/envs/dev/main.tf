@@ -84,6 +84,7 @@ module "environment" {
   site_password       = var.site_password
   sign_up             = var.sign_up
   operators           = var.operators
+  ses_email           = var.ses_email
   alert_email         = nonsensitive(var.alert_email == "") ? null : var.alert_email
   deletion_protection = false
 }

@@ -88,6 +88,19 @@ module "users" {
   domain_prefix       = var.name
   urls                = distinct(["${local.site_url}/", "https://${module.site.domain_name}/"])
   deletion_protection = var.deletion_protection
+  email               = var.ses_email ? { identity_arn = module.email[0].identity_arn, from_address = module.email[0].from_address } : null
+}
+
+# The domain's SES identity and its DNS records, made whenever there's a
+# domain. Cognito sends through it only once ses_email is on: until AWS
+# gives the account production access, SES sends only to verified addresses
+# (ADR 0025).
+module "email" {
+  count  = local.has_domain ? 1 : 0
+  source = "../email"
+
+  domain             = var.domain.name
+  cloudflare_zone_id = var.domain.cloudflare_zone_id
 }
 
 module "api" {

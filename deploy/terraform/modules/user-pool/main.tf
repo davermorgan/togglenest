@@ -17,6 +17,17 @@ resource "aws_cognito_user_pool" "this" {
   auto_verified_attributes = ["email"]
   deletion_protection      = var.deletion_protection ? "ACTIVE" : "INACTIVE"
 
+  # Without SES, Cognito's own sender: from no-reply@verificationemail.com,
+  # at most 50 a day (ADR 0025).
+  dynamic "email_configuration" {
+    for_each = var.email == null ? [] : [var.email]
+    content {
+      email_sending_account = "DEVELOPER"
+      source_arn            = email_configuration.value.identity_arn
+      from_email_address    = email_configuration.value.from_address
+    }
+  }
+
   admin_create_user_config {
     allow_admin_create_user_only = false
   }
