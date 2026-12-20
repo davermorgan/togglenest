@@ -87,7 +87,9 @@ resource "aws_lambda_permission" "service" {
   source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
 }
 
-resource "aws_cloudwatch_log_group" "access" {
+# A customer-managed KMS key costs a monthly fee; AWS-managed keys already
+# encrypt it (ADR 0009, and Checkov skips the same checks in .checkov.yaml).
+resource "aws_cloudwatch_log_group" "access" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   name              = "/aws/apigateway/${var.name}"
   retention_in_days = var.log_retention_days
 }

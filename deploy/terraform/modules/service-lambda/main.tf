@@ -34,7 +34,9 @@ resource "aws_iam_role" "this" {
   assume_role_policy = data.aws_iam_policy_document.assume.json
 }
 
-resource "aws_cloudwatch_log_group" "this" {
+# A customer-managed KMS key costs a monthly fee; AWS-managed keys already
+# encrypt it (ADR 0009, and Checkov skips the same checks in .checkov.yaml).
+resource "aws_cloudwatch_log_group" "this" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   name              = "/aws/lambda/${var.name}"
   retention_in_days = var.log_retention_days
 }
@@ -94,7 +96,8 @@ data "archive_file" "this" {
   output_file_mode = "0755"
 }
 
-resource "aws_lambda_function" "this" {
+# No X-Ray: tracing is OpenTelemetry (ADR 0010).
+resource "aws_lambda_function" "this" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   function_name = var.name
   role          = aws_iam_role.this.arn
   runtime       = "provided.al2023"
@@ -110,7 +113,9 @@ resource "aws_lambda_function" "this" {
 
   layers = var.telemetry == null ? [] : [var.telemetry.layer_arn]
 
-  environment {
+  # AWS-managed keys encrypt it; a customer-managed key costs a monthly fee
+  # (ADR 0009). No secrets go here: services sign in to Atlas with IAM.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = merge(var.environment, local.telemetry_environment)
   }
 

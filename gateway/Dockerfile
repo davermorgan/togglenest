@@ -10,4 +10,6 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/gateway /gateway
 EXPOSE 8080
+# The image's own unprivileged user, said explicitly.
+USER nonroot:nonroot
 ENTRYPOINT ["/gateway"]

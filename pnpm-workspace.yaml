@@ -2,9 +2,23 @@ packages:
   - apps/*
   - packages/*
 
-# Don't install package versions published less than 3 days ago
-# (gives the ecosystem time to catch compromised releases). In minutes.
-minimumReleaseAge: 4320
+# Don't install package versions published less than 7 days ago (gives the
+# ecosystem time to catch compromised releases). In minutes. The same as
+# Dependabot's cooldown. A security fix needed sooner goes in
+# minimumReleaseAgeExclude, with why, until it's 7 days old.
+minimumReleaseAge: 10080
+# Already in the lockfile when the age went from 3 days to 7 (#44). They're all
+# 7 days old by 22 December 2026: take these out after that.
+minimumReleaseAgeExclude:
+  - "@redocly/cli@2.92.0"
+  - "@types/react@19.3.4"
+  - "msw@3.0.11"
+  - "vite@8.4.3"
+
+# Refuse a version with weaker provenance than the one before it (a sign of a
+# hijacked publish), and transitive dependencies from git or tarball URLs.
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
 
 # Dependencies' install scripts, approved one by one. esbuild (used by orval)
 # only checks its platform binary, which it gets from optional dependencies.

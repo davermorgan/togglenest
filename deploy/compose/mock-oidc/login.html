@@ -28,16 +28,18 @@
   </head>
   <body>
     <main>
+      <!-- Not Django, so Semgrep's CSRF rule doesn't apply: mock-oidc's login page, for
+           local development only (ADR 0004), never deployed. -->
       <h1>Sign in (local)</h1>
       <p>mock-oidc, standing in for your OpenID Connect provider. Pick a test user.</p>
 
-      <form method="post">
+      <form method="post"><!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
         <input type="hidden" name="username" value="ops" />
         <input type="hidden" name="claims" value='{"sub": "00000000-0000-4000-8000-000000000001", "name": "Ops", "email": "ops@example.com"}' />
         <button type="submit">Ops, the operator <small>00000000-0000-4000-8000-000000000001</small></button>
       </form>
 
-      <form method="post">
+      <form method="post"><!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
         <input type="hidden" name="username" value="sam" />
         <input type="hidden" name="claims" value='{"sub": "00000000-0000-4000-8000-000000000002", "name": "Sam Rivera", "email": "sam@example.com"}' />
         <button type="submit">Sam Rivera <small>00000000-0000-4000-8000-000000000002</small></button>
@@ -45,7 +47,7 @@
 
       <details>
         <summary>Someone else</summary>
-        <form method="post">
+        <form method="post"><!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
           <label for="username">Username</label>
           <input id="username" name="username" required value="someone" />
           <label for="claims">Claims (JSON). <code>sub</code> is any string, as from any provider.</label>

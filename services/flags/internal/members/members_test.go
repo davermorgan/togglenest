@@ -25,7 +25,8 @@ func TestRole(t *testing.T) {
 			w.WriteHeader(http.StatusTeapot)
 		case strings.Contains(r.URL.Path, org.String()):
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"organisationId":"` + org.String() + `","accountId":"sam","role":"owner"}`))
+			// JSON from a fake identity service, not HTML: nothing to escape.
+			_, _ = w.Write([]byte(`{"organisationId":"` + org.String() + `","accountId":"sam","role":"owner"}`)) // nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter
 		case strings.Contains(r.URL.Path, "00000000-0000-0000-0000-000000000500"):
 			w.WriteHeader(http.StatusInternalServerError)
 		default:

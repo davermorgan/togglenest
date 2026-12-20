@@ -82,6 +82,13 @@ jobs:
           OPERATORS: ${{ vars.OPERATORS }}
           STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
         run: |
+          # The environment's secrets reach this job through its environment:,
+          # not from the caller. Stop if they didn't, rather than
+          # let Terraform apply blanks.
+          if [ -z "$MONGODB_ATLAS_CLIENT_ID" ]; then
+            echo "::error::The environment's secrets didn't reach this job."
+            exit 1
+          fi
           export TF_VAR_operators=$(jq -cn --arg o "$OPERATORS" '$o | split(",") | map(select(. != ""))')
           terraform -chdir="$TF_DIR" init -input=false \
             -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$AWS_REGION"
