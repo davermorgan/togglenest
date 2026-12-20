@@ -44,7 +44,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
    | environment variable | `ATLAS_ORG_ID` | your Atlas organisation ID |
    | environment variable | `OPERATORS` | your `sub`, once you've signed in (comma-separated) |
    | environment variable (optional) | `AWS_REGION`, `DOMAIN_NAME`, `API_DOMAIN_NAME`, `CLOUDFLARE_ZONE_ID`, `SIGN_UP` | |
-   | environment variable (optional, with a domain) | `SES_EMAIL` | `true` to send sign-in emails through SES, once the account has production access (below, ADR 0025) |
+   | environment variable (optional, with a domain) | `SES_EMAIL` | `true` to send sign-in emails through SES, once the account has production access (below, ADR 0026) |
    | environment secret | `MONGODB_ATLAS_CLIENT_ID`, `MONGODB_ATLAS_CLIENT_SECRET` | the Atlas service account |
    | environment secret (with a domain) | `CLOUDFLARE_API_TOKEN` | DNS edit on the zone |
    | environment secret (optional) | `ALERT_EMAIL` | where the environment's alarms send email (ADR 0023). A secret, so it stays out of the public logs. Follow the link in the email AWS sends to confirm it |
@@ -58,7 +58,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
 
 6. **Back up prod** (ADR 0024): after prod's first deploy, in Atlas, open the prod project's **Backups** section and choose **Add daily backups** ($0.10 a day, at most $3 a month; it needs a payment method). Terraform can't turn this on. If Atlas doesn't offer it yet, check again later. Prod's cluster has termination protection: to delete it on purpose, turn that off first.
 
-7. **Sign-in emails** (ADR 0025): with a domain, each deploy sets up SES to send from it, but Cognito keeps its own sender (at most 50 emails a day) until you switch. New AWS accounts can only send to addresses they've verified, so first ask for production access: in the SES console, **Get set up** → **Request production access**, saying the mail is sign-up codes and password resets for people who signed up, that SES's suppression list handles bounces and complaints, and roughly how many a day. Once AWS agrees (usually within a day), set `SES_EMAIL` to `true` in each environment and deploy.
+7. **Sign-in emails** (ADR 0026): with a domain, each deploy sets up SES to send from it, but Cognito keeps its own sender (at most 50 emails a day) until you switch. New AWS accounts can only send to addresses they've verified, so first ask for production access: in the SES console, **Get set up** → **Request production access**, saying the mail is sign-up codes and password resets for people who signed up, that SES's suppression list handles bounces and complaints, and roughly how many a day. Once AWS agrees (usually within a day), set `SES_EMAIL` to `true` in each environment and deploy.
 
 ## Security scans
 

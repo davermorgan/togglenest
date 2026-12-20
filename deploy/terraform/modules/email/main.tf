@@ -1,5 +1,5 @@
 # Sends the environment's sign-in emails through Amazon SES from its own
-# domain (ADR 0025): the domain's SES identity, and the DNS records in
+# domain (ADR 0026): the domain's SES identity, and the DNS records in
 # Cloudflare that let mail servers trust it. Only with a domain.
 
 terraform {
