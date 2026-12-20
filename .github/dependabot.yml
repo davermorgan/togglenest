@@ -1,11 +1,15 @@
 # Weekly dependency updates, grouped so there's one pull request per
 # ecosystem each week. Commit messages follow Conventional Commits (ADR 0012).
+# New versions wait 7 days (cooldown), the same as pnpm's minimumReleaseAge,
+# so a compromised release has time to be caught. Security updates don't wait.
 version: 2
 updates:
   - package-ecosystem: gomod
     directories: ["/libs/go", "/gateway", "/services/*"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "build(deps)"
     groups:
@@ -16,6 +20,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       # PrimeReact stays on 10 (ADR 0008): 11 moved to the PrimeUI License.
       - dependency-name: primereact
@@ -30,6 +36,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "ci(deps)"
     groups:
@@ -40,6 +48,8 @@ updates:
     directories: ["/deploy/terraform/bootstrap", "/deploy/terraform/envs/*"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "build(deps)"
     groups:
@@ -50,5 +60,7 @@ updates:
     directories: ["/gateway", "/services/*"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "build(deps)"

@@ -20,7 +20,8 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: dev
-    secrets: inherit
+    # No secrets: inherit. Every deploy secret is the environment's, which
+    # deploy.yml reads through its own environment: (ADR 0025).
 
   # A passive scan of dev's web app after each deploy (ADR 0025): ZAP looks at
   # what comes back and attacks nothing. The active scan of the API runs

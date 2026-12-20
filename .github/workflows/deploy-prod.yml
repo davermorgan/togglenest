@@ -20,4 +20,5 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: prod
-    secrets: inherit
+    # No secrets: inherit. Every deploy secret is the environment's, which
+    # deploy.yml reads through its own environment: (ADR 0025).

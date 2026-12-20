@@ -40,8 +40,8 @@ type keys struct {
 
 func newKeys(t *testing.T) *keys {
 	t.Helper()
-	key, _ := rsa.GenerateKey(rand.Reader, 2048)
-	otherKey, _ := rsa.GenerateKey(rand.Reader, 2048)
+	key, _ := rsa.GenerateKey(rand.Reader, 3072)
+	otherKey, _ := rsa.GenerateKey(rand.Reader, 3072)
 	sign := func(k *rsa.PrivateKey) jose.Signer {
 		s, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: jose.JSONWebKey{Key: k, KeyID: "k1", Algorithm: "RS256"}}, nil)
 		if err != nil {

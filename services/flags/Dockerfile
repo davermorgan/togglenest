@@ -11,4 +11,6 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/flags /flags
 EXPOSE 8182
+# The image's own unprivileged user, said explicitly.
+USER nonroot:nonroot
 ENTRYPOINT ["/flags"]
