@@ -73,7 +73,7 @@ variable "alert_email" {
 }
 
 variable "ses_email" {
-  description = "Send sign-in emails through SES from the domain (ADR 0025). Needs a domain, and the account's SES production access."
+  description = "Send sign-in emails through SES from the domain (ADR 0026). Needs a domain, and the account's SES production access."
   type        = bool
   default     = false
 

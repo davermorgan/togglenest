@@ -7,7 +7,7 @@
 #              AWS_REGION, DOMAIN_NAME, API_DOMAIN_NAME,
 #              CLOUDFLARE_ZONE_ID, OPERATORS (comma-separated subs),
 #              SIGN_UP (invite or open), SES_EMAIL (true once SES has
-#              production access, ADR 0025)
+#              production access, ADR 0026)
 #   secrets    MONGODB_ATLAS_CLIENT_ID, MONGODB_ATLAS_CLIENT_SECRET,
 #              CLOUDFLARE_API_TOKEN with a domain, ALERT_EMAIL (ADR 0023),
 #              and in dev SITE_PASSWORD (ADR 0019)

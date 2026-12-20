@@ -19,7 +19,7 @@ variable "deletion_protection" {
 }
 
 variable "email" {
-  description = "Send sign-in emails through SES (ADR 0025): the identity's ARN and the From address. Null for Cognito's own sender."
+  description = "Send sign-in emails through SES (ADR 0026): the identity's ARN and the From address. Null for Cognito's own sender."
   type = object({
     identity_arn = string
     from_address = string

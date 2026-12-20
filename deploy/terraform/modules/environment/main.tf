@@ -94,7 +94,7 @@ module "users" {
 # The domain's SES identity and its DNS records, made whenever there's a
 # domain. Cognito sends through it only once ses_email is on: until AWS
 # gives the account production access, SES sends only to verified addresses
-# (ADR 0025).
+# (ADR 0026).
 module "email" {
   count  = local.has_domain ? 1 : 0
   source = "../email"
