@@ -71,3 +71,14 @@ variable "alert_email" {
   sensitive   = true
   default     = null
 }
+
+variable "ses_email" {
+  description = "Send sign-in emails through SES from the domain (ADR 0025). Needs a domain, and the account's SES production access."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.ses_email || var.domain != null
+    error_message = "ses_email needs a domain."
+  }
+}

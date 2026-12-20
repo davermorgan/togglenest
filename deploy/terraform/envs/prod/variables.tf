@@ -60,3 +60,9 @@ variable "alert_email" {
   sensitive   = true
   default     = ""
 }
+
+variable "ses_email" {
+  description = "Send sign-in emails through SES (ADR 0025)."
+  type        = bool
+  default     = false
+}
