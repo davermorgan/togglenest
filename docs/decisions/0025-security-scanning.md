@@ -7,10 +7,10 @@
 
 Dependabot, secret scanning and push protection are on, but nothing looked for vulnerabilities in the code, misconfigured infrastructure or weaknesses in the hosted service. Togglenest is open source and hosted: anyone can read the code looking for a way in, and self-hosters run it too.
 
-The owner's other projects, the public site (togglenest-site) and DoesCook, need the same, and the answer should be the same for all three. The options considered:
+The public site (togglenest-site) needs the same, and the answer should be the same for both. The options considered:
 
 - **An application security platform such as Ox Security** covers all of it in one place, ranking findings by whether they're reachable and exploitable. It has no published price; reported purchases are about $17k–62k a year, built for many repositories and developers.
-- **GitHub's own scanning**: CodeQL and secret scanning are free for public repositories, so this one can have them at no cost. The private ones (togglenest-site, DoesCook) would need GitHub Code Security and Secret Protection, sold per committer to organisations only.
+- **GitHub's own scanning**: CodeQL and secret scanning are free for public repositories, so this one can have them at no cost. The private one (togglenest-site) would need GitHub Code Security and Secret Protection, sold per committer to organisations only.
 - **Free and open-source scanners in CI**, each good at one thing, plus a free tier of a hosted platform to bring the findings together.
 
 ## Decision
@@ -54,4 +54,4 @@ Aikido brings code, dependency, secret, infrastructure and cloud findings, and m
 - The first full scans will have findings to triage, in #24. The missing security headers are the first.
 - Self-hosters get the same checks on the code they run; the dynamic scans are of our hosted service only.
 - Tool versions are pinned in the scripts and workflows (gitleaks checked against its checksum). Dependabot doesn't update them; they're bumped by hand.
-- togglenest-site copies this decision, without the Go, API or CodeQL parts. DoesCook records the same in its ADR 0069.
+- togglenest-site copies this decision, without the Go, API or CodeQL parts.
