@@ -1,6 +1,6 @@
 # 0027. Targeting rules and percentage rollouts
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-20
 
 ## Context
