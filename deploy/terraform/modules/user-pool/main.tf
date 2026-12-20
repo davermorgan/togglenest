@@ -18,7 +18,7 @@ resource "aws_cognito_user_pool" "this" {
   deletion_protection      = var.deletion_protection ? "ACTIVE" : "INACTIVE"
 
   # Without SES, Cognito's own sender: from no-reply@verificationemail.com,
-  # at most 50 a day (ADR 0025).
+  # at most 50 a day (ADR 0026).
   dynamic "email_configuration" {
     for_each = var.email == null ? [] : [var.email]
     content {

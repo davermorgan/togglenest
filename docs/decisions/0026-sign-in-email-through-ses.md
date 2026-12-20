@@ -1,4 +1,4 @@
-# 0025. Sign-in emails go through SES, from the environment's domain
+# 0026. Sign-in emails go through SES, from the environment's domain
 
 - Status: Accepted
 - Date: 2026-12-20
