@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
@@ -248,10 +249,75 @@ func (s *server) GetProject(ctx context.Context, req api.GetProjectRequestObject
 
 // Flags.
 
+// setting is an environment's setting in the API's shape (ADR 0027).
+func setting(set flags.Setting) api.FlagEnvironment {
+	out := api.FlagEnvironment{Enabled: set.Enabled, Variant: set.Variant, Rollout: rollout(set.Rollout)}
+	if len(set.Rules) > 0 {
+		rules := make([]api.Rule, len(set.Rules))
+		for i, r := range set.Rules {
+			conds := make([]api.Condition, len(r.Conditions))
+			for j, c := range r.Conditions {
+				conds[j] = api.Condition{Attribute: c.Attribute, Operator: api.Operator(c.Operator), Values: c.Values}
+			}
+			rules[i] = api.Rule{Conditions: conds, Serve: api.Serve{Rollout: rollout(r.Serve.Rollout)}}
+			if r.Name != "" {
+				rules[i].Name = &r.Name
+			}
+			if r.Serve.Rollout == nil {
+				rules[i].Serve.Variant = &r.Serve.Variant
+			}
+		}
+		out.Rules = &rules
+	}
+	return out
+}
+
+func rollout(shares []flags.Share) *api.Rollout {
+	if shares == nil {
+		return nil
+	}
+	out := make(api.Rollout, len(shares))
+	for i, sh := range shares {
+		out[i] = api.RolloutShare{Variant: sh.Variant, Weight: sh.Weight}
+	}
+	return &out
+}
+
+func toSetting(in api.FlagEnvironment) flags.Setting {
+	out := flags.Setting{Enabled: in.Enabled, Variant: in.Variant, Rollout: toShares(in.Rollout)}
+	if in.Rules != nil {
+		for _, r := range *in.Rules {
+			rule := flags.Rule{Serve: flags.Serve{Rollout: toShares(r.Serve.Rollout)}}
+			if r.Name != nil {
+				rule.Name = strings.TrimSpace(*r.Name)
+			}
+			if r.Serve.Variant != nil {
+				rule.Serve.Variant = *r.Serve.Variant
+			}
+			for _, c := range r.Conditions {
+				rule.Conditions = append(rule.Conditions, flags.Condition{Attribute: c.Attribute, Operator: flags.Operator(c.Operator), Values: c.Values})
+			}
+			out.Rules = append(out.Rules, rule)
+		}
+	}
+	return out
+}
+
+func toShares(in *api.Rollout) []flags.Share {
+	if in == nil {
+		return nil
+	}
+	out := make([]flags.Share, len(*in))
+	for i, sh := range *in {
+		out[i] = flags.Share{Variant: sh.Variant, Weight: sh.Weight}
+	}
+	return out
+}
+
 func flag(f flags.Flag) api.Flag {
 	envs := make(api.FlagEnvironments, len(f.Environments))
 	for k, v := range f.Environments {
-		envs[k] = api.FlagEnvironment{Enabled: v.Enabled, Variant: v.Variant}
+		envs[k] = setting(v)
 	}
 	return api.Flag{
 		Key: f.Key, Name: f.Name, Description: f.Description, Type: api.FlagType(f.Type),
@@ -315,7 +381,7 @@ func (s *server) UpdateFlag(ctx context.Context, req api.UpdateFlagRequestObject
 	ctx = aboutFlag(ctx, req.ProjectId, req.FlagKey)
 	envs := make(map[string]flags.Setting, len(req.Body.Environments))
 	for k, v := range req.Body.Environments {
-		envs[k] = flags.Setting{Enabled: v.Enabled, Variant: v.Variant}
+		envs[k] = toSetting(v)
 	}
 	f, err := s.svc.UpdateFlag(ctx, req.ProjectId, req.FlagKey, flags.FlagChange{
 		Name: or(req.Body.Name), Description: or(req.Body.Description),
@@ -415,10 +481,44 @@ func evaluation(ev flags.Evaluation) api.EvaluationSuccess {
 	return out
 }
 
+// bulkResult is one flag of a bulk answer: OFREP's success or failure shape.
+func bulkResult(ev flags.Evaluation) api.BulkEvaluationResult {
+	if ev.Reason == flags.Failed {
+		code := api.BulkEvaluationResultErrorCode(ev.ErrorCode)
+		details := failureDetails(ev)
+		return api.BulkEvaluationResult{Key: ev.Key, ErrorCode: &code, ErrorDetails: &details}
+	}
+	ok := evaluation(ev)
+	return api.BulkEvaluationResult{Key: ok.Key, Reason: &ok.Reason, Variant: ok.Variant, Value: ok.Value}
+}
+
+func failureDetails(ev flags.Evaluation) string {
+	if ev.ErrorCode == flags.TargetingKeyMissing {
+		return fmt.Sprintf("Flag '%s' has a rollout, which needs a targetingKey in the context", ev.Key)
+	}
+	return ev.ErrorCode
+}
+
+// evaluationContext is the request's context as attributes. It's the
+// customer's users' data: passed to evaluate, never logged (ADR 0007).
+func evaluationContext(req *api.EvaluationRequest) flags.Context {
+	if req == nil {
+		return flags.Context{}
+	}
+	ec := make(flags.Context, len(req.Context.AdditionalProperties)+1)
+	for k, v := range req.Context.AdditionalProperties {
+		ec[k] = v
+	}
+	if req.Context.TargetingKey != nil {
+		ec["targetingKey"] = *req.Context.TargetingKey
+	}
+	return ec
+}
+
 func (s *server) EvaluateFlag(ctx context.Context, req api.EvaluateFlagRequestObject) (api.EvaluateFlagResponseObject, error) {
 	key := sdkKey(ctx)
 	ctx = telemetry.With(ctx, FlagKey.String(req.Key))
-	ev, err := s.svc.Evaluate(ctx, key, req.Key)
+	ev, err := s.svc.Evaluate(ctx, key, req.Key, evaluationContext(req.Body))
 	if errors.Is(err, flags.ErrNotFound) {
 		details := fmt.Sprintf("Flag '%s' was not found", req.Key)
 		return api.EvaluateFlag404JSONResponse{Key: req.Key, ErrorCode: "FLAG_NOT_FOUND", ErrorDetails: &details}, nil
@@ -427,21 +527,25 @@ func (s *server) EvaluateFlag(ctx context.Context, req api.EvaluateFlagRequestOb
 		return nil, err
 	}
 	s.evaluations.Add(ctx, 1, metric.WithAttributes(Reason.String(string(ev.Reason)), Bulk.Bool(false)))
+	if ev.Reason == flags.Failed {
+		details := failureDetails(ev)
+		return api.EvaluateFlag400JSONResponse{Key: ev.Key, ErrorCode: api.EvaluationFailureErrorCode(ev.ErrorCode), ErrorDetails: &details}, nil
+	}
 	return api.EvaluateFlag200JSONResponse(evaluation(ev)), nil
 }
 
 func (s *server) EvaluateFlags(ctx context.Context, req api.EvaluateFlagsRequestObject) (api.EvaluateFlagsResponseObject, error) {
-	evs, etag, err := s.svc.EvaluateAll(ctx, sdkKey(ctx))
+	evs, etag, err := s.svc.EvaluateAll(ctx, sdkKey(ctx), evaluationContext(req.Body))
 	if err != nil {
 		return nil, err
 	}
 	if req.Params.IfNoneMatch != nil && *req.Params.IfNoneMatch == etag {
 		return api.EvaluateFlags304Response{}, nil
 	}
-	out := api.BulkEvaluationSuccess{Flags: make([]api.EvaluationSuccess, 0, len(evs))}
+	out := api.BulkEvaluationSuccess{Flags: make([]api.BulkEvaluationResult, 0, len(evs))}
 	counts := map[flags.Reason]int64{}
 	for _, ev := range evs {
-		out.Flags = append(out.Flags, evaluation(ev))
+		out.Flags = append(out.Flags, bulkResult(ev))
 		counts[ev.Reason]++
 	}
 	for reason, n := range counts {

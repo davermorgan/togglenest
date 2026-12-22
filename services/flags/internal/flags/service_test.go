@@ -3,6 +3,7 @@ package flags_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -236,7 +237,7 @@ func TestFlagLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Version != 1 || f.Environments["production"] != (flags.Setting{Enabled: false, Variant: "on"}) || len(f.Environments) != 2 {
+	if f.Version != 1 || !reflect.DeepEqual(f.Environments["production"], flags.Setting{Enabled: false, Variant: "on"}) || len(f.Environments) != 2 {
 		t.Fatalf("flag = %+v", f)
 	}
 	if _, err := svc.CreateFlag(ctx, p.ID, checkoutFlag()); !errors.Is(err, flags.ErrFlagExists) {
@@ -366,11 +367,11 @@ func TestEvaluate(t *testing.T) {
 	_, _ = svc.CreateFlag(ctx, p.ID, flags.NewFlag{Key: "banner", Type: flags.String, Variants: map[string]any{"a": "Hello"}, DefaultVariant: "a"})
 
 	// Off: no value, so the SDK uses its default.
-	ev, err := svc.Evaluate(ctx, key, f.Key)
+	ev, err := svc.Evaluate(ctx, key, f.Key, nil)
 	if err != nil || ev.Reason != flags.Disabled || ev.HasValue {
 		t.Fatalf("off = %+v %v", ev, err)
 	}
-	_, tagOff, _ := svc.EvaluateAll(ctx, key)
+	_, tagOff, _ := svc.EvaluateAll(ctx, key, nil)
 
 	// On in production, serving "off": false.
 	_, err = svc.UpdateFlag(ctx, p.ID, f.Key, flags.FlagChange{Variants: f.Variants, Version: 1, Environments: map[string]flags.Setting{
@@ -379,18 +380,18 @@ func TestEvaluate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev, err = svc.Evaluate(ctx, key, f.Key)
+	ev, err = svc.Evaluate(ctx, key, f.Key, nil)
 	if err != nil || ev.Reason != flags.Static || ev.Variant != "off" || ev.Value != false || !ev.HasValue {
 		t.Fatalf("on = %+v %v", ev, err)
 	}
-	all, tagOn, err := svc.EvaluateAll(ctx, key)
+	all, tagOn, err := svc.EvaluateAll(ctx, key, nil)
 	if err != nil || len(all) != 2 || all[0].Key != "banner" || all[1].Key != "new-checkout" || tagOn == tagOff || !strings.HasPrefix(tagOn, `"`) {
 		t.Fatalf("all = %+v %s %v", all, tagOn, err)
 	}
-	if _, again, _ := svc.EvaluateAll(ctx, key); again != tagOn {
+	if _, again, _ := svc.EvaluateAll(ctx, key, nil); again != tagOn {
 		t.Fatal("ETag changed without a change")
 	}
-	if _, err := svc.Evaluate(ctx, key, "nothing"); !errors.Is(err, flags.ErrNotFound) {
+	if _, err := svc.Evaluate(ctx, key, "nothing", nil); !errors.Is(err, flags.ErrNotFound) {
 		t.Fatalf("unknown flag: %v", err)
 	}
 
@@ -419,7 +420,7 @@ func TestStoreErrors(t *testing.T) {
 	if _, err := svc.CreateProject(ctx, org, "x"); !errors.Is(err, st.fail) {
 		t.Errorf("CreateProject: %v", err)
 	}
-	if _, _, err := svc.EvaluateAll(ctx, flags.SDKKey{ProjectID: p.ID}); !errors.Is(err, st.fail) {
+	if _, _, err := svc.EvaluateAll(ctx, flags.SDKKey{ProjectID: p.ID}, nil); !errors.Is(err, st.fail) {
 		t.Errorf("EvaluateAll: %v", err)
 	}
 	for name, err := range map[string]error{
@@ -450,5 +451,26 @@ func TestMembersUnavailable(t *testing.T) {
 	svc := flags.NewService(st, brokenMembers{})
 	if _, err := svc.Project(context.Background(), p.ID); err == nil || errors.Is(err, flags.ErrNotFound) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSalt(t *testing.T) {
+	svc, st, p := setup(t)
+	ctx := context.Background()
+	f, err := svc.CreateFlag(ctx, p.ID, checkoutFlag())
+	if err != nil || f.Salt == "" {
+		t.Fatalf("new flag's salt: %q %v", f.Salt, err)
+	}
+	// A flag made before salts gets one when it's saved, and keeps it.
+	old := st.flags[fk(p.ID, f.Key)]
+	old.Salt = ""
+	st.flags[fk(p.ID, f.Key)] = old
+	saved, err := svc.UpdateFlag(ctx, p.ID, f.Key, flags.FlagChange{Variants: f.Variants, Environments: f.Environments, Version: f.Version})
+	if err != nil || saved.Salt == "" {
+		t.Fatalf("saved salt: %q %v", saved.Salt, err)
+	}
+	again, err := svc.UpdateFlag(ctx, p.ID, f.Key, flags.FlagChange{Variants: f.Variants, Environments: f.Environments, Version: saved.Version})
+	if err != nil || again.Salt != saved.Salt {
+		t.Fatalf("salt changed: %q %q %v", saved.Salt, again.Salt, err)
 	}
 }

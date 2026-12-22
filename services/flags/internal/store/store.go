@@ -80,8 +80,30 @@ type projectDoc struct {
 }
 
 type settingDoc struct {
-	Enabled bool   `bson:"enabled"`
-	Variant string `bson:"variant"`
+	Enabled bool       `bson:"enabled"`
+	Variant string     `bson:"variant"`
+	Rollout []shareDoc `bson:"rollout,omitempty"`
+	// Rules are JSON, like variants, so condition values keep their JSON
+	// types.
+	Rules string `bson:"rules,omitempty"`
+}
+
+type shareDoc struct {
+	Variant string `bson:"variant" json:"variant"`
+	Weight  int    `bson:"weight" json:"weight"`
+}
+
+type ruleJSON struct {
+	Name       string          `json:"name,omitempty"`
+	Conditions []conditionJSON `json:"conditions"`
+	Variant    string          `json:"variant,omitempty"`
+	Rollout    []shareDoc      `json:"rollout,omitempty"`
+}
+
+type conditionJSON struct {
+	Attribute string `json:"attribute"`
+	Operator  string `json:"operator"`
+	Values    []any  `json:"values"`
 }
 
 type flagDoc struct {
@@ -92,6 +114,7 @@ type flagDoc struct {
 	Type         string                `bson:"type"`
 	Variants     string                `bson:"variants"` // JSON
 	Environments map[string]settingDoc `bson:"environments"`
+	Salt         string                `bson:"salt,omitempty"`
 	Version      int                   `bson:"version"`
 	CreatedAt    time.Time             `bson:"createdAt"`
 	UpdatedAt    time.Time             `bson:"updatedAt"`
@@ -188,11 +211,15 @@ func toFlagDoc(f flags.Flag) (flagDoc, error) {
 	}
 	envs := make(map[string]settingDoc, len(f.Environments))
 	for k, v := range f.Environments {
-		envs[k] = settingDoc(v)
+		d, err := toSettingDoc(v)
+		if err != nil {
+			return flagDoc{}, fmt.Errorf("flag %s's %s rules: %w", f.Key, k, err)
+		}
+		envs[k] = d
 	}
 	return flagDoc{
 		ProjectID: f.ProjectID.String(), Key: f.Key, Name: f.Name, Description: f.Description, Type: string(f.Type),
-		Variants: string(variants), Environments: envs, Version: f.Version, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt,
+		Variants: string(variants), Environments: envs, Salt: f.Salt, Version: f.Version, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt,
 	}, nil
 }
 
@@ -207,12 +234,79 @@ func toFlag(d flagDoc) (flags.Flag, error) {
 	}
 	envs := make(map[string]flags.Setting, len(d.Environments))
 	for k, v := range d.Environments {
-		envs[k] = flags.Setting(v)
+		set, err := toSetting(v)
+		if err != nil {
+			return flags.Flag{}, fmt.Errorf("flag %s's %s rules: %w", d.Key, k, err)
+		}
+		envs[k] = set
 	}
 	return flags.Flag{
 		ProjectID: project, Key: d.Key, Name: d.Name, Description: d.Description, Type: flags.Type(d.Type),
-		Variants: variants, Environments: envs, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		Variants: variants, Environments: envs, Salt: d.Salt, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}, nil
+}
+
+func toShareDocs(rollout []flags.Share) []shareDoc {
+	if rollout == nil {
+		return nil
+	}
+	out := make([]shareDoc, len(rollout))
+	for i, sh := range rollout {
+		out[i] = shareDoc(sh)
+	}
+	return out
+}
+
+func toShares(docs []shareDoc) []flags.Share {
+	if docs == nil {
+		return nil
+	}
+	out := make([]flags.Share, len(docs))
+	for i, d := range docs {
+		out[i] = flags.Share(d)
+	}
+	return out
+}
+
+func toSettingDoc(set flags.Setting) (settingDoc, error) {
+	d := settingDoc{Enabled: set.Enabled, Variant: set.Variant, Rollout: toShareDocs(set.Rollout)}
+	if len(set.Rules) == 0 {
+		return d, nil
+	}
+	rules := make([]ruleJSON, len(set.Rules))
+	for i, r := range set.Rules {
+		conds := make([]conditionJSON, len(r.Conditions))
+		for j, c := range r.Conditions {
+			conds[j] = conditionJSON{Attribute: c.Attribute, Operator: string(c.Operator), Values: c.Values}
+		}
+		rules[i] = ruleJSON{Name: r.Name, Conditions: conds, Variant: r.Serve.Variant, Rollout: toShareDocs(r.Serve.Rollout)}
+	}
+	b, err := json.Marshal(rules)
+	if err != nil {
+		return settingDoc{}, err
+	}
+	d.Rules = string(b)
+	return d, nil
+}
+
+func toSetting(d settingDoc) (flags.Setting, error) {
+	set := flags.Setting{Enabled: d.Enabled, Variant: d.Variant, Rollout: toShares(d.Rollout)}
+	if d.Rules == "" {
+		return set, nil
+	}
+	var rules []ruleJSON
+	if err := json.Unmarshal([]byte(d.Rules), &rules); err != nil {
+		return flags.Setting{}, err
+	}
+	set.Rules = make([]flags.Rule, len(rules))
+	for i, r := range rules {
+		conds := make([]flags.Condition, len(r.Conditions))
+		for j, c := range r.Conditions {
+			conds[j] = flags.Condition{Attribute: c.Attribute, Operator: flags.Operator(c.Operator), Values: c.Values}
+		}
+		set.Rules[i] = flags.Rule{Name: r.Name, Conditions: conds, Serve: flags.Serve{Variant: r.Variant, Rollout: toShares(r.Rollout)}}
+	}
+	return set, nil
 }
 
 func (s *Store) CreateFlag(ctx context.Context, f flags.Flag) error {

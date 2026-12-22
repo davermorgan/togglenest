@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -394,6 +395,81 @@ func TestOFREP(t *testing.T) {
 	// The evaluation context is the customer's users' data: never logged.
 	if strings.Contains(h.logs.String(), "user-1") || strings.Contains(h.logs.String(), secret) {
 		t.Fatalf("logged the context or a key: %s", h.logs)
+	}
+}
+
+func TestTargeting(t *testing.T) {
+	h := newHarness(t)
+	p := h.project(t)
+	f := h.flag(t, p, checkout())
+	h.flag(t, p, map[string]any{"key": "banner", "type": "string", "variants": map[string]any{"a": "Hi"}, "defaultVariant": "a"})
+	secret := h.sdkKey(t, p, "production")
+	path := fmt.Sprintf("/flags/projects/%s/flags/%s", p.Id, f.Key)
+
+	// Production: our team gets it, 10% of everyone else, the rest not.
+	team := map[string]any{"name": "Our team", "conditions": []any{
+		map[string]any{"attribute": "email", "operator": "endsWith", "values": []any{"@togglenest.com"}},
+	}, "serve": map[string]any{"variant": "on"}}
+	prod := map[string]any{"enabled": true, "variant": "off", "rules": []any{team},
+		"rollout": []any{map[string]any{"variant": "on", "weight": 100}, map[string]any{"variant": "off", "weight": 900}}}
+	envs := map[string]any{"development": map[string]any{"enabled": false, "variant": "on"}, "production": prod}
+	res := h.do(t, sam, http.MethodPut, path, map[string]any{"variants": f.Variants, "environments": envs, "version": f.Version})
+	if res.Status != http.StatusOK {
+		t.Fatalf("save rules: %d %s", res.Status, res.Body)
+	}
+	var saved api.Flag
+	res.Decode(t, &saved)
+	got := saved.Environments["production"]
+	if got.Rules == nil || len(*got.Rules) != 1 || *(*got.Rules)[0].Name != "Our team" || (*got.Rules)[0].Serve.Variant == nil ||
+		got.Rollout == nil || len(*got.Rollout) != 2 || saved.Environments["development"].Rules != nil {
+		t.Fatalf("saved = %s", res.Body)
+	}
+	// It reads back the same.
+	res = h.do(t, sam, http.MethodGet, path, nil)
+	var again api.Flag
+	res.Decode(t, &again)
+	before, _ := json.Marshal(saved.Environments)
+	after, _ := json.Marshal(again.Environments)
+	if string(before) != string(after) {
+		t.Fatalf("read back %s", res.Body)
+	}
+
+	ofrep := func(path string, ctx map[string]any) servicetest.Response {
+		return h.Do(t, servicetest.Request{Method: http.MethodPost, Path: "/flags/ofrep/v1/evaluate/flags" + path,
+			Header: map[string]string{"X-API-Key": secret}, Body: map[string]any{"context": ctx}})
+	}
+	res = ofrep("/new-checkout", map[string]any{"targetingKey": "u1", "email": "sam@togglenest.com"})
+	if res.Status != http.StatusOK || !strings.Contains(string(res.Body), `"reason":"TARGETING_MATCH"`) || !strings.Contains(string(res.Body), `"value":true`) {
+		t.Fatalf("team: %d %s", res.Status, res.Body)
+	}
+	res = ofrep("/new-checkout", map[string]any{"targetingKey": "u1", "email": "sam@example.com"})
+	if res.Status != http.StatusOK || !strings.Contains(string(res.Body), `"reason":"SPLIT"`) {
+		t.Fatalf("everyone else: %d %s", res.Status, res.Body)
+	}
+	// A rollout without a targetingKey: OFREP's error, so the SDK uses its default.
+	res = ofrep("/new-checkout", map[string]any{"email": "sam@example.com"})
+	if res.Status != http.StatusBadRequest || !strings.Contains(string(res.Body), `"errorCode":"TARGETING_KEY_MISSING"`) {
+		t.Fatalf("no key: %d %s", res.Status, res.Body)
+	}
+	res = ofrep("", map[string]any{"email": "sam@example.com"})
+	var bulk api.BulkEvaluationSuccess
+	res.Decode(t, &bulk)
+	if res.Status != http.StatusOK || len(bulk.Flags) != 2 || bulk.Flags[1].ErrorCode == nil ||
+		*bulk.Flags[1].ErrorCode != "TARGETING_KEY_MISSING" || bulk.Flags[1].Reason != nil || bulk.Flags[0].Reason == nil {
+		t.Fatalf("bulk without a key: %d %s", res.Status, res.Body)
+	}
+
+	// Bad rules aren't saved.
+	bad := map[string]any{"enabled": true, "variant": "off",
+		"rollout": []any{map[string]any{"variant": "on", "weight": 100}}}
+	envs["production"] = bad
+	res = h.do(t, sam, http.MethodPut, path, map[string]any{"variants": f.Variants, "environments": envs, "version": saved.Version})
+	if res.Status != http.StatusBadRequest || !strings.Contains(string(res.Body), "environments.production.rollout") {
+		t.Fatalf("bad rollout: %d %s", res.Status, res.Body)
+	}
+	// The context is still never logged (ADR 0007).
+	if strings.Contains(h.logs.String(), "togglenest.com") || strings.Contains(h.logs.String(), "example.com") {
+		t.Fatalf("logged the context: %s", h.logs)
 	}
 }
 

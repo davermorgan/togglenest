@@ -56,13 +56,70 @@ const (
 	Object  Type = "object"
 )
 
-// Setting is how one environment serves a flag.
+// Setting is how one environment serves a flag (ADR 0027).
 type Setting struct {
-	// Enabled: off, evaluations defer to the code's default.
+	// Enabled: off, evaluations defer to the code's default, whatever the
+	// rules say.
 	Enabled bool
-	// Variant is the variant served when it's on.
+	// Variant is served to everyone no rule matches, unless Rollout is set.
 	Variant string
+	// Rollout, if set, is served to everyone no rule matches instead.
+	Rollout []Share
+	// Rules are tried in order: the first whose conditions all match serves.
+	Rules []Rule
 }
+
+// Rule serves something to evaluations whose context matches all its
+// conditions.
+type Rule struct {
+	Name       string
+	Conditions []Condition
+	Serve      Serve
+}
+
+// Serve is one variant, or a rollout: exactly one of them.
+type Serve struct {
+	Variant string
+	Rollout []Share
+}
+
+// Share is one variant's part of a rollout, in tenths of a percent.
+type Share struct {
+	Variant string
+	Weight  int
+}
+
+// Condition compares one attribute of the evaluation context with values.
+type Condition struct {
+	Attribute string
+	Operator  Operator
+	// Values are strings, float64s or bools, as decoded from JSON.
+	Values []any
+}
+
+// Operator is how a condition compares.
+type Operator string
+
+const (
+	In                 Operator = "in"
+	NotIn              Operator = "notIn"
+	StartsWith         Operator = "startsWith"
+	EndsWith           Operator = "endsWith"
+	Contains           Operator = "contains"
+	LessThan           Operator = "lessThan"
+	LessThanOrEqual    Operator = "lessThanOrEqual"
+	GreaterThan        Operator = "greaterThan"
+	GreaterThanOrEqual Operator = "greaterThanOrEqual"
+)
+
+// Limits on a setting (ADR 0027), so it stays small and quick to evaluate.
+const (
+	MaxRules      = 25
+	MaxConditions = 10
+	MaxValues     = 100
+	// Buckets is what a rollout's weights add up to: tenths of a percent.
+	Buckets = 1000
+)
 
 // Flag is one feature flag in a project.
 type Flag struct {
@@ -76,6 +133,9 @@ type Flag struct {
 	Variants map[string]any
 	// Environments are the settings for each of the project's environments.
 	Environments map[string]Setting
+	// Salt goes into rollouts' hashes, so users don't land in the same
+	// bucket for every flag. Random, set when the flag's made or next saved.
+	Salt string
 	// Version starts at 1 and goes up by one with every change.
 	Version   int
 	CreatedAt time.Time
