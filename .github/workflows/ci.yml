@@ -139,8 +139,14 @@ jobs:
             fi
             git show "$BASE:$spec" > "$RUNNER_TEMP/base/$service.yaml"
             echo "== $service"
+            # Breaking changes made on purpose, each with its reason
+            # (api/README.md).
+            accepted=()
+            if [ -f "api/$service/accepted-breaking-changes.txt" ]; then
+              accepted=(--err-ignore "/work/api/$service/accepted-breaking-changes.txt")
+            fi
             docker run --rm -v "$RUNNER_TEMP/base:/base:ro" -v "$PWD:/work:ro" "$OASDIFF" \
-              breaking "/base/$service.yaml" "/work/$spec" --fail-on ERR || status=1
+              breaking "/base/$service.yaml" "/work/$spec" --fail-on ERR "${accepted[@]}" || status=1
           done
           exit $status
 
