@@ -139,18 +139,18 @@ function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
                   className="w-36"
                 />
               )}
-              <Button
-                label={described ?? "Add targeting"}
-                icon="pi pi-sliders-h"
-                link
-                size="small"
-                className="p-0"
+              <button
+                type="button"
                 aria-label={`Targeting for ${flag.key} in ${e.name}${described ? `: ${described}` : ""}`}
                 onClick={() => {
                   update.reset();
                   setTargeting(e.key);
                 }}
-              />
+                className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap text-link underline-offset-2 hover:underline"
+              >
+                <i className="pi pi-sliders-h text-xs" aria-hidden="true" />
+                {described ?? "Add targeting"}
+              </button>
               {targeting === e.key && (
                 <Targeting
                   flag={flag}
