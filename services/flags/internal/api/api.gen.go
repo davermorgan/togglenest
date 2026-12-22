@@ -24,27 +24,54 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for BulkEvaluationResultErrorCode.
+const (
+	BulkEvaluationResultErrorCodeFLAGNOTFOUND        BulkEvaluationResultErrorCode = "FLAG_NOT_FOUND"
+	BulkEvaluationResultErrorCodeGENERAL             BulkEvaluationResultErrorCode = "GENERAL"
+	BulkEvaluationResultErrorCodeINVALIDCONTEXT      BulkEvaluationResultErrorCode = "INVALID_CONTEXT"
+	BulkEvaluationResultErrorCodePARSEERROR          BulkEvaluationResultErrorCode = "PARSE_ERROR"
+	BulkEvaluationResultErrorCodeTARGETINGKEYMISSING BulkEvaluationResultErrorCode = "TARGETING_KEY_MISSING"
+)
+
+// Valid indicates whether the value is a known member of the BulkEvaluationResultErrorCode enum.
+func (e BulkEvaluationResultErrorCode) Valid() bool {
+	switch e {
+	case BulkEvaluationResultErrorCodeFLAGNOTFOUND:
+		return true
+	case BulkEvaluationResultErrorCodeGENERAL:
+		return true
+	case BulkEvaluationResultErrorCodeINVALIDCONTEXT:
+		return true
+	case BulkEvaluationResultErrorCodePARSEERROR:
+		return true
+	case BulkEvaluationResultErrorCodeTARGETINGKEYMISSING:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EvaluationFailureErrorCode.
 const (
-	FLAGNOTFOUND        EvaluationFailureErrorCode = "FLAG_NOT_FOUND"
-	GENERAL             EvaluationFailureErrorCode = "GENERAL"
-	INVALIDCONTEXT      EvaluationFailureErrorCode = "INVALID_CONTEXT"
-	PARSEERROR          EvaluationFailureErrorCode = "PARSE_ERROR"
-	TARGETINGKEYMISSING EvaluationFailureErrorCode = "TARGETING_KEY_MISSING"
+	EvaluationFailureErrorCodeFLAGNOTFOUND        EvaluationFailureErrorCode = "FLAG_NOT_FOUND"
+	EvaluationFailureErrorCodeGENERAL             EvaluationFailureErrorCode = "GENERAL"
+	EvaluationFailureErrorCodeINVALIDCONTEXT      EvaluationFailureErrorCode = "INVALID_CONTEXT"
+	EvaluationFailureErrorCodePARSEERROR          EvaluationFailureErrorCode = "PARSE_ERROR"
+	EvaluationFailureErrorCodeTARGETINGKEYMISSING EvaluationFailureErrorCode = "TARGETING_KEY_MISSING"
 )
 
 // Valid indicates whether the value is a known member of the EvaluationFailureErrorCode enum.
 func (e EvaluationFailureErrorCode) Valid() bool {
 	switch e {
-	case FLAGNOTFOUND:
+	case EvaluationFailureErrorCodeFLAGNOTFOUND:
 		return true
-	case GENERAL:
+	case EvaluationFailureErrorCodeGENERAL:
 		return true
-	case INVALIDCONTEXT:
+	case EvaluationFailureErrorCodeINVALIDCONTEXT:
 		return true
-	case PARSEERROR:
+	case EvaluationFailureErrorCodePARSEERROR:
 		return true
-	case TARGETINGKEYMISSING:
+	case EvaluationFailureErrorCodeTARGETINGKEYMISSING:
 		return true
 	default:
 		return false
@@ -53,6 +80,7 @@ func (e EvaluationFailureErrorCode) Valid() bool {
 
 // Defines values for EvaluationReason.
 const (
+	DEFAULT        EvaluationReason = "DEFAULT"
 	DISABLED       EvaluationReason = "DISABLED"
 	SPLIT          EvaluationReason = "SPLIT"
 	STATIC         EvaluationReason = "STATIC"
@@ -63,6 +91,8 @@ const (
 // Valid indicates whether the value is a known member of the EvaluationReason enum.
 func (e EvaluationReason) Valid() bool {
 	switch e {
+	case DEFAULT:
+		return true
 	case DISABLED:
 		return true
 	case SPLIT:
@@ -105,15 +135,86 @@ func (e FlagType) Valid() bool {
 	}
 }
 
+// Defines values for Operator.
+const (
+	Contains           Operator = "contains"
+	EndsWith           Operator = "endsWith"
+	GreaterThan        Operator = "greaterThan"
+	GreaterThanOrEqual Operator = "greaterThanOrEqual"
+	In                 Operator = "in"
+	LessThan           Operator = "lessThan"
+	LessThanOrEqual    Operator = "lessThanOrEqual"
+	NotIn              Operator = "notIn"
+	StartsWith         Operator = "startsWith"
+)
+
+// Valid indicates whether the value is a known member of the Operator enum.
+func (e Operator) Valid() bool {
+	switch e {
+	case Contains:
+		return true
+	case EndsWith:
+		return true
+	case GreaterThan:
+		return true
+	case GreaterThanOrEqual:
+		return true
+	case In:
+		return true
+	case LessThan:
+		return true
+	case LessThanOrEqual:
+		return true
+	case NotIn:
+		return true
+	case StartsWith:
+		return true
+	default:
+		return false
+	}
+}
+
 // BulkEvaluationFailure defines model for BulkEvaluationFailure.
 type BulkEvaluationFailure struct {
 	ErrorCode    string  `json:"errorCode"`
 	ErrorDetails *string `json:"errorDetails,omitempty"`
 }
 
+// BulkEvaluationResult One flag in a bulk answer: OFREP's success shape (`reason`, and
+// `variant` and `value` when there is one), or its failure shape
+// (`errorCode`), such as `TARGETING_KEY_MISSING` for a rollout.
+type BulkEvaluationResult struct {
+	ErrorCode    *BulkEvaluationResultErrorCode `json:"errorCode,omitempty"`
+	ErrorDetails *string                        `json:"errorDetails,omitempty"`
+	Key          string                         `json:"key"`
+	Metadata     *EvaluationMetadata            `json:"metadata,omitempty"`
+	Reason       *EvaluationReason              `json:"reason,omitempty"`
+
+	// Value The variant's value. Absent when the SDK should use the code default.
+	Value   any     `json:"value,omitempty"`
+	Variant *string `json:"variant,omitempty"`
+}
+
+// BulkEvaluationResultErrorCode defines model for BulkEvaluationResult.ErrorCode.
+type BulkEvaluationResultErrorCode string
+
 // BulkEvaluationSuccess defines model for BulkEvaluationSuccess.
 type BulkEvaluationSuccess struct {
-	Flags []EvaluationSuccess `json:"flags"`
+	Flags []BulkEvaluationResult `json:"flags"`
+}
+
+// Condition Compares one attribute of the evaluation context. An attribute that's
+// missing, or of the wrong type for the operator, doesn't match, for
+// `notIn` too.
+type Condition struct {
+	// Attribute The context's attribute, e.g. `email`, or `targetingKey`.
+	Attribute string   `json:"attribute"`
+	Operator  Operator `json:"operator"`
+
+	// Values Strings, numbers or booleans for `in` and `notIn`; strings for
+	// `startsWith`, `endsWith` and `contains`; one number for the
+	// comparisons. Matches if any value does.
+	Values []any `json:"values"`
 }
 
 // CreatedSdkKey defines model for CreatedSdkKey.
@@ -144,7 +245,8 @@ type Environment struct {
 // EnvironmentKey Example: production
 type EnvironmentKey = string
 
-// EvaluationContext OpenFeature's evaluation context. Not used until targeting rules come.
+// EvaluationContext OpenFeature's evaluation context, which rules and rollouts use (ADR
+// 0027). Used only to evaluate: never stored or logged (ADR 0007).
 type EvaluationContext struct {
 	TargetingKey         *string        `json:"targetingKey,omitempty"`
 	AdditionalProperties map[string]any `json:"-"`
@@ -168,7 +270,8 @@ type EvaluationReason string
 
 // EvaluationRequest defines model for EvaluationRequest.
 type EvaluationRequest struct {
-	// Context OpenFeature's evaluation context. Not used until targeting rules come.
+	// Context OpenFeature's evaluation context, which rules and rollouts use (ADR
+	// 0027). Used only to evaluate: never stored or logged (ADR 0007).
 	Context EvaluationContext `json:"context"`
 }
 
@@ -233,12 +336,23 @@ type FlagChange struct {
 	Version int `json:"version"`
 }
 
-// FlagEnvironment defines model for FlagEnvironment.
+// FlagEnvironment How the flag is served in one environment (ADR 0027). When it's on,
+// the first rule whose conditions all match serves; everyone else gets
+// the default: `rollout` if it's set, otherwise `variant`.
 type FlagEnvironment struct {
-	// Enabled Off, evaluations get reason DISABLED and the SDK uses the code default.
+	// Enabled Off, evaluations get reason DISABLED and the SDK uses the code default, whatever the rules say.
 	Enabled bool `json:"enabled"`
 
-	// Variant The variant served when it's on. One of the flag's variants.
+	// Rollout Shares of the flag's variants, in tenths of a percent, adding up to
+	// 1000. Each `targetingKey` always lands on the same variant; raising a
+	// variant's weight only moves users into it. Evaluating without a
+	// `targetingKey` answers `TARGETING_KEY_MISSING`.
+	Rollout *Rollout `json:"rollout,omitempty"`
+
+	// Rules Tried in order; the first whose conditions all match serves. None is the same as an empty list.
+	Rules *[]Rule `json:"rules,omitempty"`
+
+	// Variant The variant served to everyone no rule matches, unless `rollout` is set. One of the flag's variants.
 	Variant string `json:"variant"`
 }
 
@@ -298,6 +412,9 @@ type NewSdkKey struct {
 	Name string `json:"name"`
 }
 
+// Operator defines model for Operator.
+type Operator string
+
 // Problem Problem Details (RFC 9457).
 type Problem struct {
 	Code   string  `json:"code"`
@@ -326,6 +443,32 @@ type ProjectList struct {
 	NextCursor *string   `json:"nextCursor"`
 }
 
+// Rollout Shares of the flag's variants, in tenths of a percent, adding up to
+// 1000. Each `targetingKey` always lands on the same variant; raising a
+// variant's weight only moves users into it. Evaluating without a
+// `targetingKey` answers `TARGETING_KEY_MISSING`.
+type Rollout = []RolloutShare
+
+// RolloutShare defines model for RolloutShare.
+type RolloutShare struct {
+	Variant string `json:"variant"`
+
+	// Weight Tenths of a percent, e.g. 100 for 10%.
+	Weight int `json:"weight"`
+}
+
+// Rule defines model for Rule.
+type Rule struct {
+	// Conditions All of them must match.
+	Conditions []Condition `json:"conditions"`
+
+	// Name What the rule is for, e.g. "Our team".
+	Name *string `json:"name,omitempty"`
+
+	// Serve What a rule serves: one variant, or a rollout. Exactly one of them.
+	Serve Serve `json:"serve"`
+}
+
 // SdkKey defines model for SdkKey.
 type SdkKey struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -344,6 +487,18 @@ type SdkKey struct {
 // SdkKeyList defines model for SdkKeyList.
 type SdkKeyList struct {
 	Items []SdkKey `json:"items"`
+}
+
+// Serve What a rule serves: one variant, or a rollout. Exactly one of them.
+type Serve struct {
+	// Rollout Shares of the flag's variants, in tenths of a percent, adding up to
+	// 1000. Each `targetingKey` always lands on the same variant; raising a
+	// variant's weight only moves users into it. Evaluating without a
+	// `targetingKey` answers `TARGETING_KEY_MISSING`.
+	Rollout *Rollout `json:"rollout,omitempty"`
+
+	// Variant One of the flag's variants.
+	Variant *string `json:"variant,omitempty"`
 }
 
 // Variants The values the flag can take, by name, e.g. `{"on": true, "off":
@@ -2466,73 +2621,88 @@ func (sh *strictHandler) RevokeSdkKey(w http.ResponseWriter, r *http.Request, pr
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

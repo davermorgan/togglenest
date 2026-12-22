@@ -325,7 +325,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/EvaluationSuccess"
         "400":
-          description: The request can't be evaluated
+          description: "The request can't be evaluated, e.g. `TARGETING_KEY_MISSING` for a rollout without a `targetingKey`"
           content:
             application/json:
               schema:
@@ -527,15 +527,108 @@ components:
         "off": false
     FlagEnvironment:
       type: object
+      description: |
+        How the flag is served in one environment (ADR 0027). When it's on,
+        the first rule whose conditions all match serves; everyone else gets
+        the default: `rollout` if it's set, otherwise `variant`.
       required: [enabled, variant]
       additionalProperties: false
       properties:
         enabled:
           type: boolean
-          description: Off, evaluations get reason DISABLED and the SDK uses the code default.
+          description: Off, evaluations get reason DISABLED and the SDK uses the code default, whatever the rules say.
         variant:
           type: string
-          description: The variant served when it's on. One of the flag's variants.
+          description: The variant served to everyone no rule matches, unless `rollout` is set. One of the flag's variants.
+        rollout:
+          $ref: "#/components/schemas/Rollout"
+        rules:
+          type: array
+          maxItems: 25
+          description: Tried in order; the first whose conditions all match serves. None is the same as an empty list.
+          items:
+            $ref: "#/components/schemas/Rule"
+    Rule:
+      type: object
+      required: [conditions, serve]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: What the rule is for, e.g. "Our team".
+        conditions:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: All of them must match.
+          items:
+            $ref: "#/components/schemas/Condition"
+        serve:
+          $ref: "#/components/schemas/Serve"
+    Condition:
+      type: object
+      description: |
+        Compares one attribute of the evaluation context. An attribute that's
+        missing, or of the wrong type for the operator, doesn't match, for
+        `notIn` too.
+      required: [attribute, operator, values]
+      additionalProperties: false
+      properties:
+        attribute:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The context's attribute, e.g. `email`, or `targetingKey`.
+        operator:
+          $ref: "#/components/schemas/Operator"
+        values:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: |
+            Strings, numbers or booleans for `in` and `notIn`; strings for
+            `startsWith`, `endsWith` and `contains`; one number for the
+            comparisons. Matches if any value does.
+          items: {}
+    Operator:
+      type: string
+      enum: [in, notIn, startsWith, endsWith, contains, lessThan, lessThanOrEqual, greaterThan, greaterThanOrEqual]
+    Serve:
+      type: object
+      description: "What a rule serves: one variant, or a rollout. Exactly one of them."
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        variant:
+          type: string
+          description: One of the flag's variants.
+        rollout:
+          $ref: "#/components/schemas/Rollout"
+    Rollout:
+      type: array
+      description: |
+        Shares of the flag's variants, in tenths of a percent, adding up to
+        1000. Each `targetingKey` always lands on the same variant; raising a
+        variant's weight only moves users into it. Evaluating without a
+        `targetingKey` answers `TARGETING_KEY_MISSING`.
+      minItems: 1
+      maxItems: 20
+      items:
+        $ref: "#/components/schemas/RolloutShare"
+    RolloutShare:
+      type: object
+      required: [variant, weight]
+      additionalProperties: false
+      properties:
+        variant:
+          type: string
+        weight:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: Tenths of a percent, e.g. 100 for 10%.
     FlagEnvironments:
       type: object
       description: Each of the project's environments, by key.
@@ -671,14 +764,16 @@ components:
           $ref: "#/components/schemas/EvaluationContext"
     EvaluationContext:
       type: object
-      description: OpenFeature's evaluation context. Not used until targeting rules come.
+      description: |
+        OpenFeature's evaluation context, which rules and rollouts use (ADR
+        0027). Used only to evaluate: never stored or logged (ADR 0007).
       additionalProperties: true
       properties:
         targetingKey:
           type: string
     EvaluationReason:
       type: string
-      enum: [STATIC, TARGETING_MATCH, SPLIT, DISABLED, UNKNOWN]
+      enum: [STATIC, TARGETING_MATCH, SPLIT, DEFAULT, DISABLED, UNKNOWN]
     EvaluationSuccess:
       type: object
       required: [key, reason]
@@ -714,7 +809,30 @@ components:
         flags:
           type: array
           items:
-            $ref: "#/components/schemas/EvaluationSuccess"
+            $ref: "#/components/schemas/BulkEvaluationResult"
+    BulkEvaluationResult:
+      type: object
+      description: |
+        One flag in a bulk answer: OFREP's success shape (`reason`, and
+        `variant` and `value` when there is one), or its failure shape
+        (`errorCode`), such as `TARGETING_KEY_MISSING` for a rollout.
+      required: [key]
+      properties:
+        key:
+          type: string
+        reason:
+          $ref: "#/components/schemas/EvaluationReason"
+        variant:
+          type: string
+        value:
+          description: The variant's value. Absent when the SDK should use the code default.
+        metadata:
+          $ref: "#/components/schemas/EvaluationMetadata"
+        errorCode:
+          type: string
+          enum: [PARSE_ERROR, TARGETING_KEY_MISSING, INVALID_CONTEXT, GENERAL, FLAG_NOT_FOUND]
+        errorDetails:
+          type: string
     BulkEvaluationFailure:
       type: object
       required: [errorCode]

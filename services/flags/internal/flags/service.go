@@ -113,7 +113,7 @@ func (s *Service) CreateFlag(ctx context.Context, projectID uuid.UUID, in NewFla
 	now := s.now().UTC()
 	f := Flag{
 		ProjectID: projectID, Key: in.Key, Name: strings.TrimSpace(in.Name), Description: strings.TrimSpace(in.Description),
-		Type: in.Type, Variants: in.Variants, Environments: map[string]Setting{},
+		Type: in.Type, Variants: in.Variants, Environments: map[string]Setting{}, Salt: newSalt(),
 		Version: 1, CreatedAt: now, UpdatedAt: now,
 	}
 	for _, e := range p.Environments {
@@ -168,9 +168,7 @@ func (s *Service) UpdateFlag(ctx context.Context, projectID uuid.UUID, key strin
 			ve.add("environments."+e.Key, "is missing")
 			continue
 		}
-		if _, ok := in.Variants[set.Variant]; !ok {
-			ve.add("environments."+e.Key+".variant", "isn't one of the variants")
-		}
+		checkSetting(ve, "environments."+e.Key, in.Variants, set)
 	}
 	for _, k := range sortedKeys(in.Environments) {
 		if !p.HasEnvironment(k) {
@@ -182,6 +180,9 @@ func (s *Service) UpdateFlag(ctx context.Context, projectID uuid.UUID, key strin
 	}
 	f.Name, f.Description = strings.TrimSpace(in.Name), strings.TrimSpace(in.Description)
 	f.Variants, f.Environments = in.Variants, in.Environments
+	if f.Salt == "" {
+		f.Salt = newSalt()
+	}
 	f.Version++
 	f.UpdatedAt = s.now().UTC()
 	return f, s.store.UpdateFlag(ctx, f, in.Version)
@@ -193,6 +194,103 @@ func (s *Service) DeleteFlag(ctx context.Context, projectID uuid.UUID, key strin
 		return err
 	}
 	return s.store.DeleteFlag(ctx, projectID, key)
+}
+
+// newSalt is a flag's random salt for rollouts.
+func newSalt() string {
+	return rand.Text()
+}
+
+// checkSetting checks an environment's setting against ADR 0027: what it
+// serves names the flag's variants, rollouts add up, and conditions fit
+// their operators.
+func checkSetting(ve *ValidationError, field string, variants map[string]any, set Setting) {
+	if _, ok := variants[set.Variant]; !ok {
+		ve.add(field+".variant", "isn't one of the variants")
+	}
+	if set.Rollout != nil {
+		checkRollout(ve, field+".rollout", variants, set.Rollout)
+	}
+	if len(set.Rules) > MaxRules {
+		ve.add(field+".rules", fmt.Sprintf("can't have more than %d rules", MaxRules))
+	}
+	for i, r := range set.Rules {
+		rf := fmt.Sprintf("%s.rules.%d", field, i)
+		if len(r.Conditions) == 0 || len(r.Conditions) > MaxConditions {
+			ve.add(rf+".conditions", fmt.Sprintf("needs 1 to %d conditions", MaxConditions))
+		}
+		for j, c := range r.Conditions {
+			checkCondition(ve, fmt.Sprintf("%s.conditions.%d", rf, j), c)
+		}
+		switch {
+		case r.Serve.Rollout != nil && r.Serve.Variant != "":
+			ve.add(rf+".serve", "needs a variant or a rollout, not both")
+		case r.Serve.Rollout != nil:
+			checkRollout(ve, rf+".serve.rollout", variants, r.Serve.Rollout)
+		default:
+			if _, ok := variants[r.Serve.Variant]; !ok {
+				ve.add(rf+".serve.variant", "isn't one of the variants")
+			}
+		}
+	}
+}
+
+func checkRollout(ve *ValidationError, field string, variants map[string]any, rollout []Share) {
+	if len(rollout) == 0 {
+		ve.add(field, "needs at least one variant")
+		return
+	}
+	total := 0
+	seen := map[string]bool{}
+	for i, sh := range rollout {
+		if _, ok := variants[sh.Variant]; !ok {
+			ve.add(fmt.Sprintf("%s.%d.variant", field, i), "isn't one of the variants")
+		}
+		if seen[sh.Variant] {
+			ve.add(fmt.Sprintf("%s.%d.variant", field, i), "is in the rollout already")
+		}
+		seen[sh.Variant] = true
+		if sh.Weight < 0 || sh.Weight > Buckets {
+			ve.add(fmt.Sprintf("%s.%d.weight", field, i), fmt.Sprintf("must be 0 to %d", Buckets))
+		}
+		total += sh.Weight
+	}
+	if total != Buckets {
+		ve.add(field, fmt.Sprintf("weights must add up to %d (100%%), not %d", Buckets, total))
+	}
+}
+
+func checkCondition(ve *ValidationError, field string, c Condition) {
+	if c.Attribute == "" {
+		ve.add(field+".attribute", "is missing")
+	}
+	if len(c.Values) == 0 || len(c.Values) > MaxValues {
+		ve.add(field+".values", fmt.Sprintf("needs 1 to %d values", MaxValues))
+		return
+	}
+	var ok func(any) bool
+	var want string
+	switch c.Operator {
+	case In, NotIn:
+		ok, want = scalar, "strings, numbers or booleans"
+	case StartsWith, EndsWith, Contains:
+		ok, want = func(v any) bool { _, is := v.(string); return is }, "strings"
+	case LessThan, LessThanOrEqual, GreaterThan, GreaterThanOrEqual:
+		if len(c.Values) != 1 {
+			ve.add(field+".values", "needs one number")
+			return
+		}
+		ok, want = func(v any) bool { _, is := v.(float64); return is }, "a number"
+	default:
+		ve.add(field+".operator", "isn't an operator")
+		return
+	}
+	for _, v := range c.Values {
+		if !ok(v) {
+			ve.add(field+".values", "must be "+want)
+			return
+		}
+	}
 }
 
 func checkVariants(ve *ValidationError, t Type, variants map[string]any) {

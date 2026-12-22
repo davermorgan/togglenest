@@ -107,11 +107,104 @@ export const FlagType = {
  */
 export interface Variants {[key: string]: unknown}
 
-export interface FlagEnvironment {
-  /** Off, evaluations get reason DISABLED and the SDK uses the code default. */
-  enabled: boolean;
-  /** The variant served when it's on. One of the flag's variants. */
+export interface RolloutShare {
   variant: string;
+  /**
+     * Tenths of a percent, e.g. 100 for 10%.
+     * @minimum 0
+     * @maximum 1000
+     */
+  weight: number;
+}
+
+/**
+ * Shares of the flag's variants, in tenths of a percent, adding up to
+ * 1000. Each `targetingKey` always lands on the same variant; raising a
+ * variant's weight only moves users into it. Evaluating without a
+ * `targetingKey` answers `TARGETING_KEY_MISSING`.
+ * @minItems 1
+ * @maxItems 20
+ */
+export type Rollout = RolloutShare[];
+
+export type Operator = typeof Operator[keyof typeof Operator];
+
+
+export const Operator = {
+  in: 'in',
+  notIn: 'notIn',
+  startsWith: 'startsWith',
+  endsWith: 'endsWith',
+  contains: 'contains',
+  lessThan: 'lessThan',
+  lessThanOrEqual: 'lessThanOrEqual',
+  greaterThan: 'greaterThan',
+  greaterThanOrEqual: 'greaterThanOrEqual',
+} as const;
+
+/**
+ * Compares one attribute of the evaluation context. An attribute that's
+ * missing, or of the wrong type for the operator, doesn't match, for
+ * `notIn` too.
+ */
+export interface Condition {
+  /**
+     * The context's attribute, e.g. `email`, or `targetingKey`.
+     * @minLength 1
+     * @maxLength 100
+     */
+  attribute: string;
+  operator: Operator;
+  /**
+     * Strings, numbers or booleans for `in` and `notIn`; strings for
+     * `startsWith`, `endsWith` and `contains`; one number for the
+     * comparisons. Matches if any value does.
+     * @minItems 1
+     * @maxItems 100
+     */
+  values: unknown[];
+}
+
+/**
+ * What a rule serves: one variant, or a rollout. Exactly one of them.
+ */
+export type Serve = {
+  /** One of the flag's variants. */
+  variant?: string;
+  rollout?: Rollout;
+} & ({ variant: string; } | { rollout: Rollout; });
+
+export interface Rule {
+  /**
+     * What the rule is for, e.g. "Our team".
+     * @maxLength 100
+     */
+  name?: string;
+  /**
+     * All of them must match.
+     * @minItems 1
+     * @maxItems 10
+     */
+  conditions: Condition[];
+  serve: Serve;
+}
+
+/**
+ * How the flag is served in one environment (ADR 0027). When it's on,
+ * the first rule whose conditions all match serves; everyone else gets
+ * the default: `rollout` if it's set, otherwise `variant`.
+ */
+export interface FlagEnvironment {
+  /** Off, evaluations get reason DISABLED and the SDK uses the code default, whatever the rules say. */
+  enabled: boolean;
+  /** The variant served to everyone no rule matches, unless `rollout` is set. One of the flag's variants. */
+  variant: string;
+  rollout?: Rollout;
+  /**
+     * Tried in order; the first whose conditions all match serves. None is the same as an empty list.
+     * @maxItems 25
+     */
+  rules?: Rule[];
 }
 
 /**
@@ -193,7 +286,8 @@ export interface SdkKeyList {
 }
 
 /**
- * OpenFeature's evaluation context. Not used until targeting rules come.
+ * OpenFeature's evaluation context, which rules and rollouts use (ADR
+ * 0027). Used only to evaluate: never stored or logged (ADR 0007).
  */
 export interface EvaluationContext {
   targetingKey?: string;
@@ -211,6 +305,7 @@ export const EvaluationReason = {
   STATIC: 'STATIC',
   TARGETING_MATCH: 'TARGETING_MATCH',
   SPLIT: 'SPLIT',
+  DEFAULT: 'DEFAULT',
   DISABLED: 'DISABLED',
   UNKNOWN: 'UNKNOWN',
 } as const;
@@ -243,8 +338,35 @@ export interface EvaluationFailure {
   errorDetails?: string;
 }
 
+export type BulkEvaluationResultErrorCode = typeof BulkEvaluationResultErrorCode[keyof typeof BulkEvaluationResultErrorCode];
+
+
+export const BulkEvaluationResultErrorCode = {
+  PARSE_ERROR: 'PARSE_ERROR',
+  TARGETING_KEY_MISSING: 'TARGETING_KEY_MISSING',
+  INVALID_CONTEXT: 'INVALID_CONTEXT',
+  GENERAL: 'GENERAL',
+  FLAG_NOT_FOUND: 'FLAG_NOT_FOUND',
+} as const;
+
+/**
+ * One flag in a bulk answer: OFREP's success shape (`reason`, and
+ * `variant` and `value` when there is one), or its failure shape
+ * (`errorCode`), such as `TARGETING_KEY_MISSING` for a rollout.
+ */
+export interface BulkEvaluationResult {
+  key: string;
+  reason?: EvaluationReason;
+  variant?: string;
+  /** The variant's value. Absent when the SDK should use the code default. */
+  value?: unknown;
+  metadata?: EvaluationMetadata;
+  errorCode?: BulkEvaluationResultErrorCode;
+  errorDetails?: string;
+}
+
 export interface BulkEvaluationSuccess {
-  flags: EvaluationSuccess[];
+  flags: BulkEvaluationResult[];
 }
 
 export interface BulkEvaluationFailure {

@@ -1,0 +1,10 @@
+# Breaking changes to this spec that were made on purpose, for oasdiff in CI
+# (api/README.md). One per line: the method and path, then oasdiff's message.
+# Each needs a reason, and the pull request that adds it is where it's
+# reviewed. Remove lines once the change has been released.
+
+# ADR 0027: OFREP's own spec has reason as any string and lets bulk answers
+# hold failures, so OFREP providers already handle both.
+POST /ofrep/v1/evaluate/flags the response property `flags/items/reason` became optional for the status `200`
+POST /ofrep/v1/evaluate/flags added the new `DEFAULT` enum value to the `flags/items/reason` response property for the response status `200`
+POST /ofrep/v1/evaluate/flags/{key} added the new `DEFAULT` enum value to the `reason` response property for the response status `200`
