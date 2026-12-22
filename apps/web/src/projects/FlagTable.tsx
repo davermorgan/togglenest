@@ -17,6 +17,8 @@ import {
 import { Loading } from "../app/RequireAuth";
 import { NestSwitch } from "./NestSwitch";
 import { NewFlag } from "./NewFlag";
+import { Targeting } from "./Targeting";
+import { summary } from "./rules";
 
 // The project's flags: for each environment, on or off, and the variant
 // served when on.
@@ -81,18 +83,23 @@ function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
   const boolean = flag.type === "boolean";
   const onVariant = boolean ? Object.keys(flag.variants).find((v) => flag.variants[v] === true) : undefined;
 
-  const change = (environment: string, setting: FlagEnvironment) =>
-    update.mutate({
-      projectId: project.id,
-      flagKey: flag.key,
-      data: {
-        name: flag.name,
-        ...(flag.description !== undefined && { description: flag.description }),
-        variants: flag.variants,
-        environments: { ...flag.environments, [environment]: setting },
-        version: flag.version,
+  const [targeting, setTargeting] = useState<string | undefined>();
+
+  const change = (environment: string, setting: FlagEnvironment, onSuccess?: () => void) =>
+    update.mutate(
+      {
+        projectId: project.id,
+        flagKey: flag.key,
+        data: {
+          name: flag.name,
+          ...(flag.description !== undefined && { description: flag.description }),
+          variants: flag.variants,
+          environments: { ...flag.environments, [environment]: setting },
+          version: flag.version,
+        },
       },
-    });
+      onSuccess ? { onSuccess } : {},
+    );
 
   return (
     <tr className="border-b border-line align-top">
@@ -104,18 +111,25 @@ function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
       </td>
       {project.environments.map((e) => {
         const setting = flag.environments[e.key] ?? { enabled: false, variant: variants[0] ?? "" };
+        // With targeting, the default is part of it: switching on keeps it.
+        const targeted = (setting.rules?.length ?? 0) > 0 || setting.rollout !== undefined;
+        const described = summary(setting, onVariant);
         return (
           <td key={e.key} className="py-3 pr-4">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col items-start gap-2">
               <NestSwitch
                 label={`${flag.key} in ${e.name}`}
                 checked={setting.enabled}
                 disabled={update.isPending}
                 onChange={(enabled) =>
-                  change(e.key, { ...setting, enabled, ...(enabled && onVariant && { variant: onVariant }) })
+                  change(e.key, {
+                    ...setting,
+                    enabled,
+                    ...(enabled && onVariant && !targeted && { variant: onVariant }),
+                  })
                 }
               />
-              {!boolean && variants.length > 1 && (
+              {!boolean && !setting.rollout && variants.length > 1 && (
                 <Dropdown
                   aria-label={`${flag.key} variant in ${e.name}`}
                   value={setting.variant}
@@ -123,6 +137,29 @@ function FlagRow({ project, flag }: { project: Project; flag: Flag }) {
                   disabled={update.isPending}
                   onChange={(ev) => change(e.key, { ...setting, variant: String(ev.value) })}
                   className="w-36"
+                />
+              )}
+              <Button
+                label={described ?? "Add targeting"}
+                icon="pi pi-sliders-h"
+                link
+                size="small"
+                className="p-0"
+                aria-label={`Targeting for ${flag.key} in ${e.name}${described ? `: ${described}` : ""}`}
+                onClick={() => {
+                  update.reset();
+                  setTargeting(e.key);
+                }}
+              />
+              {targeting === e.key && (
+                <Targeting
+                  flag={flag}
+                  environment={e.name}
+                  setting={setting}
+                  saving={update.isPending}
+                  error={update.error ? updateError(update.error) : undefined}
+                  onSave={(next) => change(e.key, next, () => setTargeting(undefined))}
+                  onHide={() => setTargeting(undefined)}
                 />
               )}
             </div>

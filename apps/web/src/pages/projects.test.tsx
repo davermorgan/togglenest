@@ -83,6 +83,134 @@ describe("flags", () => {
     expect(screen.getByLabelText("button-text variant in Production")).toBeInTheDocument();
   });
 
+  it("targets a boolean flag: a rule for the team, and 10% of everyone else", async () => {
+    const p = api.withProject();
+    api.withFlag(p.id, { key: "new-checkout" });
+    renderApp(`/projects/${p.id}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Targeting for new-checkout in Production" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/No rules yet/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/everyone in the project can see it/)).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add rule" }));
+    await userEvent.type(within(dialog).getByLabelText("Rule 1 name"), "Our team");
+    await userEvent.type(within(dialog).getByLabelText("Rule 1 condition 1 attribute"), "email");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Rule 1 condition 1 operator"), "endsWith");
+    await userEvent.type(within(dialog).getByLabelText("Rule 1 condition 1 values"), "@togglenest.com");
+    expect(within(dialog).getByLabelText("Rule 1 variant")).toHaveValue("on");
+
+    await userEvent.selectOptions(within(dialog).getByLabelText("Everyone else serves"), "rollout");
+    const hatched = within(dialog).getByLabelText("Everyone else hatched percent");
+    expect(hatched).toHaveValue(10);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save targeting" }));
+
+    expect(await screen.findByRole("button", { name: "Targeting for new-checkout in Production: 1 rule · 10% hatched" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.updates[0]!.environments["production"]).toEqual({
+      enabled: false,
+      variant: "on",
+      rollout: [
+        { variant: "on", weight: 100 },
+        { variant: "off", weight: 900 },
+      ],
+      rules: [
+        { name: "Our team", conditions: [{ attribute: "email", operator: "endsWith", values: ["@togglenest.com"] }], serve: { variant: "on" } },
+      ],
+    });
+
+    // Switching it on keeps the targeting's default.
+    await userEvent.click(screen.getByRole("switch", { name: "new-checkout in Production" }));
+    expect(await screen.findByRole("switch", { name: "new-checkout in Production" })).toBeChecked();
+    expect(api.updates[1]!.environments["production"]).toMatchObject({ enabled: true, variant: "on", rules: [{ name: "Our team" }] });
+  });
+
+  it("won't save targeting that doesn't add up, and edits rules in order", async () => {
+    const p = api.withProject();
+    api.withFlag(p.id, {
+      key: "button-text",
+      type: "string",
+      variants: { control: "Buy now", treatment: "Add to basket" },
+      environments: {
+        production: {
+          enabled: true,
+          variant: "control",
+          rules: [
+            { name: "Pro", conditions: [{ attribute: "plan", operator: "in", values: ["pro", 1] }], serve: { variant: "treatment" } },
+            { conditions: [{ attribute: "age", operator: "lessThan", values: [18] }], serve: { variant: "control" } },
+          ],
+        },
+        development: { enabled: false, variant: "control" },
+      },
+    });
+    renderApp(`/projects/${p.id}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Targeting for button-text in Production: 2 rules" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Rule 1 condition 1 values")).toHaveValue("pro, 1");
+    const save = within(dialog).getByRole("button", { name: "Save targeting" });
+
+    // A rollout that doesn't add up stops saving, and says why.
+    await userEvent.selectOptions(within(dialog).getByLabelText("Everyone else serves"), "rollout");
+    const control = within(dialog).getByLabelText("Everyone else control percent");
+    await userEvent.clear(control);
+    await userEvent.type(control, "30");
+    expect(within(dialog).getByText(/Everyone else: The shares add up to 80%/)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    await userEvent.clear(control);
+    await userEvent.type(control, "50");
+    expect(save).toBeEnabled();
+
+    // A condition needs a value; a comparison needs one number.
+    await userEvent.click(within(dialog).getAllByRole("button", { name: "Add condition" })[0]!);
+    expect(within(dialog).getByText(/"Pro": Say which attribute/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove rule 1 condition 2" }));
+    await userEvent.type(within(dialog).getByLabelText("Rule 2 condition 1 values"), ", 20");
+    expect(within(dialog).getByText(/Rule 2: Compare with one number/)).toBeInTheDocument();
+    await userEvent.clear(within(dialog).getByLabelText("Rule 2 condition 1 values"));
+    await userEvent.type(within(dialog).getByLabelText("Rule 2 condition 1 values"), "21");
+
+    // Move the second rule up, and serve it a rollout.
+    await userEvent.click(within(dialog).getByRole("button", { name: "Move rule 2 up" }));
+    expect(within(dialog).getByLabelText("Rule 2 name")).toHaveValue("Pro");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Rule 1 serves"), "rollout");
+    expect(within(dialog).getByLabelText("Rule 1 treatment percent")).toHaveValue(50);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove rule 2" }));
+    await userEvent.click(save);
+
+    await screen.findByRole("button", { name: "Targeting for button-text in Production: 1 rule · a rollout" });
+    expect(api.updates[0]!.environments["production"]).toEqual({
+      enabled: true,
+      variant: "control",
+      rollout: [
+        { variant: "control", weight: 500 },
+        { variant: "treatment", weight: 500 },
+      ],
+      rules: [
+        {
+          conditions: [{ attribute: "age", operator: "lessThan", values: [21] }],
+          serve: {
+            rollout: [
+              { variant: "control", weight: 500 },
+              { variant: "treatment", weight: 500 },
+            ],
+          },
+        },
+      ],
+    });
+  });
+
+  it("keeps the dialog open and says why when saving fails", async () => {
+    const p = api.withProject();
+    api.withFlag(p.id, { key: "new-checkout", version: 1 });
+    renderApp(`/projects/${p.id}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Targeting for new-checkout in Development" }));
+    const dialog = await screen.findByRole("dialog");
+    api.flags.get(p.id)![0]!.version = 2;
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save targeting" }));
+    expect(await within(dialog).findByText(/Someone else changed this flag/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("says when someone else changed the flag", async () => {
     const p = api.withProject();
     api.withFlag(p.id, { key: "new-checkout", version: 1 });
