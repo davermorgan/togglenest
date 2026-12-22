@@ -82,9 +82,9 @@ jobs:
           OPERATORS: ${{ vars.OPERATORS }}
           STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
         run: |
-          # The environment's secrets reach this job through its environment:,
-          # not from the caller. Stop if they didn't, rather than
-          # let Terraform apply blanks.
+          # The environment's secrets reach this job only if the caller
+          # passes secrets: inherit (deploy-dev.yml, deploy-prod.yml). Stop
+          # if they didn't, rather than let Terraform apply blanks.
           if [ -z "$MONGODB_ATLAS_CLIENT_ID" ]; then
             echo "::error::The environment's secrets didn't reach this job."
             exit 1
