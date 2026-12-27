@@ -1,14 +1,16 @@
 // Package store keeps accounts, organisations, memberships and invite codes
 // in MongoDB (ADR 0003).
 //
-// Four collections:
+// Five collections:
 //
 //   - accounts: one per account, keyed by the caller's sub.
 //   - organisations: one per organisation.
 //   - memberships: one per account in an organisation, unique on the pair.
 //   - inviteCodes: one per code, keyed by the normalised code.
+//   - teamInvites: one per invite that's waiting, unique on its code. Used
+//     ones are deleted, and so are expired ones, by a TTL index (ADR 0028).
 //
-// Joining writes to all four in a transaction, which needs a replica set:
+// Joining writes to several in a transaction, which needs a replica set:
 // Atlas always is one, and so is the local container (ADR 0003).
 package store
 
@@ -36,6 +38,7 @@ type Store struct {
 	organisations *mongo.Collection
 	memberships   *mongo.Collection
 	codes         *mongo.Collection
+	teamInvites   *mongo.Collection
 }
 
 var _ accounts.Store = (*Store)(nil)
@@ -49,6 +52,7 @@ func New(client *mongo.Client, db string) *Store {
 		organisations: d.Collection("organisations"),
 		memberships:   d.Collection("memberships"),
 		codes:         d.Collection("inviteCodes"),
+		teamInvites:   d.Collection("teamInvites"),
 	}
 }
 
@@ -66,6 +70,13 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("invite codes index: %w", err)
 	}
+	if _, err := s.teamInvites.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "code", Value: 1}}, Options: options.Index().SetName("code").SetUnique(true)},
+		{Keys: bson.D{{Key: "organisationId", Value: 1}, {Key: "createdAt", Value: -1}}, Options: options.Index().SetName("organisation_created")},
+		{Keys: bson.D{{Key: "expiresAt", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(0)},
+	}); err != nil {
+		return fmt.Errorf("team invites indexes: %w", err)
+	}
 	return nil
 }
 
@@ -82,10 +93,11 @@ type organisationDoc struct {
 }
 
 type membershipDoc struct {
-	OrganisationID string    `bson:"organisationId"`
-	AccountID      string    `bson:"accountId"`
-	Role           string    `bson:"role"`
-	CreatedAt      time.Time `bson:"createdAt"`
+	ID             bson.ObjectID `bson:"_id"`
+	OrganisationID string        `bson:"organisationId"`
+	AccountID      string        `bson:"accountId"`
+	Role           string        `bson:"role"`
+	CreatedAt      time.Time     `bson:"createdAt"`
 }
 
 type codeDoc struct {
@@ -178,47 +190,69 @@ func toMembership(d membershipDoc, orgName string) (accounts.Membership, error) 
 	if err != nil {
 		return accounts.Membership{}, fmt.Errorf("membership's organisation ID %q: %w", d.OrganisationID, err)
 	}
-	return accounts.Membership{OrganisationID: id, OrganisationName: orgName, AccountID: d.AccountID, Role: accounts.Role(d.Role), CreatedAt: d.CreatedAt}, nil
+	return accounts.Membership{ID: d.ID.Hex(), OrganisationID: id, OrganisationName: orgName, AccountID: d.AccountID, Role: accounts.Role(d.Role), CreatedAt: d.CreatedAt}, nil
 }
 
-// errInvite aborts the transaction when the code can't be used.
-var errInvite = accounts.ErrInviteInvalid
-
-func (s *Store) Join(ctx context.Context, j accounts.Joining) error {
+// inTransaction runs f, retried if it conflicts with another transaction.
+func (s *Store) inTransaction(ctx context.Context, f func(ctx context.Context) error) error {
 	sess, err := s.client.StartSession()
 	if err != nil {
 		return err
 	}
 	defer sess.EndSession(ctx)
-	_, err = sess.WithTransaction(ctx, func(ctx context.Context) (any, error) {
+	_, err = sess.WithTransaction(ctx, func(ctx context.Context) (any, error) { return nil, f(ctx) })
+	return err
+}
+
+func (s *Store) Join(ctx context.Context, j accounts.Joining) (*accounts.Membership, error) {
+	var team *accounts.Membership
+	err := s.inTransaction(ctx, func(ctx context.Context) error {
+		team = nil // from an attempt that was retried
 		if _, err := s.accounts.InsertOne(ctx, accountDoc{ID: j.Account.ID, DisplayName: j.Account.DisplayName, CreatedAt: j.Account.CreatedAt}); err != nil {
 			if mongo.IsDuplicateKeyError(err) {
-				return nil, accounts.ErrAlreadyJoined
+				return accounts.ErrAlreadyJoined
 			}
-			return nil, err
+			return err
 		}
 		if j.InviteCode != "" {
-			res, err := s.codes.UpdateOne(ctx,
-				bson.M{"_id": j.InviteCode, "usedAt": bson.M{"$exists": false}, "expiresAt": bson.M{"$gt": j.Account.CreatedAt}},
-				bson.M{"$set": bson.M{"usedAt": j.Account.CreatedAt, "usedBy": j.Account.ID}})
-			if err != nil {
-				return nil, err
-			}
-			if res.MatchedCount == 0 {
-				return nil, errInvite
+			m, err := s.acceptTeamInvite(ctx, j.Account.ID, j.InviteCode, j.Account.CreatedAt)
+			switch {
+			case err == nil:
+				team = &m
+			case errors.Is(err, accounts.ErrInviteInvalid):
+				// Not a team invite: it should be an invite code.
+				if err := s.useInviteCode(ctx, j); err != nil {
+					return err
+				}
+			default:
+				return err
 			}
 		}
 		o := j.Organisation
 		if _, err := s.organisations.InsertOne(ctx, organisationDoc{ID: o.ID.String(), Name: o.Name, CreatedAt: o.CreatedAt}); err != nil {
-			return nil, err
+			return err
 		}
 		m := j.Membership
-		if _, err := s.memberships.InsertOne(ctx, membershipDoc{OrganisationID: m.OrganisationID.String(), AccountID: m.AccountID, Role: string(m.Role), CreatedAt: m.CreatedAt}); err != nil {
-			return nil, err
-		}
-		return nil, nil
+		_, err := s.memberships.InsertOne(ctx, membershipDoc{ID: bson.NewObjectID(), OrganisationID: m.OrganisationID.String(), AccountID: m.AccountID, Role: string(m.Role), CreatedAt: m.CreatedAt})
+		return err
 	})
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return team, nil
+}
+
+func (s *Store) useInviteCode(ctx context.Context, j accounts.Joining) error {
+	res, err := s.codes.UpdateOne(ctx,
+		bson.M{"_id": j.InviteCode, "usedAt": bson.M{"$exists": false}, "expiresAt": bson.M{"$gt": j.Account.CreatedAt}},
+		bson.M{"$set": bson.M{"usedAt": j.Account.CreatedAt, "usedBy": j.Account.ID}})
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return accounts.ErrInviteInvalid
+	}
+	return nil
 }
 
 func (s *Store) CreateInviteCode(ctx context.Context, c accounts.InviteCode) error {

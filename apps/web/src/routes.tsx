@@ -1,8 +1,10 @@
 import { createBrowserRouter, createMemoryRouter, type RouteObject } from "react-router";
 import { RequireAuth } from "./app/RequireAuth";
 import { InviteCodes } from "./pages/InviteCodes";
+import { JoinTeam } from "./pages/JoinTeam";
 import { NotFound } from "./pages/NotFound";
 import { Organisation } from "./pages/Organisation";
+import { People } from "./pages/People";
 import { ProjectPage } from "./pages/ProjectPage";
 import { Start } from "./pages/Start";
 
@@ -13,6 +15,8 @@ export const routes: RouteObject[] = [
     element: <RequireAuth />,
     children: [
       { path: "/organisations/:organisationId", element: <Organisation /> },
+      { path: "/organisations/:organisationId/people", element: <People /> },
+      { path: "/join-team", element: <JoinTeam /> },
       { path: "/projects/:projectId", element: <ProjectPage /> },
       // Operators only: the page says so to anyone else.
       { path: "/invite-codes", element: <InviteCodes /> },

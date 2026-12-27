@@ -105,10 +105,12 @@ func recoverer(log *slog.Logger, next http.Handler) http.Handler {
 
 // server implements the generated api.StrictServerInterface.
 type server struct {
-	svc     *accounts.Service
-	log     *slog.Logger
-	joined  metric.Int64Counter
-	invited metric.Int64Counter
+	svc         *accounts.Service
+	log         *slog.Logger
+	joined      metric.Int64Counter
+	invited     metric.Int64Counter
+	teamInvited metric.Int64Counter
+	members     metric.Int64Counter
 }
 
 func newServer(svc *accounts.Service, log *slog.Logger) (*server, error) {
@@ -119,6 +121,12 @@ func newServer(svc *accounts.Service, log *slog.Logger) (*server, error) {
 		return nil, err
 	}
 	if s.invited, err = m.Int64Counter("togglenest.identity.invite_codes.created", metric.WithUnit("{code}"), metric.WithDescription("Invite codes made by operators.")); err != nil {
+		return nil, err
+	}
+	if s.teamInvited, err = m.Int64Counter("togglenest.identity.team_invites.created", metric.WithUnit("{invite}"), metric.WithDescription("Team invites made by organisations' owners.")); err != nil {
+		return nil, err
+	}
+	if s.members, err = m.Int64Counter("togglenest.identity.members.changes", metric.WithUnit("{change}"), metric.WithDescription("Changes to who's in an organisation, by what changed.")); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -169,12 +177,17 @@ func (s *server) Join(ctx context.Context, req api.JoinRequestObject) (api.JoinR
 		return api.Join403ApplicationProblemPlusJSONResponse(inviteInvalid()), nil
 	case errors.Is(err, accounts.ErrAlreadyJoined):
 		return api.Join409ApplicationProblemPlusJSONResponse(alreadyJoined()), nil
+	case errors.Is(err, accounts.ErrOrganisationFull):
+		return api.Join409ApplicationProblemPlusJSONResponse(organisationFull()), nil
 	case err != nil:
 		return nil, err
 	}
 	ctx = telemetry.With(ctx, OrganisationID.String(ms[0].OrganisationID.String()))
 	s.joined.Add(ctx, 1, metric.WithAttributes(attribute.Bool("togglenest.identity.invited", in.InviteCode != "" && !s.svc.IsOperator(a.ID))))
 	s.log.InfoContext(ctx, "joined")
+	if len(ms) > 1 { // with a team invite
+		s.memberChanged(ctx, "joined")
+	}
 	loc := BasePath + "/me"
 	return api.Join201JSONResponse{Body: s.account(a, ms), Headers: api.Join201ResponseHeaders{Location: &loc}}, nil
 }

@@ -35,7 +35,7 @@ export function Join() {
       <h1 className="text-3xl">Join the nest</h1>
       <p className="text-ink-soft">
         You'll get an organisation of your own: a nest for your projects and flags. Togglenest is still in the egg, in
-        private beta, so you need an invite code to join.
+        private beta, so you need an invite code to join. If a teammate sent you one, you'll join their organisation as well.
       </p>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1">
@@ -69,6 +69,8 @@ function joinError(error: unknown): string {
       return "You need an invite code to join.";
     case "invite_invalid":
       return "That invite code isn't valid: it may have been used, or have expired.";
+    case "organisation_full":
+      return "Your teammate's organisation has no room for anyone else. Ask them to make some.";
     default:
       return `Couldn't join: ${error instanceof Error ? error.message : String(error)}`;
   }

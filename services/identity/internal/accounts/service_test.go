@@ -21,6 +21,7 @@ type fakeStore struct {
 	accounts map[string]accounts.Account
 	members  []accounts.Membership
 	codes    map[string]accounts.InviteCode
+	invites  []accounts.TeamInvite
 	fail     error // returned by every call when set
 }
 
@@ -64,27 +65,35 @@ func (f *fakeStore) Membership(_ context.Context, org uuid.UUID, accountID strin
 	return accounts.Membership{}, accounts.ErrNotMember
 }
 
-func (f *fakeStore) Join(_ context.Context, j accounts.Joining) error {
+func (f *fakeStore) Join(_ context.Context, j accounts.Joining) (*accounts.Membership, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
-		return f.fail
+		return nil, f.fail
 	}
 	if _, ok := f.accounts[j.Account.ID]; ok {
-		return accounts.ErrAlreadyJoined
+		return nil, accounts.ErrAlreadyJoined
 	}
+	var team *accounts.Membership
 	if j.InviteCode != "" {
-		c, ok := f.codes[j.InviteCode]
-		if !ok || c.UsedAt != nil || !j.Account.CreatedAt.Before(c.ExpiresAt) {
-			return accounts.ErrInviteInvalid
+		if m, err := f.accept(j.Account.ID, j.InviteCode, j.Account.CreatedAt); err == nil {
+			team = &m
+		} else if !errors.Is(err, accounts.ErrInviteInvalid) {
+			return nil, err
+		} else {
+			c, ok := f.codes[j.InviteCode]
+			if !ok || c.UsedAt != nil || !j.Account.CreatedAt.Before(c.ExpiresAt) {
+				return nil, accounts.ErrInviteInvalid
+			}
+			at := j.Account.CreatedAt
+			c.UsedAt, c.UsedBy = &at, j.Account.ID
+			f.codes[j.InviteCode] = c
 		}
-		at := j.Account.CreatedAt
-		c.UsedAt, c.UsedBy = &at, j.Account.ID
-		f.codes[j.InviteCode] = c
 	}
 	f.accounts[j.Account.ID] = j.Account
+	j.Membership.ID = uuid.NewString()
 	f.members = append(f.members, j.Membership)
-	return nil
+	return team, nil
 }
 
 func (f *fakeStore) CreateInviteCode(_ context.Context, c accounts.InviteCode) error {

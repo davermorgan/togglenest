@@ -13,8 +13,8 @@ info:
     the deployment allows open sign-up.
 
     Every account gets an organisation of its own when it joins. Projects and
-    flags belong to organisations (the flags API), so a team can share them
-    once members can be added.
+    flags belong to organisations (the flags API), so a team can share them:
+    owners bring people in with team invites (ADR 0028).
   license:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -58,6 +58,10 @@ paths:
         Needs an unused invite code that hasn't expired, unless sign-up is
         open on this deployment or the caller is one of its operators. The
         code is used up when the account is made.
+
+        The code can be a team invite instead (ADR 0028): the caller then
+        joins that organisation too, listed before their own. A code that's
+        given has to be valid, even where none is needed.
       requestBody:
         required: true
         content:
@@ -90,7 +94,194 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "The caller has already joined (`already_joined`)."
+          description: |
+            `already_joined`: the caller has already joined.
+            `organisation_full`: the code is a team invite, and the
+            organisation has no room.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /me/organisations:
+    post:
+      operationId: acceptTeamInvite
+      tags: [organisations]
+      summary: Join another organisation with a team invite
+      description: The invite is used up. Someone who hasn't joined Togglenest gives it to `POST /me` instead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptTeamInvite"
+      responses:
+        "200":
+          description: The organisation the caller is now in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountOrganisation"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "There's no such invite, or it's used, withdrawn or expired (`invite_invalid`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "The caller hasn't joined Togglenest yet (`not_joined`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: |
+            `already_member`: the caller is in the organisation, and the
+            invite isn't used up. `organisation_full`: it has no room.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /organisations/{organisationId}/members:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+    get:
+      operationId: listMembers
+      tags: [organisations]
+      summary: Who's in an organisation, longest-standing first (members only)
+      description: Not paged, as an organisation has at most 100 members.
+      responses:
+        "200":
+          description: The members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotMember"
+  /organisations/{organisationId}/members/{memberId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+      - $ref: "#/components/parameters/MemberId"
+    put:
+      operationId: changeMember
+      tags: [organisations]
+      summary: Change a member's role (owners only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberChange"
+      responses:
+        "200":
+          description: The member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/NotMember"
+        "409":
+          $ref: "#/components/responses/LastOwner"
+    delete:
+      operationId: removeMember
+      tags: [organisations]
+      summary: Remove a member (owners only), or leave
+      description: |
+        They lose access to the organisation's projects at their next
+        request. SDK keys keep working: they belong to the project.
+      responses:
+        "204":
+          description: They're no longer in the organisation
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/NotMember"
+        "409":
+          $ref: "#/components/responses/LastOwner"
+  /organisations/{organisationId}/invites:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+    get:
+      operationId: listTeamInvites
+      tags: [organisations]
+      summary: Team invites waiting to be used, newest first (owners only)
+      description: Not paged, as an organisation has at most 20 waiting.
+      responses:
+        "200":
+          description: The invites
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInviteList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/NotMember"
+    post:
+      operationId: createTeamInvite
+      tags: [organisations]
+      summary: Invite someone to the organisation (owners only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewTeamInvite"
+      responses:
+        "201":
+          description: The invite. Send its code to whoever is invited.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvite"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          $ref: "#/components/responses/NotMember"
+        "409":
+          description: "There are 20 waiting already (`too_many_invites`): withdraw one first."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /organisations/{organisationId}/invites/{inviteId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+      - $ref: "#/components/parameters/InviteId"
+    delete:
+      operationId: withdrawTeamInvite
+      tags: [organisations]
+      summary: Withdraw a team invite, so it can't be used (owners only)
+      responses:
+        "204":
+          description: Withdrawn
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOwner"
+        "404":
+          description: "`not_member`: there's no such organisation, or the caller isn't in it. `not_found`: there's no such invite; it may have been used."
           content:
             application/problem+json:
               schema:
@@ -178,6 +369,21 @@ components:
       schema:
         type: string
         format: uuid
+    MemberId:
+      name: memberId
+      in: path
+      required: true
+      description: The membership's ID, not the account's.
+      schema:
+        type: string
+        pattern: "^[0-9a-f]{24}$"
+    InviteId:
+      name: inviteId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     Limit:
       name: limit
       in: query
@@ -208,6 +414,24 @@ components:
             $ref: "#/components/schemas/Problem"
     NotOperator:
       description: "Only the deployment's operators can do this (`not_operator`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotMember:
+      description: "There's no such organisation, or the caller isn't in it, or there's no such member (`not_member`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotOwner:
+      description: "Only the organisation's owners can do this (`not_owner`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LastOwner:
+      description: "They're the only owner (`last_owner`): make someone else an owner first."
       content:
         application/problem+json:
           schema:
@@ -272,7 +496,92 @@ components:
     Role:
       type: string
       enum: [owner, member]
-      description: "`owner` made the organisation. Members can be added later."
+      description: "Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people."
+    Member:
+      type: object
+      required: [id, displayName, role, you, joinedAt]
+      properties:
+        id:
+          type: string
+          description: The membership's ID.
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        role:
+          $ref: "#/components/schemas/Role"
+        you:
+          type: boolean
+          description: Whether this is the caller.
+        joinedAt:
+          type: string
+          format: date-time
+    MemberList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+    MemberChange:
+      type: object
+      required: [role]
+      additionalProperties: false
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+    AcceptTeamInvite:
+      type: object
+      required: [code]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+    NewTeamInvite:
+      type: object
+      required: [role]
+      additionalProperties: false
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+        note:
+          type: string
+          maxLength: 200
+          description: Who it's for. The organisation's owners see it.
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 7
+    TeamInvite:
+      type: object
+      required: [id, code, role, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          example: KX7Q-M2PD-9WHF
+        role:
+          $ref: "#/components/schemas/Role"
+        note:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    TeamInviteList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamInvite"
     DisplayName:
       type: string
       minLength: 1

@@ -72,22 +72,23 @@ type JoinInput struct {
 	DisplayName string
 	// OrganisationName defaults to DisplayName.
 	OrganisationName string
-	InviteCode       string
+	// InviteCode is an invite code or a team invite's code.
+	InviteCode string
 }
 
-// Join makes the caller's account and its organisation, which they own.
+// Join makes the caller's account and its organisation, which they own. With
+// a team invite they join that organisation too, listed first.
 func (s *Service) Join(ctx context.Context, caller string, in JoinInput) (Account, []Membership, error) {
 	name := strings.TrimSpace(in.DisplayName)
 	orgName := strings.TrimSpace(in.OrganisationName)
 	if orgName == "" {
 		orgName = name
 	}
-	var code string
-	if s.opts.SignUp == ByInvite && !s.IsOperator(caller) {
-		code = NormaliseCode(in.InviteCode)
-		if code == "" {
-			return Account{}, nil, ErrInviteRequired
-		}
+	// A code that's given has to work, even where none is needed: someone
+	// whose team invite has expired should find out.
+	code := NormaliseCode(in.InviteCode)
+	if code == "" && s.opts.SignUp == ByInvite && !s.IsOperator(caller) {
+		return Account{}, nil, ErrInviteRequired
 	}
 
 	now := s.opts.Now().UTC()
@@ -101,8 +102,17 @@ func (s *Service) Join(ctx context.Context, caller string, in JoinInput) (Accoun
 		Membership:   Membership{OrganisationID: orgID, OrganisationName: orgName, AccountID: caller, Role: Owner, CreatedAt: now},
 		InviteCode:   code,
 	}
-	if err := s.store.Join(ctx, j); err != nil {
+	if code != "" {
+		// Memberships are listed oldest first. If the code is a team
+		// invite's, the team comes before their own, empty organisation.
+		j.Membership.CreatedAt = now.Add(time.Millisecond)
+	}
+	team, err := s.store.Join(ctx, j)
+	if err != nil {
 		return Account{}, nil, err
+	}
+	if team != nil {
+		return j.Account, []Membership{*team, j.Membership}, nil
 	}
 	return j.Account, []Membership{j.Membership}, nil
 }
@@ -125,21 +135,32 @@ func (s *Service) CreateInviteCode(ctx context.Context, caller, note string, exp
 		expiresInDays = DefaultInviteDays
 	}
 	now := s.opts.Now().UTC()
-	// A clash is vanishingly rare (32^12 codes), but try again if it happens.
+	code := InviteCode{
+		Note:      strings.TrimSpace(note),
+		CreatedBy: caller,
+		CreatedAt: now,
+		ExpiresAt: now.AddDate(0, 0, expiresInDays),
+	}
+	err := withNewCode(func(c string) error {
+		code.Code = c
+		return s.store.CreateInviteCode(ctx, code)
+	})
+	if err != nil {
+		return InviteCode{}, fmt.Errorf("create invite code: %w", err)
+	}
+	return code, nil
+}
+
+// withNewCode calls save with a new code. A clash is vanishingly rare (30^12
+// codes), but it tries again if save returns ErrCodeTaken.
+func withNewCode(save func(code string) error) error {
+	var err error
 	for range 3 {
-		code := InviteCode{
-			Code:      newCode(),
-			Note:      strings.TrimSpace(note),
-			CreatedBy: caller,
-			CreatedAt: now,
-			ExpiresAt: now.AddDate(0, 0, expiresInDays),
-		}
-		err := s.store.CreateInviteCode(ctx, code)
-		if !errors.Is(err, ErrCodeTaken) {
-			return code, err
+		if err = save(newCode()); !errors.Is(err, ErrCodeTaken) {
+			return err
 		}
 	}
-	return InviteCode{}, fmt.Errorf("create invite code: %w", ErrCodeTaken)
+	return err
 }
 
 // InviteCodes lists invite codes, newest first. Operators only.

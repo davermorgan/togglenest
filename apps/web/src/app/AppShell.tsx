@@ -5,7 +5,7 @@ import { Link, NavLink } from "react-router";
 import { useGetMe } from "../api/generated/identity";
 
 // The frame around every signed-in page: the name, the caller's
-// organisations, invite codes for operators, and log out.
+// organisations, joining another, invite codes for operators, and log out.
 export function AppShell({ children }: { children: ReactNode }) {
   const auth = useAuth();
   // Pages load the account themselves and say if that fails: mounting the
@@ -34,10 +34,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       {account && (
         <nav aria-label="Main" className="border-b border-line bg-white px-4">
-          <ul className="mx-auto flex max-w-5xl gap-6">
+          <ul className="mx-auto flex max-w-5xl flex-wrap gap-x-6">
             {account.organisations.map((org) => (
               <MainLink key={org.id} to={`/organisations/${org.id}`} label={org.name} />
             ))}
+            <MainLink to="/join-team" label="Join a team" />
             {account.operator && <MainLink to="/invite-codes" label="Invite codes" />}
           </ul>
         </nav>

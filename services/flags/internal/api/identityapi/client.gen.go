@@ -37,7 +37,7 @@ type Membership struct {
 	AccountId      string             `json:"accountId"`
 	OrganisationId openapi_types.UUID `json:"organisationId"`
 
-	// Role `owner` made the organisation. Members can be added later.
+	// Role Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
 	Role Role `json:"role"`
 }
 
@@ -54,8 +54,14 @@ type Problem struct {
 	Type   string `json:"type"`
 }
 
-// Role `owner` made the organisation. Members can be added later.
+// Role Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
 type Role string
+
+// InviteId defines model for InviteId.
+type InviteId = openapi_types.UUID
+
+// MemberId defines model for MemberId.
+type MemberId = string
 
 // OrganisationId defines model for OrganisationId.
 type OrganisationId = openapi_types.UUID
