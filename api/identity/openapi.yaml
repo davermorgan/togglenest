@@ -991,8 +991,8 @@ paths:
     get:
       operationId: getDeployment
       tags: [operator]
-      summary: How this deployment is set up (operators only)
-      description: Changing any of it means changing its configuration.
+      summary: What's running, whether it's well and how it's set up (operators only)
+      description: Settings, never secrets. Changing one means changing the configuration.
       responses:
         "200":
           description: The settings
@@ -1398,10 +1398,46 @@ components:
           items:
             type: string
             format: uuid
+    Service:
+      type: object
+      description: The copy of this service that answered (ADR 0034).
+      required: [version, telemetry, databaseReachable]
+      properties:
+        version:
+          type: string
+          description: Such as `v1.2.0`, or `development` if what deployed it didn't say.
+        commit:
+          type: string
+          description: What it was built from.
+        telemetry:
+          type: boolean
+          description: Whether it sends traces, metrics or logs anywhere (ADR 0010).
+        databaseReachable:
+          type: boolean
+          description: Whether its database just answered, within two seconds.
     Deployment:
       type: object
-      required: [signUp, maxMembers]
+      required: [service, signUp, maxMembers, links]
       properties:
+        service:
+          $ref: "#/components/schemas/Service"
+        environment:
+          type: string
+          description: Which environment this is, such as `prod`, if it's configured.
+        sdkUrl:
+          type: string
+          description: The base URL apps ask for flags at (ADR 0015), if it's configured.
+        links:
+          type: array
+          description: The tools that watch this deployment, from its configuration.
+          items:
+            type: object
+            required: [name, url]
+            properties:
+              name:
+                type: string
+              url:
+                type: string
         signUp:
           type: string
           enum: [invite, open]

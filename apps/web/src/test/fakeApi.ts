@@ -31,6 +31,8 @@ export const member = (id: string, displayName: string, role: Role, you = false)
   joinedAt: "2026-12-01T10:00:00Z",
 });
 
+const service = { version: "development", telemetry: false, databaseReachable: true };
+
 export class FakeApi {
   account: Account | undefined;
   operator = false;
@@ -349,7 +351,10 @@ export class FakeApi {
           organisationIds: this.joinedOrganisations,
         }),
       ),
-      http.get("*/api/identity/operator/deployment", () => HttpResponse.json({ signUp: "invite", maxMembers: 6 })),
+      http.get("*/api/identity/operator/deployment", () =>
+        HttpResponse.json({ service, signUp: "invite", maxMembers: 6, links: [] }),
+      ),
+      http.get("*/api/flags/operator/deployment", () => HttpResponse.json({ service, limits: {} })),
       http.get("*/api/flags/operator/usage", ({ request }) => {
         const n = new URL(request.url).searchParams.getAll("organisationId").length;
         if (n > 100) return problem(400, "validation_failed");

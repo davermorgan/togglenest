@@ -188,6 +188,8 @@ type Page[T any] struct {
 
 // Store keeps projects, flags and SDK keys.
 type Store interface {
+	// Ping is nil if the database answers.
+	Ping(ctx context.Context) error
 	CreateProject(ctx context.Context, p Project) error
 	// Project returns ErrNotFound if there's no such project.
 	Project(ctx context.Context, id uuid.UUID) (Project, error)

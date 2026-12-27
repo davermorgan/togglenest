@@ -18,6 +18,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/davermorgan/togglenest/libs/go/about"
 	"github.com/davermorgan/togglenest/libs/go/lambdahttp"
 	"github.com/davermorgan/togglenest/libs/go/telemetry"
 	"github.com/davermorgan/togglenest/services/flags/internal/config"
@@ -78,7 +79,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("identity client: %w", err)
 	}
-	svc := flags.NewService(st, who).WithLimits(cfg.Limits)
+	svc := flags.NewService(st, who).WithLimits(cfg.Limits).WithAbout(about.Read(os.Getenv))
 	handler, err := httpapi.NewHandler(svc, log)
 	if err != nil {
 		return err

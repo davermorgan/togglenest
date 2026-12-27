@@ -264,6 +264,25 @@ export interface Joined {
 }
 
 /**
+ * The copy of this service that answered (ADR 0034).
+ */
+export interface Service {
+  /** Such as `v1.2.0`, or `development` if what deployed it didn't say. */
+  version: string;
+  /** What it was built from. */
+  commit?: string;
+  /** Whether it sends traces, metrics or logs anywhere (ADR 0010). */
+  telemetry: boolean;
+  /** Whether its database just answered, within two seconds. */
+  databaseReachable: boolean;
+}
+
+export type DeploymentLinksItem = {
+  name: string;
+  url: string;
+};
+
+/**
  * Whether joining takes an invite code.
  */
 export type DeploymentSignUp = typeof DeploymentSignUp[keyof typeof DeploymentSignUp];
@@ -275,6 +294,13 @@ export const DeploymentSignUp = {
 } as const;
 
 export interface Deployment {
+  service: Service;
+  /** Which environment this is, such as `prod`, if it's configured. */
+  environment?: string;
+  /** The base URL apps ask for flags at (ADR 0015), if it's configured. */
+  sdkUrl?: string;
+  /** The tools that watch this deployment, from its configuration. */
+  links: DeploymentLinksItem[];
   /** Whether joining takes an invite code. */
   signUp: DeploymentSignUp;
   /** How many people an organisation can have. */
@@ -3837,8 +3863,8 @@ export function useGetJoined<TData = Awaited<ReturnType<typeof getJoined>>, TErr
 
 
 /**
- * Changing any of it means changing its configuration.
- * @summary How this deployment is set up (operators only)
+ * Settings, never secrets. Changing one means changing the configuration.
+ * @summary What's running, whether it's well and how it's set up (operators only)
  */
 export const getDeployment = (
 
@@ -3886,8 +3912,8 @@ export type GetDeploymentQueryError = UnauthorizedResponse | NotOperatorResponse
 
 
 /**
- * Changing any of it means changing its configuration.
- * @summary How this deployment is set up (operators only)
+ * Settings, never secrets. Changing one means changing the configuration.
+ * @summary What's running, whether it's well and how it's set up (operators only)
  */
 export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>> & Pick<
@@ -3900,8 +3926,8 @@ export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> }
 /**
- * Changing any of it means changing its configuration.
- * @summary How this deployment is set up (operators only)
+ * Settings, never secrets. Changing one means changing the configuration.
+ * @summary What's running, whether it's well and how it's set up (operators only)
  */
 export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>> & Pick<
@@ -3914,16 +3940,16 @@ export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> }
 /**
- * Changing any of it means changing its configuration.
- * @summary How this deployment is set up (operators only)
+ * Settings, never secrets. Changing one means changing the configuration.
+ * @summary What's running, whether it's well and how it's set up (operators only)
  */
 export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> }
 /**
- * Changing any of it means changing its configuration.
- * @summary How this deployment is set up (operators only)
+ * Settings, never secrets. Changing one means changing the configuration.
+ * @summary What's running, whether it's well and how it's set up (operators only)
  */
 export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>>, }

@@ -44,6 +44,10 @@ test("nobody else can open the console, or downloads it", async ({ page }) => {
   await expect(join.or(page.getByRole("link", { name: "Admin console" }))).toBeVisible();
   if (await join.isVisible()) await join.click();
   await page.getByRole("link", { name: "Admin console" }).click();
+  // Both services answer and reach their databases (ADR 0034).
+  const about = page.getByRole("region", { name: "About this deployment" });
+  await expect(about.getByRole("row", { name: /^identity Well/ })).toBeVisible();
+  await expect(about.getByRole("row", { name: /^flags Well/ })).toBeVisible();
   await page.getByRole("navigation", { name: "Admin console" }).getByRole("link", { name: "Invite codes" }).click();
   await page.getByRole("button", { name: "Make codes" }).click();
   const code = (await page.getByRole("status").locator("code").textContent()) ?? "";

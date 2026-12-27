@@ -45,12 +45,40 @@ locals {
   mongodb_uri = "${module.mongodb.srv_address}/?authSource=%24external&authMechanism=MONGODB-AWS&retryWrites=true&w=majority"
 }
 
+data "aws_region" "current" {}
+
+# What operators see in the admin console (ADR 0034).
+locals {
+  about = {
+    TOGGLENEST_VERSION     = var.app_version
+    TOGGLENEST_COMMIT      = var.app_commit
+    TOGGLENEST_ENVIRONMENT = var.environment
+  }
+
+  region      = data.aws_region.current.region
+  aws_console = "https://${local.region}.console.aws.amazon.com"
+  # Log groups' names, escaped as CloudWatch's addresses have them.
+  logs = "${local.aws_console}/cloudwatch/home?region=${local.region}#logsV2:log-groups/log-group/$252Faws$252Flambda$252F"
+  actions = var.repository == "" ? [] : [
+    "Deploys https://github.com/${var.repository}/actions/workflows/deploy-${var.environment}.yml",
+    "Security scans https://github.com/${var.repository}/actions/workflows/security.yml",
+  ]
+  links = concat([
+    "Alarms ${local.aws_console}/cloudwatch/home?region=${local.region}#alarmsV2:?search=${var.name}",
+    "Logs from identity ${local.logs}${var.name}-identity",
+    "Logs from flags ${local.logs}${var.name}-flags",
+    "Database https://cloud.mongodb.com/v2/${module.mongodb.project_id}#/clusters/detail/${module.mongodb.cluster_name}",
+    "User pool ${local.aws_console}/cognito/v2/idp/user-pools/${module.users.id}/user-management/users?region=${local.region}",
+    "Budgets https://console.aws.amazon.com/costmanagement/home#/budgets",
+  ], local.actions, [var.console_links])
+}
+
 module "identity" {
   source = "../service-lambda"
 
   name   = "${var.name}-identity"
   binary = "${var.lambda_dir}/identity/bootstrap"
-  environment = {
+  environment = merge(local.about, {
     MONGODB_URI           = local.mongodb_uri
     MONGODB_DATABASE      = "identity"
     IDENTITY_SIGN_UP      = var.sign_up
@@ -60,7 +88,9 @@ module "identity" {
     # As the operator, through the API, to delete an organisation's flags
     # (ADR 0030).
     IDENTITY_FLAGS_URL = "${module.api.endpoint}/api/flags"
-  }
+    IDENTITY_SDK_URL   = local.sdk_base_url
+    IDENTITY_LINKS     = join("\n", local.links)
+  })
   mongodb = {
     project_id   = module.mongodb.project_id
     cluster_name = module.mongodb.cluster_name
@@ -73,7 +103,7 @@ module "flags" {
 
   name   = "${var.name}-flags"
   binary = "${var.lambda_dir}/flags/bootstrap"
-  environment = {
+  environment = merge(local.about, {
     MONGODB_URI      = local.mongodb_uri
     MONGODB_DATABASE = "flags"
     # As the caller, through the API, like any client (ADR 0005).
@@ -83,7 +113,7 @@ module "flags" {
     FLAGS_MAX_FLAGS               = var.limits.flags
     FLAGS_MAX_SDK_KEYS            = var.limits.sdk_keys
     FLAGS_MAX_REQUESTS_PER_SECOND = var.limits.requests_per_second
-  }
+  })
   mongodb = {
     project_id   = module.mongodb.project_id
     cluster_name = module.mongodb.cluster_name

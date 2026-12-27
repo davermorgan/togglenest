@@ -120,9 +120,35 @@ func (s *server) GetJoined(ctx context.Context, req api.GetJoinedRequestObject) 
 }
 
 func (s *server) GetDeployment(ctx context.Context, _ api.GetDeploymentRequestObject) (api.GetDeploymentResponseObject, error) {
-	d, err := s.svc.Deployment(signedIn(ctx))
+	d, err := s.svc.Deployment(ctx, signedIn(ctx))
 	if p, ok := s.refused(err); ok {
 		return api.GetDeployment403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
 	}
-	return api.GetDeployment200JSONResponse{SignUp: api.DeploymentSignUp(d.SignUp), MaxMembers: d.MaxMembers}, err
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetDeployment200JSONResponse{
+		Service: api.Service{
+			Version: d.About.Version, Commit: optional(d.About.Commit),
+			Telemetry: d.About.Telemetry, DatabaseReachable: d.DatabaseReachable,
+		},
+		Environment: optional(d.About.Environment), SdkUrl: optional(d.SDKURL),
+		SignUp: api.DeploymentSignUp(d.SignUp), MaxMembers: d.MaxMembers,
+	}
+	out.Links = make([]struct {
+		Name string `json:"name"`
+		Url  string `json:"url"`
+	}, len(d.Links))
+	for i, l := range d.Links {
+		out.Links[i].Name, out.Links[i].Url = l.Name, l.URL
+	}
+	return out, nil
+}
+
+// optional leaves out what isn't set.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

@@ -89,4 +89,10 @@ module "environment" {
   ses_email           = var.ses_email
   alert_email         = nonsensitive(var.alert_email == "") ? null : var.alert_email
   deletion_protection = false
+
+  environment   = "dev"
+  app_version   = var.app_version
+  app_commit    = var.app_commit
+  repository    = var.repository
+  console_links = var.console_links
 }

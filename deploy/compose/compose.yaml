@@ -117,6 +117,11 @@ services:
       # admin console asks them to sign in again (ADR 0029).
       IDENTITY_OPERATOR_ACR: mfa
       IDENTITY_FLAGS_URL: http://gateway:8080/api/flags
+      TOGGLENEST_ENVIRONMENT: local
+      IDENTITY_SDK_URL: http://localhost:8180/api/flags
+      # One a line: a name and then a URL (ADR 0034).
+      IDENTITY_LINKS: |
+        Grafana http://localhost:3010
     ports:
       - "8181:8181"
     depends_on:

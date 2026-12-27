@@ -126,3 +126,5 @@ func (f *fakeStore) CreateNotice(context.Context, accounts.Notice, accounts.Acti
 func (f *fakeStore) ChangeNotice(context.Context, uuid.UUID, func(accounts.Notice) accounts.NoticeContent, accounts.Action) (accounts.Notice, error) {
 	return accounts.Notice{}, f.fail
 }
+
+func (f *fakeStore) Ping(context.Context) error { return f.fail }

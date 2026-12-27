@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/davermorgan/togglenest/libs/go/about"
 	"github.com/davermorgan/togglenest/libs/go/servicetest"
 	"github.com/davermorgan/togglenest/services/flags/internal/api"
 	"github.com/davermorgan/togglenest/services/flags/internal/flags"
@@ -127,5 +128,22 @@ func TestEvaluatingTooFast(t *testing.T) {
 		if res := h.evaluate(t, secret, "", ""); res.Status != http.StatusOK {
 			t.Fatalf("with its own rate: %d", res.Status)
 		}
+	}
+}
+
+func TestDeployment(t *testing.T) {
+	h := newHarness(t)
+	h.svc.WithLimits(flags.Limits{Projects: 10}).WithAbout(about.Service{Version: "v1.2.0", Commit: "abc", Telemetry: true})
+	var d api.FlagsDeployment
+	res := h.do(t, ops, http.MethodGet, "/flags/operator/deployment", nil)
+	res.Decode(t, &d)
+	if s := d.Service; s.Version != "v1.2.0" || s.Commit == nil || *s.Commit != "abc" || !s.Telemetry || !s.DatabaseReachable {
+		t.Errorf("service = %+v", s)
+	}
+	if d.Limits.Projects == nil || *d.Limits.Projects != 10 || d.Limits.Flags != nil {
+		t.Errorf("limits = %+v", d.Limits)
+	}
+	if res := h.do(t, sam, http.MethodGet, "/flags/operator/deployment", nil); res.Status != http.StatusForbidden {
+		t.Errorf("as Sam: %d %s", res.Status, res.Body)
 	}
 }
