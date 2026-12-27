@@ -477,3 +477,7 @@ func TestSalt(t *testing.T) {
 		t.Fatalf("salt changed: %q %q %v", saved.Salt, again.Salt, err)
 	}
 }
+
+func (f *fakeStore) Usage(context.Context, []uuid.UUID) (flags.Usage, error) {
+	return flags.Usage{}, nil
+}

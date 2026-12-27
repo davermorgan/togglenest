@@ -72,3 +72,11 @@ func (s *server) ListAnySdkKeys(ctx context.Context, req api.ListAnySdkKeysReque
 	}
 	return out, nil
 }
+
+func (s *server) GetUsage(ctx context.Context, req api.GetUsageRequestObject) (api.GetUsageResponseObject, error) {
+	u, err := s.svc.Usage(ctx, req.Params.OrganisationId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetUsage200JSONResponse{WithProject: u.WithProject, WithSdkKey: u.WithSDKKey}, nil
+}

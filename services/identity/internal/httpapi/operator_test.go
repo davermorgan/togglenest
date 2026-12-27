@@ -22,6 +22,9 @@ var operatorOperations = []servicetest.Request{
 	{Method: http.MethodGet, Path: "/identity/operator/accounts"},
 	{Method: http.MethodGet, Path: "/identity/operator/account?id=" + operator},
 	{Method: http.MethodGet, Path: "/identity/operator/organisations"},
+	{Method: http.MethodGet, Path: "/identity/operator/joined"},
+	{Method: http.MethodGet, Path: "/identity/operator/deployment"},
+	{Method: http.MethodPost, Path: "/identity/operator/invite-codes", Body: map[string]any{"count": 1}},
 	{Method: http.MethodGet, Path: "/identity/invite-codes"},
 	{Method: http.MethodPost, Path: "/identity/invite-codes", Body: map[string]any{}},
 }

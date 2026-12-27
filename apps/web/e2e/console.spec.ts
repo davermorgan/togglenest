@@ -24,10 +24,18 @@ test("an operator opens the console after signing in more strongly", async ({ pa
   // What they do is recorded.
   const console = page.getByRole("navigation", { name: "Admin console" });
   await console.getByRole("link", { name: "Invite codes" }).click();
-  await page.getByRole("button", { name: "Make a code" }).click();
+  await page.getByRole("button", { name: "Make codes" }).click();
   const code = (await page.getByRole("status").locator("code").textContent()) ?? "";
+
+  // A code that got out is stopped.
+  await page.getByRole("button", { name: `Revoke ${code}` }).click();
+  await page.getByLabel("Reason").fill("Posted in public");
+  await page.getByRole("button", { name: "Revoke it" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: code }).filter({ hasText: /Revoked \d/ })).toBeVisible();
+
   await console.getByRole("link", { name: "Record" }).click();
-  await expect(page.getByRole("row").filter({ hasText: code })).toContainText("Made an invite code");
+  await expect(page.getByRole("row").filter({ hasText: code }).filter({ hasText: "Posted in public" })).toContainText("Revoked an invite code");
+  await expect(page.getByRole("row").filter({ hasText: code }).last()).toContainText("Made an invite code");
 });
 
 test("nobody else can open the console, or downloads it", async ({ page }) => {
@@ -37,7 +45,7 @@ test("nobody else can open the console, or downloads it", async ({ page }) => {
   if (await join.isVisible()) await join.click();
   await page.getByRole("link", { name: "Admin console" }).click();
   await page.getByRole("navigation", { name: "Admin console" }).getByRole("link", { name: "Invite codes" }).click();
-  await page.getByRole("button", { name: "Make a code" }).click();
+  await page.getByRole("button", { name: "Make codes" }).click();
   const code = (await page.getByRole("status").locator("code").textContent()) ?? "";
   await page.getByRole("button", { name: "Log out" }).click();
 
@@ -63,10 +71,13 @@ test("an operator finds an account, and gives its team a new owner", async ({ pa
   await page.getByRole("link", { name: "Admin console" }).click();
   const console = page.getByRole("navigation", { name: "Admin console" });
   await console.getByRole("link", { name: "Invite codes" }).click();
-  await page.getByRole("button", { name: "Make a code" }).click();
-  const code = (await page.getByRole("status").locator("code").textContent()) ?? "";
-
   const stamp = Date.now();
+  await page.getByLabel("Note", { exact: true }).fill(`beta ${stamp}`);
+  await page.getByLabel("How many").fill("2");
+  await page.getByRole("button", { name: "Make codes" }).click();
+  await expect(page.getByRole("status")).toContainText("2 new codes");
+  const code = (await page.getByRole("status").locator("code").first().textContent()) ?? "";
+
   const samsContext = await browser.newContext();
   const sam = await samsContext.newPage();
   await signInAsNewUser(sam, `Sam ${stamp}`);
@@ -99,6 +110,15 @@ test("an operator finds an account, and gives its team a new owner", async ({ pa
   await page.getByRole("button", { name: "Web shop" }).click();
   await expect(page.getByText("new-checkout")).toBeVisible();
   await expect(page.getByText(/off everywhere/)).toBeVisible();
+
+  // Sam's code led to a project, but no SDK key.
+  await console.getByRole("link", { name: "Invite codes" }).click();
+  await page.getByLabel("Start of the note").fill(`beta ${stamp}`);
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page.getByLabel("Who joined")).toHaveText("Codes made2Joined1Made a project1Made an SDK key0");
+  await page.getByLabel("State").selectOption("Used");
+  await page.getByRole("link", { name: `Sam ${stamp}` }).click();
+  await page.getByRole("main").getByRole("link", { name: /^Sam / }).click();
 
   // Alex becomes an owner, and can see why they are.
   await page.getByRole("button", { name: `Make Alex ${stamp} an owner` }).click();

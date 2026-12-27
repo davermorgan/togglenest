@@ -4,7 +4,7 @@ import { useAuth } from "react-oidc-context";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router";
 import { ApiError } from "../api/client";
 import { ErrorMessage } from "../api/ErrorMessage";
-import { useCheckOperator } from "../api/generated/identity";
+import { useCheckOperator, useGetDeployment } from "../api/generated/identity";
 import { Loading } from "../app/RequireAuth";
 import { NotFound } from "../pages/NotFound";
 import { sections } from "./sections";
@@ -60,6 +60,7 @@ function SectionLink({ to, label }: { to: string; label: string }) {
 }
 
 function Home() {
+  const deployment = useGetDeployment();
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-3xl">Admin console</h1>
@@ -73,6 +74,13 @@ function Home() {
           </li>
         ))}
       </ul>
+      {deployment.data && (
+        <p className="text-sm text-ink-soft">
+          {deployment.data.signUp === "invite" ? "Joining takes an invite code." : "Anyone can join."} An organisation
+          can have up to {deployment.data.maxMembers} people. Both are set in the deployment's configuration.
+        </p>
+      )}
+      {deployment.error && <ErrorMessage error={deployment.error} doing="load the settings" />}
     </section>
   );
 }

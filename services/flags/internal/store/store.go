@@ -462,6 +462,39 @@ func (s *Store) SDKKeyByHash(ctx context.Context, hash string) (flags.SDKKey, er
 	return toKey(d)
 }
 
+func (s *Store) Usage(ctx context.Context, organisationIDs []uuid.UUID) (flags.Usage, error) {
+	ids := make([]string, len(organisationIDs))
+	for i, id := range organisationIDs {
+		ids[i] = id.String()
+	}
+	cur, err := s.projects.Find(ctx, bson.M{"organisationId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"organisationId": 1}))
+	if err != nil {
+		return flags.Usage{}, err
+	}
+	var projects []projectDoc
+	if err := cur.All(ctx, &projects); err != nil {
+		return flags.Usage{}, err
+	}
+	if len(projects) == 0 {
+		return flags.Usage{}, nil
+	}
+	projectIDs := make([]string, len(projects))
+	organisationOf := make(map[string]string, len(projects))
+	withProject, withKey := map[string]bool{}, map[string]bool{}
+	for i, p := range projects {
+		projectIDs[i], organisationOf[p.ID] = p.ID, p.OrganisationID
+		withProject[p.OrganisationID] = true
+	}
+	var keyed []string
+	if err := s.keys.Distinct(ctx, "projectId", bson.M{"projectId": bson.M{"$in": projectIDs}}).Decode(&keyed); err != nil {
+		return flags.Usage{}, err
+	}
+	for _, id := range keyed {
+		withKey[organisationOf[id]] = true
+	}
+	return flags.Usage{WithProject: len(withProject), WithSDKKey: len(withKey)}, nil
+}
+
 func (s *Store) DeleteSDKKey(ctx context.Context, projectID, id uuid.UUID) error {
 	res, err := s.keys.DeleteOne(ctx, bson.M{"_id": id.String(), "projectId": projectID.String()})
 	if err != nil {

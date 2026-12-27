@@ -29,6 +29,7 @@ describe("the admin console", () => {
     await userEvent.click(await screen.findByRole("link", { name: "Admin console" }));
     expect(await screen.findByRole("heading", { name: "Admin console" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Invite codes" })).toHaveLength(2);
+    expect(await screen.findByText(/Joining takes an invite code. An organisation can have up to 6 people/)).toBeInTheDocument();
   });
 
   it("isn't linked or opened for anyone else", async () => {

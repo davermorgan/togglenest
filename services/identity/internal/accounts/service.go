@@ -136,41 +136,48 @@ func (s *Service) Membership(ctx context.Context, caller string, organisationID 
 // DefaultInviteDays is how long an invite code lasts unless asked otherwise.
 const DefaultInviteDays = 14
 
-// CreateInviteCode makes a code that lets one person join. Operators only.
-func (s *Service) CreateInviteCode(ctx context.Context, by Caller, note string, expiresInDays int) (InviteCode, error) {
+// CreateInviteCodes makes codes that each let one person join. Operators
+// only.
+func (s *Service) CreateInviteCodes(ctx context.Context, by Caller, count int, note string, expiresInDays int) ([]InviteCode, error) {
 	if err := s.CheckOperator(by); err != nil {
-		return InviteCode{}, err
+		return nil, err
 	}
 	if expiresInDays <= 0 {
 		expiresInDays = DefaultInviteDays
 	}
 	now := s.opts.Now().UTC()
-	code := InviteCode{
-		Note:      strings.TrimSpace(note),
-		CreatedBy: by.ID,
-		CreatedAt: now,
-		ExpiresAt: now.AddDate(0, 0, expiresInDays),
-	}
-	action, err := newAction(by, InviteCodeCreated, Target{Type: InviteCodeTarget}, "", now)
-	if err != nil {
-		return InviteCode{}, err
-	}
-	err = withNewCode(func(c string) error {
-		code.Code, action.Target.ID = c, FormatCode(c)
-		return s.store.CreateInviteCode(ctx, code, action)
+	codes, actions := make([]InviteCode, count), make([]Action, count)
+	err := retryCodes(func() error {
+		for i := range codes {
+			c := newCode()
+			codes[i] = InviteCode{
+				Code: c, Note: strings.TrimSpace(note), CreatedBy: by.ID,
+				CreatedAt: now, ExpiresAt: now.AddDate(0, 0, expiresInDays),
+			}
+			var err error
+			if actions[i], err = newAction(by, InviteCodeCreated, Target{Type: InviteCodeTarget, ID: FormatCode(c)}, "", now); err != nil {
+				return err
+			}
+		}
+		return s.store.CreateInviteCodes(ctx, codes, actions)
 	})
 	if err != nil {
-		return InviteCode{}, fmt.Errorf("create invite code: %w", err)
+		return nil, fmt.Errorf("create invite codes: %w", err)
 	}
-	return code, nil
+	return codes, nil
 }
 
-// withNewCode calls save with a new code. A clash is vanishingly rare (30^12
-// codes), but it tries again if save returns ErrCodeTaken.
+// withNewCode calls save with a new code, again if it's taken.
 func withNewCode(save func(code string) error) error {
+	return retryCodes(func() error { return save(newCode()) })
+}
+
+// retryCodes calls save, which makes new codes. A clash is vanishingly rare
+// (30^12 codes), but it tries again if save returns ErrCodeTaken.
+func retryCodes(save func() error) error {
 	var err error
 	for range 3 {
-		if err = save(newCode()); !errors.Is(err, ErrCodeTaken) {
+		if err = save(); !errors.Is(err, ErrCodeTaken) {
 			return err
 		}
 	}
@@ -178,11 +185,11 @@ func withNewCode(save func(code string) error) error {
 }
 
 // InviteCodes lists invite codes, newest first. Operators only.
-func (s *Service) InviteCodes(ctx context.Context, by Caller, limit int, cursor string) (Page[InviteCode], error) {
+func (s *Service) InviteCodes(ctx context.Context, by Caller, state InviteCodeState, note string, limit int, cursor string) (Page[InviteCode], error) {
 	if err := s.CheckOperator(by); err != nil {
 		return Page[InviteCode]{}, err
 	}
-	return s.store.InviteCodes(ctx, limit, cursor)
+	return s.store.InviteCodes(ctx, InviteCodeFilter{State: state, Note: strings.TrimSpace(note), Now: s.opts.Now().UTC()}, limit, cursor)
 }
 
 // codeAlphabet has no 0/O, 1/I/L or U, so codes read out loud or retyped

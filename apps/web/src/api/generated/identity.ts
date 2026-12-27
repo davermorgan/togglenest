@@ -170,6 +170,14 @@ export interface NewInviteCode {
   expiresInDays?: number;
 }
 
+/**
+ * Who joined with it. Only in lists.
+ */
+export type InviteCodeUsedBy = {
+  id: string;
+  displayName: string;
+};
+
 export interface InviteCode {
   code: string;
   note?: string;
@@ -177,6 +185,87 @@ export interface InviteCode {
   expiresAt: string;
   /** When someone joined with it. A code is used once. */
   usedAt?: string;
+  /** Who joined with it. Only in lists. */
+  usedBy?: InviteCodeUsedBy;
+  /** When an operator stopped it from working. */
+  revokedAt?: string;
+}
+
+export type InviteCodeState = typeof InviteCodeState[keyof typeof InviteCodeState];
+
+
+export const InviteCodeState = {
+  unused: 'unused',
+  used: 'used',
+  expired: 'expired',
+  revoked: 'revoked',
+} as const;
+
+export interface NewInviteCodes {
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  count: number;
+  /**
+     * What they're for, the same for each.
+     * @maxLength 200
+     */
+  note?: string;
+  /**
+     * @minimum 1
+     * @maximum 90
+     */
+  expiresInDays?: number;
+}
+
+export interface InviteCodeBatch {
+  items: InviteCode[];
+}
+
+export interface InviteCodeRevocation {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  code: string;
+  /**
+     * Kept in the record of what operators did.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
+}
+
+export interface Joined {
+  /** How many codes were made. */
+  codes: number;
+  /** How many people joined with one. */
+  joined: number;
+  /**
+     * The organisations made for the latest 1,000 who joined, to ask
+     * the flags API how they're used. Leaves out any they've left.
+     */
+  organisationIds: string[];
+}
+
+/**
+ * Whether joining takes an invite code.
+ */
+export type DeploymentSignUp = typeof DeploymentSignUp[keyof typeof DeploymentSignUp];
+
+
+export const DeploymentSignUp = {
+  invite: 'invite',
+  open: 'open',
+} as const;
+
+export interface Deployment {
+  /** Whether joining takes an invite code. */
+  signUp: DeploymentSignUp;
+  /** How many people an organisation can have. */
+  maxMembers: number;
 }
 
 export type OperatorActionOperator = {
@@ -345,6 +434,11 @@ export type LastOwnerResponse = Problem;
  */
 export type SearchParameter = string;
 
+/**
+ * Only codes whose note starts with this, ignoring case and accents.
+ */
+export type NoteParameter = string;
+
 export type LimitParameter = number;
 
 /**
@@ -411,6 +505,13 @@ export type FindOrganisationsParams = {
 };
 
 export type ListInviteCodesParams = {
+  /** Only codes in this state. */
+  state?: InviteCodeState;
+  /**
+   * Only codes whose note starts with this, ignoring case and accents.
+   * @maxLength 200
+   */
+  note?: NoteParameter;
   /**
    * @minimum 1
    * @maximum 100
@@ -421,6 +522,14 @@ export type ListInviteCodesParams = {
    * @maxLength 200
    */
   cursor?: CursorParameter;
+};
+
+export type GetJoinedParams = {
+  /**
+   * Only codes whose note starts with this, ignoring case and accents.
+   * @maxLength 200
+   */
+  note?: NoteParameter;
 };
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -2441,3 +2550,335 @@ export const useCreateInviteCode = <TError = ValidationFailedResponse | Unauthor
       > => {
       return useMutation(getCreateInviteCodeMutationOptions(options), queryClient);
     }
+
+/**
+ * @summary Make several invite codes at once (operators only)
+ */
+export const createInviteCodes = (
+    newInviteCodes: NewInviteCodes,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<InviteCodeBatch>(
+      {url: `/api/identity/operator/invite-codes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: newInviteCodes, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getCreateInviteCodesMutationKey = () => ['createInviteCodes'] as const;
+
+export const getCreateInviteCodesMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInviteCodes>>, TError,CreateInviteCodesMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createInviteCodes>>, TError,CreateInviteCodesMutationVariables, TContext> => {
+
+const mutationKey = getCreateInviteCodesMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInviteCodes>>, CreateInviteCodesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createInviteCodes(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateInviteCodesMutationResult = NonNullable<Awaited<ReturnType<typeof createInviteCodes>>>
+    export type CreateInviteCodesMutationBody = NewInviteCodes
+    export type CreateInviteCodesMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+    export type CreateInviteCodesMutationVariables = {data: NewInviteCodes}
+
+    /** @summary Make several invite codes at once (operators only) */
+export const useCreateInviteCodes = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInviteCodes>>, TError,CreateInviteCodesMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createInviteCodes>>,
+        TError,
+        CreateInviteCodesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateInviteCodesMutationOptions(options), queryClient);
+    }
+
+/**
+ * The code is in the body, not the path, as paths are logged.
+ * @summary Stop an unused invite code from working (operators only)
+ */
+export const revokeInviteCode = (
+    inviteCodeRevocation: InviteCodeRevocation,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<InviteCode>(
+      {url: `/api/identity/operator/invite-codes/revoke`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: inviteCodeRevocation, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getRevokeInviteCodeMutationKey = () => ['revokeInviteCode'] as const;
+
+export const getRevokeInviteCodeMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeInviteCode>>, TError,RevokeInviteCodeMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof revokeInviteCode>>, TError,RevokeInviteCodeMutationVariables, TContext> => {
+
+const mutationKey = getRevokeInviteCodeMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeInviteCode>>, RevokeInviteCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  revokeInviteCode(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeInviteCodeMutationResult = NonNullable<Awaited<ReturnType<typeof revokeInviteCode>>>
+    export type RevokeInviteCodeMutationBody = InviteCodeRevocation
+    export type RevokeInviteCodeMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem
+    export type RevokeInviteCodeMutationVariables = {data: InviteCodeRevocation}
+
+    /**
+ * The code is in the body, not the path, as paths are logged.
+ * @summary Stop an unused invite code from working (operators only)
+ */
+export const useRevokeInviteCode = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeInviteCode>>, TError,RevokeInviteCodeMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeInviteCode>>,
+        TError,
+        RevokeInviteCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeInviteCodeMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary How many invite codes were made and used (operators only)
+ */
+export const getJoined = (
+    params?: GetJoinedParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Joined>(
+      {url: `/api/identity/operator/joined`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getGetJoinedQueryKey = (params?: GetJoinedParams,) => {
+    const queryKey = [
+    `/api/identity/operator/joined`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getJoined>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getGetJoinedQueryOptions = <TData = Awaited<ReturnType<typeof getJoined>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: GetJoinedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJoined>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJoinedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJoined>>> = ({ signal }) => getJoined(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJoined>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJoined>>, TError> }
+}
+
+export type GetJoinedQueryResult = NonNullable<Awaited<ReturnType<typeof getJoined>>>
+export type GetJoinedQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary How many invite codes were made and used (operators only) */
+export function useGetJoined<TData = Awaited<ReturnType<typeof getJoined>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  GetJoinedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJoined>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJoined>>,
+          TError,
+          Awaited<ReturnType<typeof getJoined>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJoined>>, TError> }
+/** @summary How many invite codes were made and used (operators only) */
+export function useGetJoined<TData = Awaited<ReturnType<typeof getJoined>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: GetJoinedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJoined>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJoined>>,
+          TError,
+          Awaited<ReturnType<typeof getJoined>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJoined>>, TError> }
+/** @summary How many invite codes were made and used (operators only) */
+export function useGetJoined<TData = Awaited<ReturnType<typeof getJoined>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: GetJoinedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJoined>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJoined>>, TError> }
+/** @summary How many invite codes were made and used (operators only) */
+export function useGetJoined<TData = Awaited<ReturnType<typeof getJoined>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: GetJoinedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJoined>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJoined>>, TError> } {
+
+  const queryOptions = getGetJoinedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJoined>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Changing any of it means changing its configuration.
+ * @summary How this deployment is set up (operators only)
+ */
+export const getDeployment = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Deployment>(
+      {url: `/api/identity/operator/deployment`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getGetDeploymentQueryKey = () => {
+    const queryKey = [
+    `/api/identity/operator/deployment`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getDeployment>>, UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getGetDeploymentQueryOptions = <TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDeploymentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDeployment>>> = ({ signal }) => getDeployment(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> }
+}
+
+export type GetDeploymentQueryResult = NonNullable<Awaited<ReturnType<typeof getDeployment>>>
+export type GetDeploymentQueryError = UnauthorizedResponse | NotOperatorResponse
+
+
+/**
+ * Changing any of it means changing its configuration.
+ * @summary How this deployment is set up (operators only)
+ */
+export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDeployment>>,
+          TError,
+          Awaited<ReturnType<typeof getDeployment>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> }
+/**
+ * Changing any of it means changing its configuration.
+ * @summary How this deployment is set up (operators only)
+ */
+export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDeployment>>,
+          TError,
+          Awaited<ReturnType<typeof getDeployment>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> }
+/**
+ * Changing any of it means changing its configuration.
+ * @summary How this deployment is set up (operators only)
+ */
+export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> }
+/**
+ * Changing any of it means changing its configuration.
+ * @summary How this deployment is set up (operators only)
+ */
+export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> } {
+
+  const queryOptions = getGetDeploymentQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDeployment>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

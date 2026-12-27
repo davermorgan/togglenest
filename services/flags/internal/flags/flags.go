@@ -156,6 +156,11 @@ type SDKKey struct {
 	CreatedAt time.Time
 }
 
+// Usage is how many organisations have a project, and an SDK key.
+type Usage struct {
+	WithProject, WithSDKKey int
+}
+
 // Page is a page of a list.
 type Page[T any] struct {
 	Items      []T
@@ -190,6 +195,8 @@ type Store interface {
 	SDKKeys(ctx context.Context, projectID uuid.UUID) ([]SDKKey, error)
 	// SDKKeyByHash returns ErrNotFound if no key has the hash.
 	SDKKeyByHash(ctx context.Context, hash string) (SDKKey, error)
+	// Usage counts which of the organisations have made something.
+	Usage(ctx context.Context, organisationIDs []uuid.UUID) (Usage, error)
 	// DeleteSDKKey returns ErrNotFound if the project has no such key.
 	DeleteSDKKey(ctx context.Context, projectID, id uuid.UUID) error
 }

@@ -6,7 +6,7 @@
 
 **Operator action.** Something an operator changed: who, what, to what, when and, where it affects someone, why. Each service keeps its own, for a year. Nothing can alter one.
 
-**Invite code.** Lets one person join while sign-up is by invitation. Looks like `ABCD-EFGH-JKMN`; expires after 1 to 90 days.
+**Invite code.** Lets one person join while sign-up is by invitation. Looks like `ABCD-EFGH-JKMN`; expires after 1 to 90 days. An operator can revoke one that hasn't been used.
 
 **Organisation.** Owns projects. Everyone who joins gets one, as its owner. A `member` can do everything with its projects; an `owner` also looks after who's in it (ADR 0028).
 

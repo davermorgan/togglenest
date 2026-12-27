@@ -135,6 +135,7 @@ type codeDoc struct {
 	ExpiresAt time.Time  `bson:"expiresAt"`
 	UsedAt    *time.Time `bson:"usedAt,omitempty"`
 	UsedBy    string     `bson:"usedBy,omitempty"`
+	RevokedAt *time.Time `bson:"revokedAt,omitempty"`
 }
 
 func (s *Store) Account(ctx context.Context, id string) (accounts.Account, error) {
@@ -271,7 +272,7 @@ func (s *Store) Join(ctx context.Context, j accounts.Joining) (*accounts.Members
 
 func (s *Store) useInviteCode(ctx context.Context, j accounts.Joining) error {
 	res, err := s.codes.UpdateOne(ctx,
-		bson.M{"_id": j.InviteCode, "usedAt": bson.M{"$exists": false}, "expiresAt": bson.M{"$gt": j.Account.CreatedAt}},
+		bson.M{"_id": j.InviteCode, "usedAt": bson.M{"$exists": false}, "revokedAt": bson.M{"$exists": false}, "expiresAt": bson.M{"$gt": j.Account.CreatedAt}},
 		bson.M{"$set": bson.M{"usedAt": j.Account.CreatedAt, "usedBy": j.Account.ID}})
 	if err != nil {
 		return err
@@ -280,56 +281,6 @@ func (s *Store) useInviteCode(ctx context.Context, j accounts.Joining) error {
 		return accounts.ErrInviteInvalid
 	}
 	return nil
-}
-
-func (s *Store) CreateInviteCode(ctx context.Context, c accounts.InviteCode, a accounts.Action) error {
-	err := s.inTransaction(ctx, func(ctx context.Context) error {
-		if _, err := s.codes.InsertOne(ctx, codeDoc{Code: c.Code, Note: c.Note, CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt}); err != nil {
-			return err
-		}
-		return s.record(ctx, a)
-	})
-	if mongo.IsDuplicateKeyError(err) {
-		return accounts.ErrCodeTaken
-	}
-	return err
-}
-
-func (s *Store) InviteCodes(ctx context.Context, limit int, cursor string) (accounts.Page[accounts.InviteCode], error) {
-	filter := bson.M{}
-	if cursor != "" {
-		at, code, err := decodeCursor(cursor)
-		if err != nil {
-			return accounts.Page[accounts.InviteCode]{}, accounts.ErrInvalidCursor
-		}
-		filter = bson.M{"$or": bson.A{
-			bson.M{"createdAt": bson.M{"$lt": at}},
-			bson.M{"createdAt": at, "_id": bson.M{"$lt": code}},
-		}}
-	}
-	cur, err := s.codes.Find(ctx, filter, options.Find().
-		SetSort(bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}).
-		SetLimit(int64(limit)+1))
-	if err != nil {
-		return accounts.Page[accounts.InviteCode]{}, err
-	}
-	var docs []codeDoc
-	if err := cur.All(ctx, &docs); err != nil {
-		return accounts.Page[accounts.InviteCode]{}, err
-	}
-	page := accounts.Page[accounts.InviteCode]{Items: []accounts.InviteCode{}}
-	for i, d := range docs {
-		if i == limit {
-			last := docs[i-1]
-			page.NextCursor = encodeCursor(last.CreatedAt, last.Code)
-			break
-		}
-		page.Items = append(page.Items, accounts.InviteCode{
-			Code: d.Code, Note: d.Note, CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt,
-			ExpiresAt: d.ExpiresAt, UsedAt: d.UsedAt, UsedBy: d.UsedBy,
-		})
-	}
-	return page, nil
 }
 
 // A cursor is the last item's creation time and code, so the next page

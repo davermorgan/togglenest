@@ -31,6 +31,6 @@ export const sections: Section[] = [
     Page: Organisations,
     detail: { path: ":organisationId", Page: Organisation },
   },
-  { path: "invite-codes", label: "Invite codes", about: "Let people into the beta.", Page: InviteCodes },
+  { path: "invite-codes", label: "Invite codes", about: "Let people into the beta, and see who joined.", Page: InviteCodes },
   { path: "record", label: "Record", about: "What operators have done, for the last year.", Page: Record },
 ];

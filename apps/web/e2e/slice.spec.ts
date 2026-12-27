@@ -15,8 +15,8 @@ test("from invite code to evaluating a flag", async ({ page, browser }) => {
   if (await join.isVisible()) await join.click();
   await admin.click();
   await page.getByRole("navigation", { name: "Admin console" }).getByRole("link", { name: "Invite codes" }).click();
-  await page.getByLabel("Note").fill("e2e");
-  await page.getByRole("button", { name: "Make a code" }).click();
+  await page.getByLabel("Note", { exact: true }).fill("e2e");
+  await page.getByRole("button", { name: "Make codes" }).click();
   const code = (await page.getByRole("status").locator("code").textContent()) ?? "";
   expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 

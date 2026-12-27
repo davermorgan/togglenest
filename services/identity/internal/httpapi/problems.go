@@ -54,6 +54,10 @@ func inviteInvalid() api.Problem {
 	return problem(http.StatusForbidden, "invite_invalid", "That invite code can't be used")
 }
 
+func inviteSpent() api.Problem {
+	return problem(http.StatusConflict, "invite_spent", "That code has been used or revoked, or has expired")
+}
+
 func notMember() api.Problem {
 	return problem(http.StatusNotFound, "not_member", "There's no such organisation")
 }
