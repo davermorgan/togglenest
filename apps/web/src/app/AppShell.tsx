@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "react-oidc-context";
 import { Link, NavLink } from "react-router";
 import { useGetMe } from "../api/generated/identity";
+import { Notices } from "./Notices";
 import { SuspendedAccount } from "./Suspended";
 
 // The frame around every signed-in page: the name, the caller's
@@ -45,7 +46,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        {account?.suspended ? <SuspendedAccount suspended={account.suspended} /> : children}
+        {account?.suspended ? (
+          <SuspendedAccount suspended={account.suspended} />
+        ) : (
+          <>
+            {auth.isAuthenticated && <Notices />}
+            {children}
+          </>
+        )}
       </main>
     </div>
   );

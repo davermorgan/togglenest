@@ -79,6 +79,9 @@ export function Organisation() {
       <h2 className="text-xl">Projects</h2>
       <Found list={projects} what="projects" row={(p) => <ProjectView key={p.id} project={p} />} />
       <Limits organisationId={organisationId} />
+      <Link to={`/admin/notices?organisation=${organisationId}`} className="self-start text-link underline">
+        Post a notice to them
+      </Link>
       <OrganisationStanding organisation={org.data} />
     </section>
   );

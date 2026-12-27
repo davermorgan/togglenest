@@ -265,6 +265,19 @@ type Store interface {
 	// forgets that it used an invite code, and saves the action, all or
 	// nothing. It has StartRemovingAccount's errors.
 	RemoveAccount(ctx context.Context, id string, action Action) error
+	// CurrentNotices returns those that have started and not ended, for
+	// everyone or one of the organisations, that the account hasn't
+	// dismissed, newest first.
+	CurrentNotices(ctx context.Context, account string, organisations []uuid.UUID, at time.Time) ([]Notice, error)
+	// DismissNotice returns ErrNoNotice if there isn't one.
+	DismissNotice(ctx context.Context, account string, id uuid.UUID, at time.Time) error
+	// LatestNotices returns the latest MostNotices, newest first.
+	LatestNotices(ctx context.Context) ([]Notice, error)
+	// CreateNotice saves the notice and the action, all or nothing.
+	CreateNotice(ctx context.Context, n Notice, action Action) error
+	// ChangeNotice saves what to makes of the notice, and the action, all or
+	// nothing. It returns ErrNoNotice, or ErrNoticeEnded at the action's time.
+	ChangeNotice(ctx context.Context, id uuid.UUID, to func(Notice) NoticeContent, action Action) (Notice, error)
 	// InviteCodes lists codes newest first. A cursor the store didn't make
 	// is ErrInvalidCursor.
 	InviteCodes(ctx context.Context, filter InviteCodeFilter, limit int, cursor string) (Page[InviteCode], error)

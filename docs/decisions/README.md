@@ -38,3 +38,4 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0030](0030-suspending-and-removing.md) | Suspending and removing accounts and organisations | Accepted |
 | [0031](0031-counting-evaluations.md) | Counting evaluations | Accepted |
 | [0032](0032-limits.md) | Limits on what an organisation can have | Accepted |
+| [0033](0033-notices.md) | Notices in the web app | Accepted |

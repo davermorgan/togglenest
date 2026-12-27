@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -107,3 +108,21 @@ func (f *fakeStore) StartRemovingAccount(context.Context, string) ([]uuid.UUID, 
 }
 
 func (f *fakeStore) RemoveAccount(context.Context, string, accounts.Action) error { return f.fail }
+
+func (f *fakeStore) CurrentNotices(context.Context, string, []uuid.UUID, time.Time) ([]accounts.Notice, error) {
+	return nil, f.fail
+}
+
+func (f *fakeStore) DismissNotice(context.Context, string, uuid.UUID, time.Time) error {
+	return f.fail
+}
+
+func (f *fakeStore) LatestNotices(context.Context) ([]accounts.Notice, error) { return nil, f.fail }
+
+func (f *fakeStore) CreateNotice(context.Context, accounts.Notice, accounts.Action) error {
+	return f.fail
+}
+
+func (f *fakeStore) ChangeNotice(context.Context, uuid.UUID, func(accounts.Notice) accounts.NoticeContent, accounts.Action) (accounts.Notice, error) {
+	return accounts.Notice{}, f.fail
+}

@@ -42,6 +42,8 @@ type Store struct {
 	codes         *mongo.Collection
 	teamInvites   *mongo.Collection
 	actions       *mongo.Collection
+	notices       *mongo.Collection
+	dismissals    *mongo.Collection
 }
 
 var _ accounts.Store = (*Store)(nil)
@@ -57,6 +59,8 @@ func New(client *mongo.Client, db string) *Store {
 		codes:         d.Collection("inviteCodes"),
 		teamInvites:   d.Collection("teamInvites"),
 		actions:       d.Collection("operatorActions"),
+		notices:       d.Collection("notices"),
+		dismissals:    d.Collection("noticeDismissals"),
 	}
 }
 
@@ -101,6 +105,18 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "at", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(int32(accounts.ActionsKeptFor.Seconds()))},
 	}); err != nil {
 		return fmt.Errorf("operator actions indexes: %w", err)
+	}
+	kept := int32(accounts.NoticesKeptFor.Seconds())
+	if _, err := s.notices.Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys: bson.D{{Key: "endsAt", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(kept),
+	}); err != nil {
+		return fmt.Errorf("notices index: %w", err)
+	}
+	if _, err := s.dismissals.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "accountId", Value: 1}, {Key: "noticeId", Value: 1}}, Options: options.Index().SetName("account_notice")},
+		{Keys: bson.D{{Key: "at", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(kept)},
+	}); err != nil {
+		return fmt.Errorf("notice dismissals indexes: %w", err)
 	}
 	return nil
 }

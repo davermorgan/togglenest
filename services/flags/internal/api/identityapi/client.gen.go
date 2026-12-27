@@ -68,6 +68,9 @@ type InviteId = openapi_types.UUID
 // MemberId defines model for MemberId.
 type MemberId = string
 
+// NoticeId defines model for NoticeId.
+type NoticeId = openapi_types.UUID
+
 // OrganisationId defines model for OrganisationId.
 type OrganisationId = openapi_types.UUID
 
