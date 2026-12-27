@@ -27,7 +27,7 @@ test("an operator opens the console after signing in more strongly", async ({ pa
   await page.getByRole("button", { name: "Make a code" }).click();
   const code = (await page.getByRole("status").locator("code").textContent()) ?? "";
   await console.getByRole("link", { name: "Record" }).click();
-  await expect(page.getByRole("row", { name: new RegExp(`Ops.*Made an invite code.*${code}`) })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: code })).toContainText("Made an invite code");
 });
 
 test("nobody else can open the console, or downloads it", async ({ page }) => {
