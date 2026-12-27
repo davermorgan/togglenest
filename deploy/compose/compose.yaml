@@ -113,6 +113,9 @@ services:
       IDENTITY_SIGN_UP: invite
       # Ops, on mock-oidc's sign-in page.
       IDENTITY_OPERATORS: 00000000-0000-4000-8000-000000000001
+      # The acr in Ops's token: "Ops, without a second step" has none, so the
+      # admin console asks them to sign in again (ADR 0029).
+      IDENTITY_OPERATOR_ACR: mfa
     ports:
       - "8181:8181"
     depends_on:

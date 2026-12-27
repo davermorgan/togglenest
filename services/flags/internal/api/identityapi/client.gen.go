@@ -43,9 +43,11 @@ type Membership struct {
 
 // Problem Problem Details (RFC 9457).
 type Problem struct {
-	Code   string  `json:"code"`
-	Detail *string `json:"detail,omitempty"`
-	Errors *[]struct {
+	// AcrValues With `step_up_required`, the `acr_values` to sign in with, separated by spaces.
+	AcrValues *string `json:"acrValues,omitempty"`
+	Code      string  `json:"code"`
+	Detail    *string `json:"detail,omitempty"`
+	Errors    *[]struct {
 		Field   string `json:"field"`
 		Message string `json:"message"`
 	} `json:"errors,omitempty"`

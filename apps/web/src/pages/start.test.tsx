@@ -67,7 +67,7 @@ describe("joining", () => {
     renderApp("/");
     await userEvent.type(await screen.findByLabelText(/Organisation name/), "Ops Org");
     await userEvent.click(screen.getByRole("button", { name: "Join" }));
-    expect(await screen.findByRole("link", { name: "Invite codes" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Admin console" })).toBeInTheDocument();
   });
 
   it("says when anything else goes wrong", async () => {

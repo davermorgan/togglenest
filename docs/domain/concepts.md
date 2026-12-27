@@ -2,7 +2,9 @@
 
 **Account.** A person who has joined Togglenest. Identified by their sign-in provider's `sub`. Has a display name.
 
-**Operator.** Someone who runs a deployment (`IDENTITY_OPERATORS`). Joins without an invite code and makes invite codes.
+**Operator.** Someone who runs a deployment (`IDENTITY_OPERATORS`). Joins without an invite code, and has the admin console (ADR 0029): makes invite codes, and sees what operators have done. Set by configuration only.
+
+**Operator action.** Something an operator changed: who, what, to what, when and, where it affects someone, why. Each service keeps its own, for a year. Nothing can alter one.
 
 **Invite code.** Lets one person join while sign-up is by invitation. Looks like `ABCD-EFGH-JKMN`; expires after 1 to 90 days.
 

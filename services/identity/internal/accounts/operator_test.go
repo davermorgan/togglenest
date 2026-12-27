@@ -1,0 +1,58 @@
+package accounts_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
+)
+
+func (f *fakeStore) Actions(context.Context, int, string) (accounts.Page[accounts.RecordedAction], error) {
+	var p accounts.Page[accounts.RecordedAction]
+	for _, a := range f.actions {
+		p.Items = append(p.Items, accounts.RecordedAction{Action: a})
+	}
+	return p, f.fail
+}
+
+func TestCheckOperator(t *testing.T) {
+	any := accounts.NewService(newFakeStore(), accounts.Options{Operators: []string{operator}})
+	strong := accounts.NewService(newFakeStore(), accounts.Options{Operators: []string{operator}, OperatorACR: []string{"mfa", "passkey"}})
+	for _, c := range []struct {
+		svc  *accounts.Service
+		by   accounts.Caller
+		want error
+	}{
+		{any, accounts.Caller{ID: operator}, nil},
+		{any, accounts.Caller{ID: sam, ACR: "mfa"}, accounts.ErrNotOperator},
+		{any, accounts.Caller{}, accounts.ErrNotOperator},
+		{strong, accounts.Caller{ID: operator, ACR: "passkey"}, nil},
+		{strong, accounts.Caller{ID: operator, ACR: "password"}, accounts.ErrStepUp},
+		{strong, accounts.Caller{ID: operator}, accounts.ErrStepUp},
+		{strong, accounts.Caller{ID: sam}, accounts.ErrNotOperator},
+	} {
+		if err := c.svc.CheckOperator(c.by); !errors.Is(err, c.want) {
+			t.Errorf("%+v: %v, want %v", c.by, err, c.want)
+		}
+	}
+}
+
+func TestOperatorsActionsAreRecorded(t *testing.T) {
+	svc, _ := newService(accounts.ByInvite)
+	ctx := context.Background()
+	code, err := svc.CreateInviteCode(ctx, accounts.Caller{ID: operator}, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := svc.Actions(ctx, accounts.Caller{ID: operator}, 10, "")
+	if err != nil || len(p.Items) != 1 {
+		t.Fatalf("actions = %+v %v", p, err)
+	}
+	if a := p.Items[0]; a.OperatorID != operator || a.Name != accounts.InviteCodeCreated || a.Target.ID != accounts.FormatCode(code.Code) || !a.At.Equal(now) {
+		t.Errorf("action = %+v", a)
+	}
+	if _, err := svc.Actions(ctx, accounts.Caller{ID: sam}, 10, ""); !errors.Is(err, accounts.ErrNotOperator) {
+		t.Errorf("sam reads the record: %v", err)
+	}
+}

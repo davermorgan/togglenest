@@ -2,9 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "primereact/button";
 import { InputNumber } from "primereact/inputnumber";
 import { InputText } from "primereact/inputtext";
-import { Message } from "primereact/message";
 import { useState, type FormEvent } from "react";
-import { ApiError } from "../api/client";
 import { ErrorMessage } from "../api/ErrorMessage";
 import {
   getListInviteCodesInfiniteQueryKey,
@@ -21,9 +19,6 @@ export function InviteCodes() {
     { limit: 50 },
     { query: { getNextPageParam: (last) => last.nextCursor ?? undefined } },
   );
-  if (codes.error instanceof ApiError && codes.error.code === "not_operator") {
-    return <Message severity="info" text="Only operators can make invite codes." />;
-  }
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-3xl">Invite codes</h1>

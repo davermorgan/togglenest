@@ -82,6 +82,14 @@ func notOperator() api.Problem {
 	return problem(http.StatusForbidden, "not_operator", "Only operators can do that")
 }
 
+// stepUp tells an operator's app what to ask the identity provider for.
+func stepUp(acr []string) api.Problem {
+	p := problem(http.StatusForbidden, "step_up_required", "Sign in again, more securely, to do that")
+	values := strings.Join(acr, " ")
+	p.AcrValues = &values
+	return p
+}
+
 // notFound is for paths the spec doesn't have, or path parameters that
 // can't be valid.
 func notFound() api.Problem {

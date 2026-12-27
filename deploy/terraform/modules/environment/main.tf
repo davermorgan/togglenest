@@ -51,11 +51,12 @@ module "identity" {
   name   = "${var.name}-identity"
   binary = "${var.lambda_dir}/identity/bootstrap"
   environment = {
-    MONGODB_URI          = local.mongodb_uri
-    MONGODB_DATABASE     = "identity"
-    IDENTITY_SIGN_UP     = var.sign_up
-    IDENTITY_MAX_MEMBERS = var.max_members
-    IDENTITY_OPERATORS   = join(",", var.operators)
+    MONGODB_URI           = local.mongodb_uri
+    MONGODB_DATABASE      = "identity"
+    IDENTITY_SIGN_UP      = var.sign_up
+    IDENTITY_MAX_MEMBERS  = var.max_members
+    IDENTITY_OPERATORS    = join(",", var.operators)
+    IDENTITY_OPERATOR_ACR = join(",", var.operator_acr)
   }
   mongodb = {
     project_id   = module.mongodb.project_id

@@ -1,7 +1,7 @@
 // Package store keeps accounts, organisations, memberships and invite codes
 // in MongoDB (ADR 0003).
 //
-// Five collections:
+// Six collections:
 //
 //   - accounts: one per account, keyed by the caller's sub.
 //   - organisations: one per organisation.
@@ -9,6 +9,8 @@
 //   - inviteCodes: one per code, keyed by the normalised code.
 //   - teamInvites: one per invite that's waiting, unique on its code. Used
 //     ones are deleted, and so are expired ones, by a TTL index (ADR 0028).
+//   - operatorActions: one per thing an operator did, only ever added to. A
+//     TTL index deletes them after a year (ADR 0029).
 //
 // Joining writes to several in a transaction, which needs a replica set:
 // Atlas always is one, and so is the local container (ADR 0003).
@@ -39,6 +41,7 @@ type Store struct {
 	memberships   *mongo.Collection
 	codes         *mongo.Collection
 	teamInvites   *mongo.Collection
+	actions       *mongo.Collection
 }
 
 var _ accounts.Store = (*Store)(nil)
@@ -53,6 +56,7 @@ func New(client *mongo.Client, db string) *Store {
 		memberships:   d.Collection("memberships"),
 		codes:         d.Collection("inviteCodes"),
 		teamInvites:   d.Collection("teamInvites"),
+		actions:       d.Collection("operatorActions"),
 	}
 }
 
@@ -76,6 +80,12 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "expiresAt", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(0)},
 	}); err != nil {
 		return fmt.Errorf("team invites indexes: %w", err)
+	}
+	if _, err := s.actions.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "at", Value: -1}, {Key: "_id", Value: -1}}, Options: options.Index().SetName("newest")},
+		{Keys: bson.D{{Key: "at", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(int32(accounts.ActionsKeptFor.Seconds()))},
+	}); err != nil {
+		return fmt.Errorf("operator actions indexes: %w", err)
 	}
 	return nil
 }
@@ -255,8 +265,13 @@ func (s *Store) useInviteCode(ctx context.Context, j accounts.Joining) error {
 	return nil
 }
 
-func (s *Store) CreateInviteCode(ctx context.Context, c accounts.InviteCode) error {
-	_, err := s.codes.InsertOne(ctx, codeDoc{Code: c.Code, Note: c.Note, CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt})
+func (s *Store) CreateInviteCode(ctx context.Context, c accounts.InviteCode, a accounts.Action) error {
+	err := s.inTransaction(ctx, func(ctx context.Context) error {
+		if _, err := s.codes.InsertOne(ctx, codeDoc{Code: c.Code, Note: c.Note, CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt}); err != nil {
+			return err
+		}
+		return s.record(ctx, a)
+	})
 	if mongo.IsDuplicateKeyError(err) {
 		return accounts.ErrCodeTaken
 	}

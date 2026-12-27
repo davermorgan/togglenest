@@ -81,3 +81,19 @@ func TestFromContextWithout(t *testing.T) {
 		t.Fatalf("FromContext = %q, %v; want sam", id, ok)
 	}
 }
+
+func TestACR(t *testing.T) {
+	for _, want := range []string{"", "passkey"} {
+		got := "not called"
+		h := caller.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = caller.ACR(r.Context()) }))
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set(caller.Header, "sam")
+		if want != "" {
+			r.Header.Set(caller.ACRHeader, want)
+		}
+		h.ServeHTTP(httptest.NewRecorder(), r)
+		if got != want {
+			t.Errorf("ACR = %q, want %q", got, want)
+		}
+	}
+}

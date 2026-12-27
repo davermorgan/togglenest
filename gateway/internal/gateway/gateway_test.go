@@ -81,7 +81,7 @@ func (k *keys) token(t *testing.T, signer jose.Signer, c claims) string {
 
 // seen is what the service behind the gateway received.
 type seen struct {
-	Method, Path, Query, UserID, Authorization, RequestID, Traceparent string
+	Method, Path, Query, UserID, Authorization, RequestID, Traceparent, ACR string
 }
 
 func setup(t *testing.T) (*keys, http.Handler, chan seen) {
@@ -89,7 +89,7 @@ func setup(t *testing.T) (*keys, http.Handler, chan seen) {
 	k := newKeys(t)
 	got := make(chan seen, 1)
 	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got <- seen{r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("X-User-Id"), r.Header.Get("Authorization"), r.Header.Get("X-Request-Id"), r.Header.Get("traceparent")}
+		got <- seen{r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("X-User-Id"), r.Header.Get("Authorization"), r.Header.Get("X-Request-Id"), r.Header.Get("traceparent"), r.Header.Get("X-Auth-Acr")}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusTeapot)
 		_, _ = io.WriteString(w, `{"from":"service"}`)
@@ -229,6 +229,26 @@ func TestOpenPathsNeedNoToken(t *testing.T) {
 	// Only those paths: anything else still needs a token.
 	for _, p := range []string{"/api/flags/ofrepx", "/api/flags/projects", "/api/identity/ofrep"} {
 		wantMessage(t, send(g, http.MethodPost, p, "", nil), http.StatusUnauthorized, "Unauthorized")
+	}
+}
+
+// How strongly the caller signed in comes from the token only (ADR 0029).
+func TestACR(t *testing.T) {
+	k, g, got := setup(t)
+	spoofed := map[string]string{"X-Auth-Acr": "mfa"}
+	for _, c := range []struct {
+		path string
+		acr  any
+		want string
+	}{
+		{"/api/identity/me", "passkey", "passkey"},
+		{"/api/identity/me", nil, ""},
+		{"/api/flags/ofrep/v1/configuration", "passkey", ""}, // open: the token isn't read
+	} {
+		send(g, http.MethodGet, c.path, "Bearer "+k.token(t, k.signer, claims{"acr": c.acr}), spoofed)
+		if s := <-got; s.ACR != c.want {
+			t.Errorf("%s with acr %v: X-Auth-Acr = %q, want %q", c.path, c.acr, s.ACR, c.want)
+		}
 	}
 }
 

@@ -24,6 +24,6 @@ const service = (name: string, infinite: string[] = []) => ({
 });
 
 export default defineConfig({
-  identity: service("identity", ["listInviteCodes"]),
+  identity: service("identity", ["listInviteCodes", "listOperatorActions"]),
   flags: service("flags"),
 });

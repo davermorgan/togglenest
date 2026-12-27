@@ -177,6 +177,39 @@ export interface InviteCode {
   usedAt?: string;
 }
 
+export type OperatorActionOperator = {
+  /** Their `sub`. */
+  id: string;
+  /** Left out if they have no account. */
+  displayName?: string;
+};
+
+/**
+ * What it was done to.
+ */
+export type OperatorActionTarget = {
+  /** Such as `invite_code`. */
+  type: string;
+  id: string;
+};
+
+export interface OperatorAction {
+  id: string;
+  /** What was done, such as `invite_code_created`. More will be added. */
+  action: string;
+  operator: OperatorActionOperator;
+  /** What it was done to. */
+  target: OperatorActionTarget;
+  reason?: string;
+  at: string;
+}
+
+export interface OperatorActionList {
+  items: OperatorAction[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
 export interface InviteCodeList {
   items: InviteCode[];
   /** @nullable */
@@ -197,6 +230,8 @@ export interface Problem {
   status: number;
   detail?: string;
   code: string;
+  /** With `step_up_required`, the `acr_values` to sign in with, separated by spaces. */
+  acrValues?: string;
   errors?: ProblemErrorsItem[];
 }
 
@@ -211,7 +246,9 @@ export type UnauthorizedResponse = Problem;
 export type ValidationFailedResponse = Problem;
 
 /**
- * Only the deployment's operators can do this (`not_operator`).
+ * `not_operator`: only the deployment's operators can do this.
+ * `step_up_required`: the caller is one, but has to sign in more
+ * strongly. `acrValues` says what to ask the identity provider for.
  */
 export type NotOperatorResponse = Problem;
 
@@ -236,6 +273,19 @@ export type LimitParameter = number;
  * `nextCursor` from the previous page.
  */
 export type CursorParameter = string;
+
+export type ListOperatorActionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /**
+   * `nextCursor` from the previous page.
+   * @maxLength 200
+   */
+  cursor?: CursorParameter;
+};
 
 export type ListInviteCodesParams = {
   /**
@@ -1098,6 +1148,312 @@ export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership
   const queryOptions = getGetMembershipQueryOptions(organisationId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMembership>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Other services ask this, as the caller, before an operator operation
+ * of their own (ADR 0029).
+ * @summary Whether the caller may use the admin console
+ */
+export const checkOperator = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/identity/operator`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getCheckOperatorQueryKey = () => {
+    const queryKey = [
+    `/api/identity/operator`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof checkOperator>>, UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getCheckOperatorQueryOptions = <TData = Awaited<ReturnType<typeof checkOperator>>, TError = UnauthorizedResponse | NotOperatorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkOperator>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCheckOperatorQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof checkOperator>>> = ({ signal }) => checkOperator(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof checkOperator>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof checkOperator>>, TError> }
+}
+
+export type CheckOperatorQueryResult = NonNullable<Awaited<ReturnType<typeof checkOperator>>>
+export type CheckOperatorQueryError = UnauthorizedResponse | NotOperatorResponse
+
+
+/**
+ * Other services ask this, as the caller, before an operator operation
+ * of their own (ADR 0029).
+ * @summary Whether the caller may use the admin console
+ */
+export function useCheckOperator<TData = Awaited<ReturnType<typeof checkOperator>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkOperator>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkOperator>>,
+          TError,
+          Awaited<ReturnType<typeof checkOperator>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof checkOperator>>, TError> }
+/**
+ * Other services ask this, as the caller, before an operator operation
+ * of their own (ADR 0029).
+ * @summary Whether the caller may use the admin console
+ */
+export function useCheckOperator<TData = Awaited<ReturnType<typeof checkOperator>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkOperator>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkOperator>>,
+          TError,
+          Awaited<ReturnType<typeof checkOperator>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof checkOperator>>, TError> }
+/**
+ * Other services ask this, as the caller, before an operator operation
+ * of their own (ADR 0029).
+ * @summary Whether the caller may use the admin console
+ */
+export function useCheckOperator<TData = Awaited<ReturnType<typeof checkOperator>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkOperator>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof checkOperator>>, TError> }
+/**
+ * Other services ask this, as the caller, before an operator operation
+ * of their own (ADR 0029).
+ * @summary Whether the caller may use the admin console
+ */
+export function useCheckOperator<TData = Awaited<ReturnType<typeof checkOperator>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkOperator>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof checkOperator>>, TError> } {
+
+  const queryOptions = getCheckOperatorQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof checkOperator>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export const listOperatorActions = (
+    params?: ListOperatorActionsParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<OperatorActionList>(
+      {url: `/api/identity/operator/actions`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListOperatorActionsInfiniteQueryKey = (params?: ListOperatorActionsParams,) => {
+    const queryKey = [
+    'infinite', `/api/identity/operator/actions`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+export const getListOperatorActionsQueryKey = (params?: ListOperatorActionsParams,) => {
+    const queryKey = [
+    `/api/identity/operator/actions`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listOperatorActions>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getListOperatorActionsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: ListOperatorActionsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperatorActionsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperatorActions>>, QueryKey, ListOperatorActionsParams['cursor']> = ({ signal, pageParam }) => listOperatorActions({...params, ...(pageParam != null ? { 'cursor': pageParam } : {})}, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> }
+}
+
+export type ListOperatorActionsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listOperatorActions>>>
+export type ListOperatorActionsInfiniteQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  ListOperatorActionsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperatorActions>>,
+          TError,
+          Awaited<ReturnType<typeof listOperatorActions>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperatorActions>>,
+          TError,
+          Awaited<ReturnType<typeof listOperatorActions>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>>, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>>, }
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> } {
+
+  const queryOptions = getListOperatorActionsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListOperatorActionsQueryOptions = <TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: ListOperatorActionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperatorActionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperatorActions>>> = ({ signal }) => listOperatorActions(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> }
+}
+
+export type ListOperatorActionsQueryResult = NonNullable<Awaited<ReturnType<typeof listOperatorActions>>>
+export type ListOperatorActionsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  ListOperatorActionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperatorActions>>,
+          TError,
+          Awaited<ReturnType<typeof listOperatorActions>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperatorActions>>,
+          TError,
+          Awaited<ReturnType<typeof listOperatorActions>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> } {
+
+  const queryOptions = getListOperatorActionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

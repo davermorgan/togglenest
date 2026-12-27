@@ -72,7 +72,7 @@ func run() error {
 	}
 	cancelIndexes()
 
-	svc := accounts.NewService(st, accounts.Options{SignUp: cfg.SignUp, Operators: cfg.Operators, MaxMembers: cfg.MaxMembers})
+	svc := accounts.NewService(st, accounts.Options{SignUp: cfg.SignUp, Operators: cfg.Operators, OperatorACR: cfg.OperatorACR, MaxMembers: cfg.MaxMembers})
 	handler, err := httpapi.NewHandler(svc, log)
 	if err != nil {
 		return err

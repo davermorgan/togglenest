@@ -29,6 +29,8 @@ tags:
     description: The organisations accounts belong to, which own projects and flags.
   - name: invite-codes
     description: Codes that let people join while sign-up is by invitation.
+  - name: operator
+    description: For the people who run the deployment, in the admin console (ADR 0029).
 paths:
   /me:
     get:
@@ -314,6 +316,43 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /operator:
+    get:
+      operationId: checkOperator
+      tags: [operator]
+      summary: Whether the caller may use the admin console
+      description: |
+        Other services ask this, as the caller, before an operator operation
+        of their own (ADR 0029).
+      responses:
+        "204":
+          description: They may
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/actions:
+    get:
+      operationId: listOperatorActions
+      tags: [operator]
+      summary: What operators have done in this service, newest first (operators only)
+      description: Kept for a year. Nothing changes or deletes one before then.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of actions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorActionList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
   /invite-codes:
     get:
       operationId: listInviteCodes
@@ -416,7 +455,10 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     NotOperator:
-      description: "Only the deployment's operators can do this (`not_operator`)."
+      description: |
+        `not_operator`: only the deployment's operators can do this.
+        `step_up_required`: the caller is one, but has to sign in more
+        strongly. `acrValues` says what to ask the identity provider for.
       content:
         application/problem+json:
           schema:
@@ -626,6 +668,52 @@ components:
           type: string
           format: date-time
           description: When someone joined with it. A code is used once.
+    OperatorAction:
+      type: object
+      required: [id, action, operator, target, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+          description: What was done, such as `invite_code_created`. More will be added.
+        operator:
+          type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+              description: Their `sub`.
+            displayName:
+              type: string
+              description: Left out if they have no account.
+        target:
+          type: object
+          required: [type, id]
+          description: What it was done to.
+          properties:
+            type:
+              type: string
+              description: Such as `invite_code`.
+            id:
+              type: string
+        reason:
+          type: string
+        at:
+          type: string
+          format: date-time
+    OperatorActionList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorAction"
+        nextCursor:
+          type: string
+          nullable: true
     InviteCodeList:
       type: object
       required: [items, nextCursor]
@@ -652,6 +740,9 @@ components:
           type: string
         code:
           type: string
+        acrValues:
+          type: string
+          description: With `step_up_required`, the `acr_values` to sign in with, separated by spaces.
         errors:
           type: array
           items:

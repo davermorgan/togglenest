@@ -22,10 +22,18 @@ const Header = "X-User-Id"
 // up to 255 ASCII characters.
 const MaxIDLength = 255
 
-type contextKey struct{}
+// ACRHeader is set by the gateway to the token's acr, if it has one: how
+// strongly the caller signed in, in the identity provider's own terms (ADR
+// 0029).
+const ACRHeader = "X-Auth-Acr"
+
+type (
+	contextKey    struct{}
+	acrContextKey struct{}
+)
 
 // Middleware puts the caller's ID in the request context, and on its span
-// and log lines (telemetry.UserID). Requests without a valid X-User-Id get
+// and log lines (telemetry.UserID), and their acr. Requests without a valid X-User-Id get
 // 401 as Problem Details (RFC 9457), so handlers behind it can rely on
 // FromContext.
 func Middleware(next http.Handler) http.Handler {
@@ -36,7 +44,7 @@ func Middleware(next http.Handler) http.Handler {
 			return
 		}
 		ctx := telemetry.With(WithID(r.Context(), id), telemetry.UserID.String(id))
-		next.ServeHTTP(w, r.WithContext(ctx))
+		next.ServeHTTP(w, r.WithContext(WithACR(ctx, r.Header.Get(ACRHeader))))
 	})
 }
 
@@ -64,6 +72,18 @@ func WithID(ctx context.Context, id string) context.Context {
 func FromContext(ctx context.Context) (string, bool) {
 	id, _ := ctx.Value(contextKey{}).(string)
 	return id, id != ""
+}
+
+// WithACR returns a context carrying how strongly the caller signed in.
+func WithACR(ctx context.Context, acr string) context.Context {
+	return context.WithValue(ctx, acrContextKey{}, acr)
+}
+
+// ACR returns how strongly the caller signed in, or "" if their token
+// doesn't say.
+func ACR(ctx context.Context) string {
+	acr, _ := ctx.Value(acrContextKey{}).(string)
+	return acr
 }
 
 func writeUnauthorized(w http.ResponseWriter) {

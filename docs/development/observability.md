@@ -7,10 +7,10 @@ Locally, `task up:observability` adds Grafana's `otel-lgtm` container: open http
 ## What's recorded
 
 - A span per request, named after its operation in the spec, with the caller and these attributes where they apply: `togglenest.organisation.id`, `togglenest.project.id`, `togglenest.flag.key`, `togglenest.environment`, `togglenest.sdk_key.id`, `togglenest.evaluation.reason`.
-- Metrics: `togglenest.flags.evaluations` (by reason, and whether in bulk), `togglenest.flags.changes`, `togglenest.identity.accounts.joined`, `togglenest.identity.invite_codes.created`, `togglenest.identity.team_invites.created`, `togglenest.identity.members.changes` (by what changed), and HTTP server metrics.
+- Metrics: `togglenest.flags.evaluations` (by reason, and whether in bulk), `togglenest.flags.changes`, `togglenest.identity.accounts.joined`, `togglenest.identity.invite_codes.created`, `togglenest.identity.team_invites.created`, `togglenest.identity.members.changes` (by what changed), `togglenest.identity.operator.actions` (by action), and HTTP server metrics.
 - JSON logs with the trace and span IDs.
 
-**Never recorded**: evaluation contexts (the customer's users' data), SDK secrets, tokens, query strings.
+**Never recorded**: evaluation contexts (the customer's users' data), names, emails, operators' reasons, SDK secrets, tokens, query strings.
 
 ## Alarms
 

@@ -1,6 +1,6 @@
-import { createBrowserRouter, createMemoryRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from "react-router";
+import { OperatorOnly } from "./app/OperatorOnly";
 import { RequireAuth } from "./app/RequireAuth";
-import { InviteCodes } from "./pages/InviteCodes";
 import { JoinTeam } from "./pages/JoinTeam";
 import { NotFound } from "./pages/NotFound";
 import { Organisation } from "./pages/Organisation";
@@ -18,8 +18,10 @@ export const routes: RouteObject[] = [
       { path: "/organisations/:organisationId/people", element: <People /> },
       { path: "/join-team", element: <JoinTeam /> },
       { path: "/projects/:projectId", element: <ProjectPage /> },
-      // Operators only: the page says so to anyone else.
-      { path: "/invite-codes", element: <InviteCodes /> },
+      // The admin console, for operators only (ADR 0029).
+      { path: "/admin/*", element: <OperatorOnly /> },
+      // Where invite codes were before it.
+      { path: "/invite-codes", element: <Navigate to="/admin/invite-codes" replace /> },
       { path: "*", element: <NotFound /> },
     ],
   },
