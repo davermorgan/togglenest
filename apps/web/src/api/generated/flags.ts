@@ -23,7 +23,8 @@
  * A flag that's off in the key's environment evaluates with reason
  * `DISABLED` and no value, so the SDK uses the default in the code. A flag
  * that's on serves its environment's variant, with reason `STATIC`.
- * Targeting rules and percentage rollouts come later.
+ * Targeting rules and percentage rollouts choose who gets which variant
+ * (ADR 0027).
  *
  * OpenAPI spec version: 0.1.0
  */
