@@ -73,7 +73,8 @@ func TestCheckOperator(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/problem+json")
 		w.WriteHeader(status)
-		_, _ = w.Write([]byte(body))
+		// JSON from a fake identity service, not HTML: nothing to escape.
+		_, _ = w.Write([]byte(body)) // nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter
 	}))
 	defer identity.Close()
 	c, err := members.New(identity.URL + "/api/identity")
