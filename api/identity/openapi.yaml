@@ -164,6 +164,8 @@ paths:
                 $ref: "#/components/schemas/MemberList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotMember"
   /organisations/{organisationId}/members/{memberId}:
@@ -310,6 +312,8 @@ paths:
                 $ref: "#/components/schemas/Membership"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           description: "There's no such organisation, or the caller isn't in it (`not_member`)."
           content:
@@ -487,6 +491,229 @@ paths:
           $ref: "#/components/responses/NotMember"
         "409":
           description: "They're an owner already (`already_owner`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/account/suspend:
+    post:
+      operationId: suspendAccount
+      tags: [operator]
+      summary: Stop someone using Togglenest (operators only)
+      description: |
+        They stay in their organisations, but every operation answers `403
+        account_suspended` except `GET /me`, which says why. If they're
+        suspended already, this changes until when and why.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountSuspension"
+      responses:
+        "200":
+          description: As it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundAccountDetail"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          description: "There's no such account (`not_joined`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "They run this deployment (`is_operator`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/account/lift:
+    post:
+      operationId: liftAccount
+      tags: [operator]
+      summary: Lift an account's suspension (operators only)
+      description: |
+        It can be used again at once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountReason"
+      responses:
+        "200":
+          description: As it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundAccountDetail"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          description: "There's no such account (`not_joined`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "It isn't suspended (`not_suspended`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/account/remove:
+    post:
+      operationId: removeAccount
+      tags: [operator]
+      summary: Delete an account (operators only)
+      description: |
+        With it go any organisations only they are in, and everything in
+        those. If this fails part of the way, the account stays locked and
+        doing it again finishes it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountReason"
+      responses:
+        "204":
+          description: Removed
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          description: "There's no such account (`not_joined`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "They run this deployment (`is_operator`), or they're the only owner of an organisation that others are in (`last_owner`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "The flags service couldn't delete its part, or this deployment doesn't say where it is (`removal_unfinished`). Try again: it carries on from where it stopped."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/organisations/{organisationId}/suspend:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+    post:
+      operationId: suspendOrganisation
+      tags: [operator]
+      summary: Stop anyone changing an organisation or what it has (operators only)
+      description: |
+        Its members can still see everything, and its SDK keys keep working:
+        apps get the flags as they were. If it's suspended already, this
+        changes until when and why.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Suspending"
+      responses:
+        "200":
+          description: As it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundOrganisationDetail"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotMember"
+  /operator/organisations/{organisationId}/lift:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+    post:
+      operationId: liftOrganisation
+      tags: [operator]
+      summary: Lift an organisation's suspension (operators only)
+      description: |
+        Its members can change it again at once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reason"
+      responses:
+        "200":
+          description: As it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundOrganisationDetail"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotMember"
+        "409":
+          description: "It isn't suspended (`not_suspended`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/organisations/{organisationId}/remove:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+    post:
+      operationId: removeOrganisation
+      tags: [operator]
+      summary: Delete an organisation and everything it has (operators only)
+      description: |
+        Its projects, flags and SDK keys go first, so apps using them stop
+        getting flags. Its members keep their accounts. If this fails part
+        of the way, the organisation stays locked and doing it again
+        finishes it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reason"
+      responses:
+        "204":
+          description: Removed
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotMember"
+        "503":
+          description: "The flags service couldn't delete its part, or this deployment doesn't say where it is (`removal_unfinished`). Try again: it carries on from where it stopped."
           content:
             application/problem+json:
               schema:
@@ -725,8 +952,18 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    Stopped:
+      description: |
+        `account_suspended`: the people who run this deployment have stopped
+        the caller from using it. `organisation_suspended`: they've stopped
+        anyone changing what the organisation has. Any operation that needs
+        the caller to have joined can answer either (ADR 0030).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     NotOwner:
-      description: "Only the organisation's owners can do this (`not_owner`)."
+      description: "Only the organisation's owners can do this (`not_owner`), or it's suspended (`organisation_suspended`), or they are (`account_suspended`)."
       content:
         application/problem+json:
           schema:
@@ -758,6 +995,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AccountOrganisation"
+        suspended:
+          $ref: "#/components/schemas/Suspended"
     AccountOrganisation:
       type: object
       required: [id, name, role]
@@ -769,6 +1008,8 @@ components:
           $ref: "#/components/schemas/OrganisationName"
         role:
           $ref: "#/components/schemas/Role"
+        suspended:
+          $ref: "#/components/schemas/Suspended"
     JoinRequest:
       type: object
       required: [displayName]
@@ -794,6 +1035,9 @@ components:
           maxLength: 255
         role:
           $ref: "#/components/schemas/Role"
+        organisationSuspended:
+          type: boolean
+          description: Nobody may change what the organisation has. Seeing it is fine.
     Role:
       type: string
       enum: [owner, member]
@@ -1109,6 +1353,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AccountOrganisation"
+        suspended:
+          $ref: "#/components/schemas/Suspended"
+        removing:
+          type: boolean
+          description: Deleting it was started and has to be finished. Remove it again.
     FoundOrganisation:
       type: object
       required: [id, name, createdAt]
@@ -1148,6 +1397,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FoundMember"
+        suspended:
+          $ref: "#/components/schemas/Suspended"
+        removing:
+          type: boolean
+          description: Deleting it was started and has to be finished. Remove it again.
     FoundMember:
       type: object
       required: [id, accountId, displayName, role, joinedAt]
@@ -1164,6 +1418,79 @@ components:
         joinedAt:
           type: string
           format: date-time
+    AccountSuspension:
+      type: object
+      required: [id, reason]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The account's `sub`.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did, and shown to whoever it stops.
+        until:
+          type: string
+          format: date-time
+          description: When it ends by itself. Left out, it lasts until it's lifted.
+    AccountReason:
+      type: object
+      required: [id, reason]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The account's `sub`.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did.
+    Suspending:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did, and shown to whoever it stops.
+        until:
+          type: string
+          format: date-time
+          description: When it ends by itself. Left out, it lasts until it's lifted.
+    Reason:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did.
+    Suspended:
+      type: object
+      description: |
+        Set while the people who run this deployment have stopped it being
+        used. It has no reason if it's being deleted.
+      properties:
+        until:
+          type: string
+          format: date-time
+        reason:
+          type: string
     NewOwner:
       type: object
       required: [memberId, reason]

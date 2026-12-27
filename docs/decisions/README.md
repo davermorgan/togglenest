@@ -35,3 +35,4 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0027](0027-targeting-rules-and-rollouts.md) | Targeting rules and percentage rollouts | Accepted |
 | [0028](0028-inviting-teammates.md) | Inviting teammates to an organisation | Accepted |
 | [0029](0029-the-admin-console.md) | The admin console | Accepted |
+| [0030](0030-suspending-and-removing.md) | Suspending and removing accounts and organisations | Accepted |

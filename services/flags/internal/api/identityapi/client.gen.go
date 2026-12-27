@@ -37,6 +37,9 @@ type Membership struct {
 	AccountId      string             `json:"accountId"`
 	OrganisationId openapi_types.UUID `json:"organisationId"`
 
+	// OrganisationSuspended Nobody may change what the organisation has. Seeing it is fine.
+	OrganisationSuspended *bool `json:"organisationSuspended,omitempty"`
+
 	// Role Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
 	Role Role `json:"role"`
 }
@@ -70,6 +73,9 @@ type OrganisationId = openapi_types.UUID
 
 // NotOperator Problem Details (RFC 9457).
 type NotOperator = Problem
+
+// Stopped Problem Details (RFC 9457).
+type Stopped = Problem
 
 // Unauthorized Problem Details (RFC 9457).
 type Unauthorized = Problem
@@ -382,6 +388,8 @@ type GetMembershipResponse struct {
 	JSON200 *Membership
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Stopped
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Problem
 }
@@ -394,6 +402,11 @@ func (r GetMembershipResponse) GetJSON200() *Membership {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r GetMembershipResponse) GetApplicationproblemJSON401() *Unauthorized {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetMembershipResponse) GetApplicationproblemJSON403() *Stopped {
+	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
@@ -525,6 +538,13 @@ func ParseGetMembershipResponse(rsp *http.Response) (*GetMembershipResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Stopped
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Problem

@@ -87,3 +87,23 @@ func TestOperatorsActionsAreRecorded(t *testing.T) {
 		t.Errorf("sam reads the record: %v", err)
 	}
 }
+
+func (f *fakeStore) SuspendAccount(context.Context, string, *accounts.Suspension, accounts.Action) error {
+	return f.fail
+}
+
+func (f *fakeStore) SuspendOrganisation(context.Context, uuid.UUID, *accounts.Suspension, accounts.Action) error {
+	return f.fail
+}
+
+func (f *fakeStore) StartRemovingOrganisation(context.Context, uuid.UUID) error { return f.fail }
+
+func (f *fakeStore) RemoveOrganisation(context.Context, uuid.UUID, accounts.Action) error {
+	return f.fail
+}
+
+func (f *fakeStore) StartRemovingAccount(context.Context, string) ([]uuid.UUID, error) {
+	return nil, f.fail
+}
+
+func (f *fakeStore) RemoveAccount(context.Context, string, accounts.Action) error { return f.fail }

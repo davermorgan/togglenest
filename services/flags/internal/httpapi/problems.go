@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -54,6 +55,18 @@ func notMember() api.Problem {
 
 func flagExists() api.Problem {
 	return problem(http.StatusConflict, "flag_exists", "The project already has a flag with that key")
+}
+
+// suspended is the answer to anything an operator has stopped (ADR 0030),
+// whichever operation it was.
+func suspended(err error) (api.Problem, bool) {
+	switch {
+	case errors.Is(err, flags.ErrAccountSuspended):
+		return problem(http.StatusForbidden, "account_suspended", "Your account is suspended"), true
+	case errors.Is(err, flags.ErrOrganisationSuspended):
+		return problem(http.StatusForbidden, "organisation_suspended", "The organisation is suspended, so nothing in it can be changed"), true
+	}
+	return api.Problem{}, false
 }
 
 func alreadyRevoked() api.Problem {

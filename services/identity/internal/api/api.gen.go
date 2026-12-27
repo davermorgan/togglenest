@@ -99,6 +99,10 @@ type Account struct {
 	// Operator Whether the account runs this deployment, and so can invite people.
 	Operator      bool                  `json:"operator"`
 	Organisations []AccountOrganisation `json:"organisations"`
+
+	// Suspended Set while the people who run this deployment have stopped it being
+	// used. It has no reason if it's being deleted.
+	Suspended *Suspended `json:"suspended,omitempty"`
 }
 
 // AccountOrganisation defines model for AccountOrganisation.
@@ -110,6 +114,31 @@ type AccountOrganisation struct {
 
 	// Role Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
 	Role Role `json:"role"`
+
+	// Suspended Set while the people who run this deployment have stopped it being
+	// used. It has no reason if it's being deleted.
+	Suspended *Suspended `json:"suspended,omitempty"`
+}
+
+// AccountReason defines model for AccountReason.
+type AccountReason struct {
+	// Id The account's `sub`.
+	Id string `json:"id"`
+
+	// Reason Kept in the record of what operators did.
+	Reason string `json:"reason"`
+}
+
+// AccountSuspension defines model for AccountSuspension.
+type AccountSuspension struct {
+	// Id The account's `sub`.
+	Id string `json:"id"`
+
+	// Reason Kept in the record of what operators did, and shown to whoever it stops.
+	Reason string `json:"reason"`
+
+	// Until When it ends by itself. Left out, it lasts until it's lifted.
+	Until *time.Time `json:"until,omitempty"`
 }
 
 // Deployment defines model for Deployment.
@@ -149,6 +178,13 @@ type FoundAccountDetail struct {
 	} `json:"inviteCode,omitempty"`
 	Operator      bool                  `json:"operator"`
 	Organisations []AccountOrganisation `json:"organisations"`
+
+	// Removing Deleting it was started and has to be finished. Remove it again.
+	Removing *bool `json:"removing,omitempty"`
+
+	// Suspended Set while the people who run this deployment have stopped it being
+	// used. It has no reason if it's being deleted.
+	Suspended *Suspended `json:"suspended,omitempty"`
 }
 
 // FoundAccountList defines model for FoundAccountList.
@@ -187,6 +223,13 @@ type FoundOrganisationDetail struct {
 
 	// Name Defaults to the display name when joining.
 	Name OrganisationName `json:"name"`
+
+	// Removing Deleting it was started and has to be finished. Remove it again.
+	Removing *bool `json:"removing,omitempty"`
+
+	// Suspended Set while the people who run this deployment have stopped it being
+	// used. It has no reason if it's being deleted.
+	Suspended *Suspended `json:"suspended,omitempty"`
 }
 
 // FoundOrganisationList defines model for FoundOrganisationList.
@@ -294,6 +337,9 @@ type Membership struct {
 	AccountId      string             `json:"accountId"`
 	OrganisationId openapi_types.UUID `json:"organisationId"`
 
+	// OrganisationSuspended Nobody may change what the organisation has. Seeing it is fine.
+	OrganisationSuspended *bool `json:"organisationSuspended,omitempty"`
+
 	// Role Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
 	Role Role `json:"role"`
 }
@@ -382,8 +428,30 @@ type Problem struct {
 	Type   string `json:"type"`
 }
 
+// Reason defines model for Reason.
+type Reason struct {
+	// Reason Kept in the record of what operators did.
+	Reason string `json:"reason"`
+}
+
 // Role Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
 type Role string
+
+// Suspended Set while the people who run this deployment have stopped it being
+// used. It has no reason if it's being deleted.
+type Suspended struct {
+	Reason *string    `json:"reason,omitempty"`
+	Until  *time.Time `json:"until,omitempty"`
+}
+
+// Suspending defines model for Suspending.
+type Suspending struct {
+	// Reason Kept in the record of what operators did, and shown to whoever it stops.
+	Reason string `json:"reason"`
+
+	// Until When it ends by itself. Left out, it lasts until it's lifted.
+	Until *time.Time `json:"until,omitempty"`
+}
 
 // TeamInvite defines model for TeamInvite.
 type TeamInvite struct {
@@ -435,6 +503,9 @@ type NotOperator = Problem
 
 // NotOwner Problem Details (RFC 9457).
 type NotOwner = Problem
+
+// Stopped Problem Details (RFC 9457).
+type Stopped = Problem
 
 // Unauthorized Problem Details (RFC 9457).
 type Unauthorized = Problem
@@ -504,14 +575,32 @@ type JoinJSONRequestBody = JoinRequest
 // AcceptTeamInviteJSONRequestBody defines body for AcceptTeamInvite for application/json ContentType.
 type AcceptTeamInviteJSONRequestBody = AcceptTeamInvite
 
+// LiftAccountJSONRequestBody defines body for LiftAccount for application/json ContentType.
+type LiftAccountJSONRequestBody = AccountReason
+
+// RemoveAccountJSONRequestBody defines body for RemoveAccount for application/json ContentType.
+type RemoveAccountJSONRequestBody = AccountReason
+
+// SuspendAccountJSONRequestBody defines body for SuspendAccount for application/json ContentType.
+type SuspendAccountJSONRequestBody = AccountSuspension
+
 // CreateInviteCodesJSONRequestBody defines body for CreateInviteCodes for application/json ContentType.
 type CreateInviteCodesJSONRequestBody = NewInviteCodes
 
 // RevokeInviteCodeJSONRequestBody defines body for RevokeInviteCode for application/json ContentType.
 type RevokeInviteCodeJSONRequestBody = InviteCodeRevocation
 
+// LiftOrganisationJSONRequestBody defines body for LiftOrganisation for application/json ContentType.
+type LiftOrganisationJSONRequestBody = Reason
+
 // MakeOwnerJSONRequestBody defines body for MakeOwner for application/json ContentType.
 type MakeOwnerJSONRequestBody = NewOwner
+
+// RemoveOrganisationJSONRequestBody defines body for RemoveOrganisation for application/json ContentType.
+type RemoveOrganisationJSONRequestBody = Reason
+
+// SuspendOrganisationJSONRequestBody defines body for SuspendOrganisation for application/json ContentType.
+type SuspendOrganisationJSONRequestBody = Suspending
 
 // CreateTeamInviteJSONRequestBody defines body for CreateTeamInvite for application/json ContentType.
 type CreateTeamInviteJSONRequestBody = NewTeamInvite
@@ -542,6 +631,15 @@ type ServerInterface interface {
 	// GetAnyAccount One account and its organisations (operators only)
 	// (GET /operator/account)
 	GetAnyAccount(w http.ResponseWriter, r *http.Request, params GetAnyAccountParams)
+	// LiftAccount Lift an account's suspension (operators only)
+	// (POST /operator/account/lift)
+	LiftAccount(w http.ResponseWriter, r *http.Request)
+	// RemoveAccount Delete an account (operators only)
+	// (POST /operator/account/remove)
+	RemoveAccount(w http.ResponseWriter, r *http.Request)
+	// SuspendAccount Stop someone using Togglenest (operators only)
+	// (POST /operator/account/suspend)
+	SuspendAccount(w http.ResponseWriter, r *http.Request)
 	// FindAccounts Find accounts, by name (operators only)
 	// (GET /operator/accounts)
 	FindAccounts(w http.ResponseWriter, r *http.Request, params FindAccountsParams)
@@ -566,9 +664,18 @@ type ServerInterface interface {
 	// GetAnyOrganisation One organisation and who's in it (operators only)
 	// (GET /operator/organisations/{organisationId})
 	GetAnyOrganisation(w http.ResponseWriter, r *http.Request, organisationId OrganisationId)
+	// LiftOrganisation Lift an organisation's suspension (operators only)
+	// (POST /operator/organisations/{organisationId}/lift)
+	LiftOrganisation(w http.ResponseWriter, r *http.Request, organisationId OrganisationId)
 	// MakeOwner Make a member an owner (operators only)
 	// (POST /operator/organisations/{organisationId}/owners)
 	MakeOwner(w http.ResponseWriter, r *http.Request, organisationId OrganisationId)
+	// RemoveOrganisation Delete an organisation and everything it has (operators only)
+	// (POST /operator/organisations/{organisationId}/remove)
+	RemoveOrganisation(w http.ResponseWriter, r *http.Request, organisationId OrganisationId)
+	// SuspendOrganisation Stop anyone changing an organisation or what it has (operators only)
+	// (POST /operator/organisations/{organisationId}/suspend)
+	SuspendOrganisation(w http.ResponseWriter, r *http.Request, organisationId OrganisationId)
 	// ListTeamInvites Team invites waiting to be used, newest first (owners only)
 	// (GET /organisations/{organisationId}/invites)
 	ListTeamInvites(w http.ResponseWriter, r *http.Request, organisationId OrganisationId)
@@ -767,6 +874,48 @@ func (siw *ServerInterfaceWrapper) GetAnyAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAnyAccount(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LiftAccount operation middleware
+func (siw *ServerInterfaceWrapper) LiftAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LiftAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveAccount operation middleware
+func (siw *ServerInterfaceWrapper) RemoveAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SuspendAccount operation middleware
+func (siw *ServerInterfaceWrapper) SuspendAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SuspendAccount(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1041,6 +1190,32 @@ func (siw *ServerInterfaceWrapper) GetAnyOrganisation(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// LiftOrganisation operation middleware
+func (siw *ServerInterfaceWrapper) LiftOrganisation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organisationId" -------------
+	var organisationId OrganisationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organisationId", r.PathValue("organisationId"), &organisationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organisationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LiftOrganisation(w, r, organisationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MakeOwner operation middleware
 func (siw *ServerInterfaceWrapper) MakeOwner(w http.ResponseWriter, r *http.Request) {
 
@@ -1058,6 +1233,58 @@ func (siw *ServerInterfaceWrapper) MakeOwner(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MakeOwner(w, r, organisationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveOrganisation operation middleware
+func (siw *ServerInterfaceWrapper) RemoveOrganisation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organisationId" -------------
+	var organisationId OrganisationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organisationId", r.PathValue("organisationId"), &organisationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organisationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveOrganisation(w, r, organisationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SuspendOrganisation operation middleware
+func (siw *ServerInterfaceWrapper) SuspendOrganisation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organisationId" -------------
+	var organisationId OrganisationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organisationId", r.PathValue("organisationId"), &organisationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organisationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SuspendOrganisation(w, r, organisationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1413,6 +1640,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/organisations", wrapper.FindOrganisations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/organisations/{organisationId}", wrapper.GetAnyOrganisation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/organisations/{organisationId}/owners", wrapper.MakeOwner)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/account/suspend", wrapper.SuspendAccount)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/account/lift", wrapper.LiftAccount)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/account/remove", wrapper.RemoveAccount)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/organisations/{organisationId}/suspend", wrapper.SuspendOrganisation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/organisations/{organisationId}/lift", wrapper.LiftOrganisation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/organisations/{organisationId}/remove", wrapper.RemoveOrganisation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/invite-codes", wrapper.ListInviteCodes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invite-codes", wrapper.CreateInviteCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/invite-codes", wrapper.CreateInviteCodes)
@@ -1430,6 +1663,8 @@ type NotMemberApplicationProblemPlusJSONResponse Problem
 type NotOperatorApplicationProblemPlusJSONResponse Problem
 
 type NotOwnerApplicationProblemPlusJSONResponse Problem
+
+type StoppedApplicationProblemPlusJSONResponse Problem
 
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
@@ -1947,6 +2182,308 @@ func (response GetAnyAccount404ApplicationProblemPlusJSONResponse) VisitGetAnyAc
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftAccountRequestObject struct {
+	Body *LiftAccountJSONRequestBody
+}
+
+type LiftAccountResponseObject interface {
+	VisitLiftAccountResponse(w http.ResponseWriter) error
+}
+
+type LiftAccount200JSONResponse FoundAccountDetail
+
+func (response LiftAccount200JSONResponse) VisitLiftAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftAccount400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response LiftAccount400ApplicationProblemPlusJSONResponse) VisitLiftAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftAccount401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LiftAccount401ApplicationProblemPlusJSONResponse) VisitLiftAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftAccount403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response LiftAccount403ApplicationProblemPlusJSONResponse) VisitLiftAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftAccount404ApplicationProblemPlusJSONResponse Problem
+
+func (response LiftAccount404ApplicationProblemPlusJSONResponse) VisitLiftAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftAccount409ApplicationProblemPlusJSONResponse Problem
+
+func (response LiftAccount409ApplicationProblemPlusJSONResponse) VisitLiftAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAccountRequestObject struct {
+	Body *RemoveAccountJSONRequestBody
+}
+
+type RemoveAccountResponseObject interface {
+	VisitRemoveAccountResponse(w http.ResponseWriter) error
+}
+
+type RemoveAccount204Response struct {
+}
+
+func (response RemoveAccount204Response) VisitRemoveAccountResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveAccount400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAccount400ApplicationProblemPlusJSONResponse) VisitRemoveAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAccount401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAccount401ApplicationProblemPlusJSONResponse) VisitRemoveAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAccount403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAccount403ApplicationProblemPlusJSONResponse) VisitRemoveAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAccount404ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAccount404ApplicationProblemPlusJSONResponse) VisitRemoveAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAccount409ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAccount409ApplicationProblemPlusJSONResponse) VisitRemoveAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAccount503ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAccount503ApplicationProblemPlusJSONResponse) VisitRemoveAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendAccountRequestObject struct {
+	Body *SuspendAccountJSONRequestBody
+}
+
+type SuspendAccountResponseObject interface {
+	VisitSuspendAccountResponse(w http.ResponseWriter) error
+}
+
+type SuspendAccount200JSONResponse FoundAccountDetail
+
+func (response SuspendAccount200JSONResponse) VisitSuspendAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendAccount400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SuspendAccount400ApplicationProblemPlusJSONResponse) VisitSuspendAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendAccount401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SuspendAccount401ApplicationProblemPlusJSONResponse) VisitSuspendAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendAccount403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response SuspendAccount403ApplicationProblemPlusJSONResponse) VisitSuspendAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendAccount404ApplicationProblemPlusJSONResponse Problem
+
+func (response SuspendAccount404ApplicationProblemPlusJSONResponse) VisitSuspendAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendAccount409ApplicationProblemPlusJSONResponse Problem
+
+func (response SuspendAccount409ApplicationProblemPlusJSONResponse) VisitSuspendAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2522,6 +3059,107 @@ func (response GetAnyOrganisation404ApplicationProblemPlusJSONResponse) VisitGet
 	return err
 }
 
+type LiftOrganisationRequestObject struct {
+	OrganisationId OrganisationId `json:"organisationId"`
+	Body           *LiftOrganisationJSONRequestBody
+}
+
+type LiftOrganisationResponseObject interface {
+	VisitLiftOrganisationResponse(w http.ResponseWriter) error
+}
+
+type LiftOrganisation200JSONResponse FoundOrganisationDetail
+
+func (response LiftOrganisation200JSONResponse) VisitLiftOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftOrganisation400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response LiftOrganisation400ApplicationProblemPlusJSONResponse) VisitLiftOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftOrganisation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LiftOrganisation401ApplicationProblemPlusJSONResponse) VisitLiftOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftOrganisation403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response LiftOrganisation403ApplicationProblemPlusJSONResponse) VisitLiftOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftOrganisation404ApplicationProblemPlusJSONResponse struct {
+	NotMemberApplicationProblemPlusJSONResponse
+}
+
+func (response LiftOrganisation404ApplicationProblemPlusJSONResponse) VisitLiftOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotMemberApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftOrganisation409ApplicationProblemPlusJSONResponse Problem
+
+func (response LiftOrganisation409ApplicationProblemPlusJSONResponse) VisitLiftOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MakeOwnerRequestObject struct {
 	OrganisationId OrganisationId `json:"organisationId"`
 	Body           *MakeOwnerJSONRequestBody
@@ -2619,6 +3257,188 @@ func (response MakeOwner409ApplicationProblemPlusJSONResponse) VisitMakeOwnerRes
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganisationRequestObject struct {
+	OrganisationId OrganisationId `json:"organisationId"`
+	Body           *RemoveOrganisationJSONRequestBody
+}
+
+type RemoveOrganisationResponseObject interface {
+	VisitRemoveOrganisationResponse(w http.ResponseWriter) error
+}
+
+type RemoveOrganisation204Response struct {
+}
+
+func (response RemoveOrganisation204Response) VisitRemoveOrganisationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveOrganisation400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveOrganisation400ApplicationProblemPlusJSONResponse) VisitRemoveOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganisation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveOrganisation401ApplicationProblemPlusJSONResponse) VisitRemoveOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganisation403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveOrganisation403ApplicationProblemPlusJSONResponse) VisitRemoveOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganisation404ApplicationProblemPlusJSONResponse struct {
+	NotMemberApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveOrganisation404ApplicationProblemPlusJSONResponse) VisitRemoveOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotMemberApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganisation503ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveOrganisation503ApplicationProblemPlusJSONResponse) VisitRemoveOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganisationRequestObject struct {
+	OrganisationId OrganisationId `json:"organisationId"`
+	Body           *SuspendOrganisationJSONRequestBody
+}
+
+type SuspendOrganisationResponseObject interface {
+	VisitSuspendOrganisationResponse(w http.ResponseWriter) error
+}
+
+type SuspendOrganisation200JSONResponse FoundOrganisationDetail
+
+func (response SuspendOrganisation200JSONResponse) VisitSuspendOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganisation400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SuspendOrganisation400ApplicationProblemPlusJSONResponse) VisitSuspendOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganisation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SuspendOrganisation401ApplicationProblemPlusJSONResponse) VisitSuspendOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganisation403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response SuspendOrganisation403ApplicationProblemPlusJSONResponse) VisitSuspendOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganisation404ApplicationProblemPlusJSONResponse struct {
+	NotMemberApplicationProblemPlusJSONResponse
+}
+
+func (response SuspendOrganisation404ApplicationProblemPlusJSONResponse) VisitSuspendOrganisationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotMemberApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2895,6 +3715,22 @@ func (response ListMembers401ApplicationProblemPlusJSONResponse) VisitListMember
 	return err
 }
 
+type ListMembers403ApplicationProblemPlusJSONResponse struct {
+	StoppedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMembers403ApplicationProblemPlusJSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.StoppedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMembers404ApplicationProblemPlusJSONResponse struct {
 	NotMemberApplicationProblemPlusJSONResponse
 }
@@ -3134,6 +3970,22 @@ func (response GetMembership401ApplicationProblemPlusJSONResponse) VisitGetMembe
 	return err
 }
 
+type GetMembership403ApplicationProblemPlusJSONResponse struct {
+	StoppedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMembership403ApplicationProblemPlusJSONResponse) VisitGetMembershipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.StoppedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMembership404ApplicationProblemPlusJSONResponse Problem
 
 func (response GetMembership404ApplicationProblemPlusJSONResponse) VisitGetMembershipResponse(w http.ResponseWriter) error {
@@ -3171,6 +4023,15 @@ type StrictServerInterface interface {
 	// GetAnyAccount One account and its organisations (operators only)
 	// (GET /operator/account)
 	GetAnyAccount(ctx context.Context, request GetAnyAccountRequestObject) (GetAnyAccountResponseObject, error)
+	// LiftAccount Lift an account's suspension (operators only)
+	// (POST /operator/account/lift)
+	LiftAccount(ctx context.Context, request LiftAccountRequestObject) (LiftAccountResponseObject, error)
+	// RemoveAccount Delete an account (operators only)
+	// (POST /operator/account/remove)
+	RemoveAccount(ctx context.Context, request RemoveAccountRequestObject) (RemoveAccountResponseObject, error)
+	// SuspendAccount Stop someone using Togglenest (operators only)
+	// (POST /operator/account/suspend)
+	SuspendAccount(ctx context.Context, request SuspendAccountRequestObject) (SuspendAccountResponseObject, error)
 	// FindAccounts Find accounts, by name (operators only)
 	// (GET /operator/accounts)
 	FindAccounts(ctx context.Context, request FindAccountsRequestObject) (FindAccountsResponseObject, error)
@@ -3195,9 +4056,18 @@ type StrictServerInterface interface {
 	// GetAnyOrganisation One organisation and who's in it (operators only)
 	// (GET /operator/organisations/{organisationId})
 	GetAnyOrganisation(ctx context.Context, request GetAnyOrganisationRequestObject) (GetAnyOrganisationResponseObject, error)
+	// LiftOrganisation Lift an organisation's suspension (operators only)
+	// (POST /operator/organisations/{organisationId}/lift)
+	LiftOrganisation(ctx context.Context, request LiftOrganisationRequestObject) (LiftOrganisationResponseObject, error)
 	// MakeOwner Make a member an owner (operators only)
 	// (POST /operator/organisations/{organisationId}/owners)
 	MakeOwner(ctx context.Context, request MakeOwnerRequestObject) (MakeOwnerResponseObject, error)
+	// RemoveOrganisation Delete an organisation and everything it has (operators only)
+	// (POST /operator/organisations/{organisationId}/remove)
+	RemoveOrganisation(ctx context.Context, request RemoveOrganisationRequestObject) (RemoveOrganisationResponseObject, error)
+	// SuspendOrganisation Stop anyone changing an organisation or what it has (operators only)
+	// (POST /operator/organisations/{organisationId}/suspend)
+	SuspendOrganisation(ctx context.Context, request SuspendOrganisationRequestObject) (SuspendOrganisationResponseObject, error)
 	// ListTeamInvites Team invites waiting to be used, newest first (owners only)
 	// (GET /organisations/{organisationId}/invites)
 	ListTeamInvites(ctx context.Context, request ListTeamInvitesRequestObject) (ListTeamInvitesResponseObject, error)
@@ -3456,6 +4326,99 @@ func (sh *strictHandler) GetAnyAccount(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// LiftAccount operation middleware
+func (sh *strictHandler) LiftAccount(w http.ResponseWriter, r *http.Request) {
+	var request LiftAccountRequestObject
+
+	var body LiftAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LiftAccount(ctx, request.(LiftAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LiftAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LiftAccountResponseObject); ok {
+		if err := validResponse.VisitLiftAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveAccount operation middleware
+func (sh *strictHandler) RemoveAccount(w http.ResponseWriter, r *http.Request) {
+	var request RemoveAccountRequestObject
+
+	var body RemoveAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveAccount(ctx, request.(RemoveAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveAccountResponseObject); ok {
+		if err := validResponse.VisitRemoveAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SuspendAccount operation middleware
+func (sh *strictHandler) SuspendAccount(w http.ResponseWriter, r *http.Request) {
+	var request SuspendAccountRequestObject
+
+	var body SuspendAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SuspendAccount(ctx, request.(SuspendAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SuspendAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SuspendAccountResponseObject); ok {
+		if err := validResponse.VisitSuspendAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // FindAccounts operation middleware
 func (sh *strictHandler) FindAccounts(w http.ResponseWriter, r *http.Request, params FindAccountsParams) {
 	var request FindAccountsRequestObject
@@ -3672,6 +4635,39 @@ func (sh *strictHandler) GetAnyOrganisation(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// LiftOrganisation operation middleware
+func (sh *strictHandler) LiftOrganisation(w http.ResponseWriter, r *http.Request, organisationId OrganisationId) {
+	var request LiftOrganisationRequestObject
+
+	request.OrganisationId = organisationId
+
+	var body LiftOrganisationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LiftOrganisation(ctx, request.(LiftOrganisationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LiftOrganisation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LiftOrganisationResponseObject); ok {
+		if err := validResponse.VisitLiftOrganisationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // MakeOwner operation middleware
 func (sh *strictHandler) MakeOwner(w http.ResponseWriter, r *http.Request, organisationId OrganisationId) {
 	var request MakeOwnerRequestObject
@@ -3698,6 +4694,72 @@ func (sh *strictHandler) MakeOwner(w http.ResponseWriter, r *http.Request, organ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MakeOwnerResponseObject); ok {
 		if err := validResponse.VisitMakeOwnerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveOrganisation operation middleware
+func (sh *strictHandler) RemoveOrganisation(w http.ResponseWriter, r *http.Request, organisationId OrganisationId) {
+	var request RemoveOrganisationRequestObject
+
+	request.OrganisationId = organisationId
+
+	var body RemoveOrganisationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveOrganisation(ctx, request.(RemoveOrganisationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveOrganisation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveOrganisationResponseObject); ok {
+		if err := validResponse.VisitRemoveOrganisationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SuspendOrganisation operation middleware
+func (sh *strictHandler) SuspendOrganisation(w http.ResponseWriter, r *http.Request, organisationId OrganisationId) {
+	var request SuspendOrganisationRequestObject
+
+	request.OrganisationId = organisationId
+
+	var body SuspendOrganisationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SuspendOrganisation(ctx, request.(SuspendOrganisationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SuspendOrganisation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SuspendOrganisationResponseObject); ok {
+		if err := validResponse.VisitSuspendOrganisationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3909,94 +4971,111 @@ func (sh *strictHandler) GetMembership(w http.ResponseWriter, r *http.Request, o
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"1mFcuiAB/t5vPvD2VCV0P13/7wA=",
+	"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",
+	"AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

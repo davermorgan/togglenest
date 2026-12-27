@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
+	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
 	"github.com/davermorgan/togglenest/services/identity/internal/api"
 )
 
@@ -52,6 +54,34 @@ func inviteRequired() api.Problem {
 
 func inviteInvalid() api.Problem {
 	return problem(http.StatusForbidden, "invite_invalid", "That invite code can't be used")
+}
+
+// suspended is the answer to anything an operator has stopped (ADR 0030),
+// whichever operation it was.
+func suspended(err error) (api.Problem, bool) {
+	switch {
+	case errors.Is(err, accounts.ErrAccountSuspended):
+		return problem(http.StatusForbidden, "account_suspended", "Your account is suspended"), true
+	case errors.Is(err, accounts.ErrOrganisationSuspended):
+		return problem(http.StatusForbidden, "organisation_suspended", "The organisation is suspended, so nothing in it can be changed"), true
+	}
+	return api.Problem{}, false
+}
+
+func notSuspended() api.Problem {
+	return problem(http.StatusConflict, "not_suspended", "It isn't suspended")
+}
+
+func isOperator() api.Problem {
+	return problem(http.StatusConflict, "is_operator", "They run this Togglenest, which only its configuration can change")
+}
+
+func onlyOwnerOfTeam() api.Problem {
+	return problem(http.StatusConflict, "last_owner", "They're the only owner of an organisation that others are in: make someone else an owner, or remove it, first")
+}
+
+func removalUnfinished() api.Problem {
+	return problem(http.StatusServiceUnavailable, "removal_unfinished", "The projects and flags couldn't be deleted, so it's only been locked. Try again to finish")
 }
 
 func inviteSpent() api.Problem {

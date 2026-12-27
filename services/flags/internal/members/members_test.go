@@ -16,7 +16,7 @@ import (
 	"github.com/davermorgan/togglenest/services/flags/internal/members"
 )
 
-func TestRole(t *testing.T) {
+func TestMembership(t *testing.T) {
 	org := uuid.MustParse("01940000-0000-7000-8000-000000000001")
 	var sawAuth string
 	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -44,22 +44,22 @@ func TestRole(t *testing.T) {
 	}
 	ctx := onbehalf.WithAuthorization(context.Background(), "Bearer sams-token")
 
-	role, err := c.Role(ctx, org)
-	if err != nil || role != "owner" {
-		t.Fatalf("role = %q, %v", role, err)
+	m, err := c.Membership(ctx, org)
+	if err != nil || m != (flags.Membership{Role: "owner"}) {
+		t.Fatalf("membership = %+v, %v", m, err)
 	}
 	if sawAuth != "Bearer sams-token" {
 		t.Fatalf("identity saw Authorization %q, want the caller's token", sawAuth)
 	}
-	if _, err := c.Role(ctx, uuid.New()); !errors.Is(err, flags.ErrNotMember) {
+	if _, err := c.Membership(ctx, uuid.New()); !errors.Is(err, flags.ErrNotMember) {
 		t.Fatalf("not a member: %v", err)
 	}
-	if _, err := c.Role(ctx, uuid.MustParse("00000000-0000-0000-0000-000000000500")); err == nil || errors.Is(err, flags.ErrNotMember) {
+	if _, err := c.Membership(ctx, uuid.MustParse("00000000-0000-0000-0000-000000000500")); err == nil || errors.Is(err, flags.ErrNotMember) {
 		t.Fatalf("identity failing: %v", err)
 	}
 
 	identity.Close()
-	if _, err := c.Role(ctx, org); err == nil {
+	if _, err := c.Membership(ctx, org); err == nil {
 		t.Fatal("identity down: no error")
 	}
 }
@@ -103,5 +103,30 @@ func TestCheckOperator(t *testing.T) {
 	identity.Close()
 	if err := c.CheckOperator(ctx); err == nil {
 		t.Error("identity down: no error")
+	}
+}
+
+func TestSuspended(t *testing.T) {
+	status, body := http.StatusOK, `{"organisationId":"01940000-0000-7000-8000-000000000001","accountId":"sam","role":"owner","organisationSuspended":true}`
+	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/problem+json")
+		if status == http.StatusOK {
+			w.Header().Set("Content-Type", "application/json")
+		}
+		w.WriteHeader(status)
+		// JSON from a fake identity service, not HTML: nothing to escape.
+		_, _ = w.Write([]byte(body)) // nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter
+	}))
+	defer identity.Close()
+	c, err := members.New(identity.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err := c.Membership(context.Background(), uuid.New()); err != nil || !m.Suspended {
+		t.Errorf("a suspended organisation: %+v, %v", m, err)
+	}
+	status, body = http.StatusForbidden, `{"type":"/problems/account-suspended","title":"x","status":403,"code":"account_suspended"}`
+	if _, err := c.Membership(context.Background(), uuid.New()); !errors.Is(err, flags.ErrAccountSuspended) {
+		t.Errorf("a suspended account: %v", err)
 	}
 }

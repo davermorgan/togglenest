@@ -57,6 +57,9 @@ module "identity" {
     IDENTITY_MAX_MEMBERS  = var.max_members
     IDENTITY_OPERATORS    = join(",", var.operators)
     IDENTITY_OPERATOR_ACR = join(",", var.operator_acr)
+    # As the operator, through the API, to delete an organisation's flags
+    # (ADR 0030).
+    IDENTITY_FLAGS_URL = "${module.api.endpoint}/api/flags"
   }
   mongodb = {
     project_id   = module.mongodb.project_id

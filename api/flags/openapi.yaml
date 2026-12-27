@@ -116,6 +116,8 @@ paths:
                 $ref: "#/components/schemas/Project"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
   /projects/{projectId}/flags:
@@ -139,6 +141,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -167,6 +171,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -192,6 +198,8 @@ paths:
                 $ref: "#/components/schemas/Flag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
     put:
@@ -219,6 +227,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -236,6 +246,8 @@ paths:
           description: Deleted
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
   /projects/{projectId}/sdk-keys:
@@ -254,6 +266,8 @@ paths:
                 $ref: "#/components/schemas/SdkKeyList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -278,6 +292,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
   /projects/{projectId}/sdk-keys/{sdkKeyId}:
@@ -293,6 +309,8 @@ paths:
           description: Revoked
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
   /operator/projects:
@@ -449,6 +467,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OperatorActionList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/organisations/{organisationId}/remove:
+    parameters:
+      - name: organisationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: removeOrganisation
+      tags: [operator]
+      summary: Delete everything an organisation has here (operators only)
+      description: |
+        The identity service asks this, as the operator, when it deletes the
+        organisation itself (ADR 0030). There may be nothing left to delete.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reason"
+      responses:
+        "204":
+          description: Removed
         "400":
           $ref: "#/components/responses/ValidationFailed"
         "401":
@@ -619,6 +667,16 @@ components:
         type: string
         maxLength: 200
   responses:
+    Stopped:
+      description: |
+        `account_suspended`: the people who run this deployment have stopped
+        the caller from using it. `organisation_suspended`: they've stopped
+        anyone changing what the organisation has. Any operation that needs
+        the caller to have joined can answer either (ADR 0030).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     Unauthorized:
       description: "No caller (`unauthorized`)."
       content:
@@ -912,6 +970,17 @@ components:
         nextCursor:
           type: string
           nullable: true
+    Reason:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did.
     Usage:
       type: object
       required: [withProject, withSdkKey]

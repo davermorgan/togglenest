@@ -1,0 +1,11 @@
+# Generates internal/api/flagsapi: a client for the flags API operations this
+# service calls, through the gateway as its caller (ADR 0002, ADR 0005). Run
+# `go generate ./...`.
+package: flagsapi
+output: client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  include-operation-ids:
+    - removeOrganisation

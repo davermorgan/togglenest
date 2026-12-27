@@ -1,6 +1,6 @@
 // Package members asks the identity service whether the caller belongs to an
-// organisation, or runs the deployment: through the gateway, as the caller, with their token (ADR
-// 0005). It implements flags.Members.
+// organisation, or runs the deployment: through the gateway, as the caller,
+// with their token (ADR 0005). It implements flags.Members.
 package members
 
 import (
@@ -40,19 +40,26 @@ func New(baseURL string) (*Client, error) {
 	return &Client{api: c}, nil
 }
 
-// Role returns the caller's role in the organisation, or flags.ErrNotMember.
-func (c *Client) Role(ctx context.Context, organisationID uuid.UUID) (string, error) {
+// Membership returns the caller's membership of the organisation,
+// flags.ErrNotMember or flags.ErrAccountSuspended.
+func (c *Client) Membership(ctx context.Context, organisationID uuid.UUID) (flags.Membership, error) {
 	res, err := c.api.GetMembershipWithResponse(ctx, organisationID)
 	if err != nil {
-		return "", fmt.Errorf("ask identity about membership: %w", err)
+		return flags.Membership{}, fmt.Errorf("ask identity about membership: %w", err)
 	}
 	switch {
 	case res.JSON200 != nil:
-		return string(res.JSON200.Role), nil
+		m := flags.Membership{Role: string(res.JSON200.Role)}
+		if s := res.JSON200.OrganisationSuspended; s != nil {
+			m.Suspended = *s
+		}
+		return m, nil
 	case res.StatusCode() == http.StatusNotFound:
-		return "", flags.ErrNotMember
+		return flags.Membership{}, flags.ErrNotMember
+	case res.ApplicationproblemJSON403 != nil && res.ApplicationproblemJSON403.Code == "account_suspended":
+		return flags.Membership{}, flags.ErrAccountSuspended
 	}
-	return "", fmt.Errorf("ask identity about membership: status %d", res.StatusCode())
+	return flags.Membership{}, fmt.Errorf("ask identity about membership: status %d", res.StatusCode())
 }
 
 // CheckOperator returns an *operator.Denied, with identity's own reason,

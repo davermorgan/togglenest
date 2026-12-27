@@ -300,3 +300,93 @@ func TestOperatorActionPages(t *testing.T) {
 		t.Errorf("as Sam: %d", res.Status)
 	}
 }
+
+// Suspended (ADR 0030): everything can be seen, and nothing changed.
+func TestSuspendedOrganisation(t *testing.T) {
+	h := newHarness(t)
+	p := h.project(t)
+	h.flag(t, p, checkout())
+	secret := h.sdkKey(t, p, "production")
+	h.who["suspended"] = samsOrg
+	base := fmt.Sprintf("/flags/projects/%s", p.Id)
+	for _, path := range []string{"/flags/projects?organisationId=" + samsOrg.String(), base, base + "/flags", base + "/flags/new-checkout", base + "/sdk-keys"} {
+		if res := h.do(t, sam, http.MethodGet, path, nil); res.Status != http.StatusOK {
+			t.Errorf("GET %s: %d %s", path, res.Status, res.Body)
+		}
+	}
+	for _, c := range []servicetest.Request{
+		{Method: http.MethodPost, Path: "/flags/projects", Body: map[string]any{"organisationId": samsOrg, "name": "Another"}},
+		{Method: http.MethodPost, Path: base + "/flags", Body: map[string]any{"key": "b", "name": "B", "type": "boolean", "variants": map[string]any{"on": true}, "defaultVariant": "on"}},
+		{Method: http.MethodPut, Path: base + "/flags/new-checkout", Body: map[string]any{"name": "New checkout", "version": 1, "variants": map[string]any{"on": true, "off": false},
+			"environments": map[string]any{"development": map[string]any{"enabled": true, "variant": "on"}, "production": map[string]any{"enabled": true, "variant": "on"}}}},
+		{Method: http.MethodDelete, Path: base + "/flags/new-checkout"},
+		{Method: http.MethodPost, Path: base + "/sdk-keys", Body: map[string]any{"environment": "production", "name": "Another"}},
+	} {
+		if res := h.do(t, sam, c.Method, c.Path, c.Body); res.Status != http.StatusForbidden || res.Code(t) != "organisation_suspended" {
+			t.Errorf("%s %s: %d %s", c.Method, c.Path, res.Status, res.Body)
+		}
+	}
+	// Their customers' apps carry on.
+	evaluate := func() int {
+		return h.Do(t, servicetest.Request{Method: http.MethodPost, Path: "/flags/ofrep/v1/evaluate/flags",
+			Body: map[string]any{"context": map[string]any{}}, Header: map[string]string{"X-API-Key": secret}}).Status
+	}
+	if s := evaluate(); s != http.StatusOK {
+		t.Errorf("evaluating: %d", s)
+	}
+	// A leaked key can still be stopped.
+	var l api.SdkKeyList
+	h.do(t, sam, http.MethodGet, base+"/sdk-keys", nil).Decode(t, &l)
+	if res := h.do(t, sam, http.MethodDelete, base+"/sdk-keys/"+l.Items[0].Id.String(), nil); res.Status != http.StatusNoContent {
+		t.Errorf("revoke: %d %s", res.Status, res.Body)
+	}
+	if s := evaluate(); s != http.StatusUnauthorized {
+		t.Errorf("evaluating once it's revoked: %d", s)
+	}
+	// A suspended account can't even look.
+	h.who[sam+" suspended"] = samsOrg
+	for _, path := range []string{base, "/flags/projects?organisationId=" + samsOrg.String()} {
+		if res := h.do(t, sam, http.MethodGet, path, nil); res.Status != http.StatusForbidden || res.Code(t) != "account_suspended" {
+			t.Errorf("GET %s with a suspended account: %d %s", path, res.Status, res.Body)
+		}
+	}
+}
+
+func TestRemovingAnOrganisation(t *testing.T) {
+	h := newHarness(t)
+	p, second := h.project(t), h.project(t)
+	h.flag(t, p, checkout())
+	h.flag(t, second, checkout())
+	secret := h.sdkKey(t, p, "production")
+	res := h.do(t, alex, http.MethodPost, "/flags/projects", map[string]any{"organisationId": alexsOrg, "name": "Alex's"})
+	var alexs api.Project
+	res.Decode(t, &alexs)
+	remove := func(user string) servicetest.Response {
+		return h.do(t, user, http.MethodPost, "/flags/operator/organisations/"+samsOrg.String()+"/remove", map[string]any{"reason": "Closed"})
+	}
+	if res := remove(sam); res.Status != http.StatusForbidden || res.Code(t) != "not_operator" {
+		t.Errorf("as Sam: %d %s", res.Status, res.Body)
+	}
+	// Doing it again is fine, and isn't recorded twice.
+	for range 2 {
+		if res := remove(ops); res.Status != http.StatusNoContent {
+			t.Fatalf("remove: %d %s", res.Status, res.Body)
+		}
+	}
+	for _, id := range []uuid.UUID{p.Id, second.Id} {
+		if res := h.do(t, ops, http.MethodGet, fmt.Sprintf("/flags/operator/projects/%s/flags", id), nil); res.Status != http.StatusNotFound {
+			t.Errorf("project %s: %d", id, res.Status)
+		}
+	}
+	if res := h.do(t, ops, http.MethodPost, "/flags/operator/sdk-keys/find", map[string]any{"secret": secret}); res.Status != http.StatusNotFound {
+		t.Errorf("the key: %d", res.Status)
+	}
+	if res := h.do(t, alex, http.MethodGet, "/flags/projects/"+alexs.Id.String(), nil); res.Status != http.StatusOK {
+		t.Errorf("Alex's project: %d", res.Status)
+	}
+	var as api.OperatorActionList
+	h.do(t, ops, http.MethodGet, "/flags/operator/actions", nil).Decode(t, &as)
+	if len(as.Items) != 1 || as.Items[0].Action != "organisation_removed" || as.Items[0].Target.Id != samsOrg.String() {
+		t.Errorf("actions = %+v", as.Items)
+	}
+}

@@ -35,6 +35,9 @@ type Options struct {
 	// MaxMembers is how many people an organisation can have, counting team
 	// invites that are waiting; the constant MaxMembers if 0.
 	MaxMembers int
+	// Projects deletes what organisations have in the flags service. Without
+	// it, nothing can be removed.
+	Projects Projects
 	// Now is the clock; time.Now if nil.
 	Now func() time.Time
 }

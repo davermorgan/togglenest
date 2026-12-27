@@ -2,7 +2,7 @@
 
 **Account.** A person who has joined Togglenest. Identified by their sign-in provider's `sub`. Has a display name.
 
-**Operator.** Someone who runs a deployment (`IDENTITY_OPERATORS`). Joins without an invite code, and has the admin console (ADR 0029): makes invite codes, finds accounts and organisations, sees their projects, flags and SDK keys (never a flag's values or rules, or a key's secret), makes a member an owner, and sees what operators have done. Can't change anyone's flags. Set by configuration only.
+**Operator.** Someone who runs a deployment (`IDENTITY_OPERATORS`). Joins without an invite code, and has the admin console (ADR 0029): makes invite codes, finds accounts and organisations, sees their projects, flags and SDK keys (never a flag's values or rules, or a key's secret), makes a member an owner, suspends and removes accounts and organisations, revokes leaked SDK keys, and sees what operators have done. Can't change anyone's flags. Set by configuration only.
 
 **Operator action.** Something an operator changed: who, what, to what, when and, where it affects someone, why. Each service keeps its own, for a year. Nothing can alter one.
 
@@ -15,6 +15,10 @@
 **Project.** The flags for one app or product, and its **environments**: `development` and `production` to start.
 
 **Flag.** What an app asks for by **key**, e.g. `new-checkout`. Has a **type** (boolean, string, integer, float or object), named **variants** with values of that type, and for each environment a **setting**: on or off, **rules** and a **default** (ADR 0027). Changes carry a **version** so two people can't overwrite each other.
+
+**Suspended.** Stopped by an operator, until it's lifted or a time they gave (ADR 0030). A suspended account can't use Togglenest. A suspended organisation can be seen but not changed, and its apps keep getting its flags.
+
+**Removed.** Deleted for good by an operator, with everything only it had: an organisation's projects, flags and SDK keys, or an account's place in its organisations.
 
 **SDK key.** What an app evaluates flags with: one project, one environment. The secret starts `tn_` and is shown once. An operator can revoke a leaked one: it stops working, and stays in the project's list with the reason until a member removes it.
 

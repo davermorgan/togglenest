@@ -23,6 +23,7 @@ import (
 	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
 	"github.com/davermorgan/togglenest/services/identity/internal/config"
 	"github.com/davermorgan/togglenest/services/identity/internal/httpapi"
+	"github.com/davermorgan/togglenest/services/identity/internal/projects"
 	"github.com/davermorgan/togglenest/services/identity/internal/store"
 )
 
@@ -72,7 +73,14 @@ func run() error {
 	}
 	cancelIndexes()
 
-	svc := accounts.NewService(st, accounts.Options{SignUp: cfg.SignUp, Operators: cfg.Operators, OperatorACR: cfg.OperatorACR, MaxMembers: cfg.MaxMembers})
+	opts := accounts.Options{SignUp: cfg.SignUp, Operators: cfg.Operators, OperatorACR: cfg.OperatorACR, MaxMembers: cfg.MaxMembers}
+	if cfg.FlagsURL != "" {
+		// Projects and flags are the flags service's to delete (ADR 0030).
+		if opts.Projects, err = projects.New(cfg.FlagsURL); err != nil {
+			return fmt.Errorf("flags client: %w", err)
+		}
+	}
+	svc := accounts.NewService(st, opts)
 	handler, err := httpapi.NewHandler(svc, log)
 	if err != nil {
 		return err

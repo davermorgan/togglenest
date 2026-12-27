@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/davermorgan/togglenest/libs/go/caller"
+	"github.com/davermorgan/togglenest/libs/go/onbehalf"
 	"github.com/davermorgan/togglenest/libs/go/telemetry"
 	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
 	"github.com/davermorgan/togglenest/services/identity/internal/api"
@@ -45,12 +47,16 @@ func NewHandler(svc *accounts.Service, log *slog.Logger) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	strict := api.NewStrictHandlerWithOptions(s, []api.StrictMiddlewareFunc{operation}, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(s, []api.StrictMiddlewareFunc{s.notSuspended, operation}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			// Bodies are already checked against the spec, so this is rare.
 			writeProblem(w, validationFailed([]fieldError{{Field: "", Message: err.Error()}}))
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			if p, ok := suspended(err); ok {
+				writeProblem(w, p)
+				return
+			}
 			telemetry.Error(r.Context(), err)
 			log.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 			writeProblem(w, internalError())
@@ -66,7 +72,7 @@ func NewHandler(svc *accounts.Service, log *slog.Logger) (http.Handler, error) {
 	var h http.Handler = routes
 	h = validate(h)
 	h = limitBody(h)
-	h = caller.Middleware(h)
+	h = caller.Middleware(onbehalfOfOperators(h))
 	h = recoverer(log, h)
 	h = telemetry.Middleware(h)
 	return h, nil
@@ -78,6 +84,32 @@ func operation(f api.StrictHandlerFunc, operationID string) api.StrictHandlerFun
 		telemetry.Operation(ctx, operationID, r.Pattern)
 		return f(ctx, w, r, req)
 	}
+}
+
+// notSuspended refuses callers who operators have stopped (ADR 0030),
+// whatever they ask for but their own account, which says why.
+func (s *server) notSuspended(f api.StrictHandlerFunc, operationID string) api.StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, req any) (any, error) {
+		if operationID != "GetMe" {
+			if err := s.svc.CheckAccount(ctx, callerID(ctx)); err != nil {
+				return nil, err
+			}
+		}
+		return f(ctx, w, r, req)
+	}
+}
+
+// onbehalfOfOperators keeps the caller's token for the operator operations
+// that call the flags service. Nothing else here calls another service.
+func onbehalfOfOperators(next http.Handler) http.Handler {
+	keep := onbehalf.Middleware(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, BasePath+"/operator/") {
+			keep.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func limitBody(next http.Handler) http.Handler {
@@ -150,12 +182,16 @@ func signedIn(ctx context.Context) accounts.Caller {
 	return accounts.Caller{ID: callerID(ctx), ACR: caller.ACR(ctx)}
 }
 
-func (s *server) account(a accounts.Account, ms []accounts.Membership) api.Account {
+func (s *server) accountOrganisations(ms []accounts.Membership) []api.AccountOrganisation {
 	orgs := make([]api.AccountOrganisation, 0, len(ms))
 	for _, m := range ms {
-		orgs = append(orgs, api.AccountOrganisation{Id: m.OrganisationID, Name: m.OrganisationName, Role: api.Role(m.Role)})
+		orgs = append(orgs, api.AccountOrganisation{Id: m.OrganisationID, Name: m.OrganisationName, Role: api.Role(m.Role), Suspended: s.suspended(m.OrganisationStanding)})
 	}
-	return api.Account{Id: a.ID, DisplayName: a.DisplayName, Operator: s.svc.IsOperator(a.ID), CreatedAt: a.CreatedAt, Organisations: orgs}
+	return orgs
+}
+
+func (s *server) account(a accounts.Account, ms []accounts.Membership) api.Account {
+	return api.Account{Suspended: s.suspended(a.Standing), Id: a.ID, DisplayName: a.DisplayName, Operator: s.svc.IsOperator(a.ID), CreatedAt: a.CreatedAt, Organisations: s.accountOrganisations(ms)}
 }
 
 func (s *server) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMeResponseObject, error) {
@@ -210,5 +246,6 @@ func (s *server) GetMembership(ctx context.Context, req api.GetMembershipRequest
 	if err != nil {
 		return nil, err
 	}
-	return api.GetMembership200JSONResponse{OrganisationId: m.OrganisationID, AccountId: m.AccountID, Role: api.Role(m.Role)}, nil
+	stopped := s.svc.Stopped(m.OrganisationStanding)
+	return api.GetMembership200JSONResponse{OrganisationSuspended: &stopped, OrganisationId: m.OrganisationID, AccountId: m.AccountID, Role: api.Role(m.Role)}, nil
 }

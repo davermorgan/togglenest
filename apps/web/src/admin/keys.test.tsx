@@ -93,7 +93,7 @@ describe("leaked SDK keys", () => {
     api.keyActions = [action("1", "ops"), action("2", "someone-else")];
     renderApp("/admin/record");
     const lists = await screen.findByRole("navigation", { name: "Record of" });
-    await userEvent.click(within(lists).getByRole("link", { name: "SDK keys" }));
+    await userEvent.click(within(lists).getByRole("link", { name: "Projects and SDK keys" }));
     expect(await screen.findByRole("cell", { name: "Ops" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "someone-else" })).toBeInTheDocument();
     expect(screen.getAllByRole("cell", { name: "Revoked an SDK key" })).toHaveLength(2);

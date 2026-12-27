@@ -66,10 +66,20 @@ export const Role = {
   member: 'member',
 } as const;
 
+/**
+ * Set while the people who run this deployment have stopped it being
+ * used. It has no reason if it's being deleted.
+ */
+export interface Suspended {
+  until?: string;
+  reason?: string;
+}
+
 export interface AccountOrganisation {
   id: string;
   name: OrganisationName;
   role: Role;
+  suspended?: Suspended;
 }
 
 export interface Account {
@@ -83,6 +93,7 @@ export interface Account {
   operator: boolean;
   createdAt: string;
   organisations: AccountOrganisation[];
+  suspended?: Suspended;
 }
 
 export interface JoinRequest {
@@ -100,6 +111,8 @@ export interface Membership {
   /** @maxLength 255 */
   accountId: string;
   role: Role;
+  /** Nobody may change what the organisation has. Seeing it is fine. */
+  organisationSuspended?: boolean;
 }
 
 export interface Member {
@@ -330,6 +343,9 @@ export interface FoundAccountDetail {
   /** The invite code they joined with. Left out if they joined without one, or with a team invite. */
   inviteCode?: FoundAccountDetailInviteCode;
   organisations: AccountOrganisation[];
+  suspended?: Suspended;
+  /** Deleting it was started and has to be finished. Remove it again. */
+  removing?: boolean;
 }
 
 export interface FoundOrganisation {
@@ -358,6 +374,65 @@ export interface FoundOrganisationDetail {
   name: OrganisationName;
   createdAt: string;
   members: FoundMember[];
+  suspended?: Suspended;
+  /** Deleting it was started and has to be finished. Remove it again. */
+  removing?: boolean;
+}
+
+export interface AccountSuspension {
+  /**
+     * The account's `sub`.
+     * @minLength 1
+     * @maxLength 255
+     */
+  id: string;
+  /**
+     * Kept in the record of what operators did, and shown to whoever it stops.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
+  /** When it ends by itself. Left out, it lasts until it's lifted. */
+  until?: string;
+}
+
+export interface AccountReason {
+  /**
+     * The account's `sub`.
+     * @minLength 1
+     * @maxLength 255
+     */
+  id: string;
+  /**
+     * Kept in the record of what operators did.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
+}
+
+export interface Suspending {
+  /**
+     * Kept in the record of what operators did, and shown to whoever it stops.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
+  /** When it ends by itself. Left out, it lasts until it's lifted. */
+  until?: string;
+}
+
+export interface Reason {
+  /**
+     * Kept in the record of what operators did.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
 }
 
 export interface NewOwner {
@@ -420,7 +495,15 @@ export type NotOperatorResponse = Problem;
 export type NotMemberResponse = Problem;
 
 /**
- * Only the organisation's owners can do this (`not_owner`).
+ * `account_suspended`: the people who run this deployment have stopped
+ * the caller from using it. `organisation_suspended`: they've stopped
+ * anyone changing what the organisation has. Any operation that needs
+ * the caller to have joined can answer either (ADR 0030).
+ */
+export type StoppedResponse = Problem;
+
+/**
+ * Only the organisation's owners can do this (`not_owner`), or it's suspended (`organisation_suspended`), or they are (`account_suspended`).
  */
 export type NotOwnerResponse = Problem;
 
@@ -816,11 +899,11 @@ export const getListMembersQueryKey = (organisationId: string,) => {
     const queryKey = [
     `/api/identity/organisations/${organisationId}/members`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listMembers>>, UnauthorizedResponse | NotMemberResponse>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listMembers>>, UnauthorizedResponse | StoppedResponse | NotMemberResponse>;
     }
 
 
-export const getListMembersQueryOptions = <TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, }
+export const getListMembersQueryOptions = <TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | StoppedResponse | NotMemberResponse>(organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -839,14 +922,14 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListMembersQueryResult = NonNullable<Awaited<ReturnType<typeof listMembers>>>
-export type ListMembersQueryError = UnauthorizedResponse | NotMemberResponse
+export type ListMembersQueryError = UnauthorizedResponse | StoppedResponse | NotMemberResponse
 
 
 /**
  * Not paged, as an organisation has at most 100 members.
  * @summary Who's in an organisation, longest-standing first (members only)
  */
-export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(
+export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | StoppedResponse | NotMemberResponse>(
  organisationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listMembers>>,
@@ -860,7 +943,7 @@ export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, 
  * Not paged, as an organisation has at most 100 members.
  * @summary Who's in an organisation, longest-standing first (members only)
  */
-export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(
+export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | StoppedResponse | NotMemberResponse>(
  organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listMembers>>,
@@ -874,7 +957,7 @@ export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, 
  * Not paged, as an organisation has at most 100 members.
  * @summary Who's in an organisation, longest-standing first (members only)
  */
-export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(
+export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | StoppedResponse | NotMemberResponse>(
  organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
@@ -882,7 +965,7 @@ export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, 
  * Not paged, as an organisation has at most 100 members.
  * @summary Who's in an organisation, longest-standing first (members only)
  */
-export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(
+export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | StoppedResponse | NotMemberResponse>(
  organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> } {
@@ -1302,11 +1385,11 @@ export const getGetMembershipQueryKey = (organisationId: string,) => {
     const queryKey = [
     `/api/identity/organisations/${organisationId}/membership`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMembership>>, UnauthorizedResponse | Problem>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMembership>>, UnauthorizedResponse | StoppedResponse | Problem>;
     }
 
 
-export const getGetMembershipQueryOptions = <TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | Problem>(organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembership>>, TError, TData>>, }
+export const getGetMembershipQueryOptions = <TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | StoppedResponse | Problem>(organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembership>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -1325,7 +1408,7 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetMembershipQueryResult = NonNullable<Awaited<ReturnType<typeof getMembership>>>
-export type GetMembershipQueryError = UnauthorizedResponse | Problem
+export type GetMembershipQueryError = UnauthorizedResponse | StoppedResponse | Problem
 
 
 /**
@@ -1333,7 +1416,7 @@ export type GetMembershipQueryError = UnauthorizedResponse | Problem
  * what an organisation owns (ADR 0005).
  * @summary The caller's membership of an organisation
  */
-export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | Problem>(
+export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | StoppedResponse | Problem>(
  organisationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembership>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getMembership>>,
@@ -1348,7 +1431,7 @@ export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership
  * what an organisation owns (ADR 0005).
  * @summary The caller's membership of an organisation
  */
-export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | Problem>(
+export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | StoppedResponse | Problem>(
  organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembership>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getMembership>>,
@@ -1363,7 +1446,7 @@ export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership
  * what an organisation owns (ADR 0005).
  * @summary The caller's membership of an organisation
  */
-export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | Problem>(
+export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | StoppedResponse | Problem>(
  organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembership>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMembership>>, TError> }
@@ -1372,7 +1455,7 @@ export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership
  * what an organisation owns (ADR 0005).
  * @summary The caller's membership of an organisation
  */
-export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | Problem>(
+export function useGetMembership<TData = Awaited<ReturnType<typeof getMembership>>, TError = UnauthorizedResponse | StoppedResponse | Problem>(
  organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembership>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMembership>>, TError> } {
@@ -2314,6 +2397,447 @@ export const useMakeOwner = <TError = ValidationFailedResponse | UnauthorizedRes
         TContext
       > => {
       return useMutation(getMakeOwnerMutationOptions(options), queryClient);
+    }
+
+/**
+ * They stay in their organisations, but every operation answers `403
+ * account_suspended` except `GET /me`, which says why. If they're
+ * suspended already, this changes until when and why.
+ * @summary Stop someone using Togglenest (operators only)
+ */
+export const suspendAccount = (
+    accountSuspension: AccountSuspension,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundAccountDetail>(
+      {url: `/api/identity/operator/account/suspend`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: accountSuspension, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getSuspendAccountMutationKey = () => ['suspendAccount'] as const;
+
+export const getSuspendAccountMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof suspendAccount>>, TError,SuspendAccountMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof suspendAccount>>, TError,SuspendAccountMutationVariables, TContext> => {
+
+const mutationKey = getSuspendAccountMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof suspendAccount>>, SuspendAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  suspendAccount(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SuspendAccountMutationResult = NonNullable<Awaited<ReturnType<typeof suspendAccount>>>
+    export type SuspendAccountMutationBody = AccountSuspension
+    export type SuspendAccountMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem
+    export type SuspendAccountMutationVariables = {data: AccountSuspension}
+
+    /**
+ * They stay in their organisations, but every operation answers `403
+ * account_suspended` except `GET /me`, which says why. If they're
+ * suspended already, this changes until when and why.
+ * @summary Stop someone using Togglenest (operators only)
+ */
+export const useSuspendAccount = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof suspendAccount>>, TError,SuspendAccountMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof suspendAccount>>,
+        TError,
+        SuspendAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSuspendAccountMutationOptions(options), queryClient);
+    }
+
+/**
+ * It can be used again at once.
+ * @summary Lift an account's suspension (operators only)
+ */
+export const liftAccount = (
+    accountReason: AccountReason,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundAccountDetail>(
+      {url: `/api/identity/operator/account/lift`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: accountReason, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getLiftAccountMutationKey = () => ['liftAccount'] as const;
+
+export const getLiftAccountMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof liftAccount>>, TError,LiftAccountMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof liftAccount>>, TError,LiftAccountMutationVariables, TContext> => {
+
+const mutationKey = getLiftAccountMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof liftAccount>>, LiftAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  liftAccount(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LiftAccountMutationResult = NonNullable<Awaited<ReturnType<typeof liftAccount>>>
+    export type LiftAccountMutationBody = AccountReason
+    export type LiftAccountMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem
+    export type LiftAccountMutationVariables = {data: AccountReason}
+
+    /**
+ * It can be used again at once.
+ * @summary Lift an account's suspension (operators only)
+ */
+export const useLiftAccount = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof liftAccount>>, TError,LiftAccountMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof liftAccount>>,
+        TError,
+        LiftAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLiftAccountMutationOptions(options), queryClient);
+    }
+
+/**
+ * With it go any organisations only they are in, and everything in
+ * those. If this fails part of the way, the account stays locked and
+ * doing it again finishes it.
+ * @summary Delete an account (operators only)
+ */
+export const removeAccount = (
+    accountReason: AccountReason,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/identity/operator/account/remove`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: accountReason, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getRemoveAccountMutationKey = () => ['removeAccount'] as const;
+
+export const getRemoveAccountMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAccount>>, TError,RemoveAccountMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof removeAccount>>, TError,RemoveAccountMutationVariables, TContext> => {
+
+const mutationKey = getRemoveAccountMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeAccount>>, RemoveAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  removeAccount(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveAccountMutationResult = NonNullable<Awaited<ReturnType<typeof removeAccount>>>
+    export type RemoveAccountMutationBody = AccountReason
+    export type RemoveAccountMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem
+    export type RemoveAccountMutationVariables = {data: AccountReason}
+
+    /**
+ * With it go any organisations only they are in, and everything in
+ * those. If this fails part of the way, the account stays locked and
+ * doing it again finishes it.
+ * @summary Delete an account (operators only)
+ */
+export const useRemoveAccount = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAccount>>, TError,RemoveAccountMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeAccount>>,
+        TError,
+        RemoveAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveAccountMutationOptions(options), queryClient);
+    }
+
+/**
+ * Its members can still see everything, and its SDK keys keep working:
+ * apps get the flags as they were. If it's suspended already, this
+ * changes until when and why.
+ * @summary Stop anyone changing an organisation or what it has (operators only)
+ */
+export const suspendOrganisation = (
+    organisationId: string,
+    suspending: Suspending,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundOrganisationDetail>(
+      {url: `/api/identity/operator/organisations/${organisationId}/suspend`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: suspending, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getSuspendOrganisationMutationKey = () => ['suspendOrganisation'] as const;
+
+export const getSuspendOrganisationMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof suspendOrganisation>>, TError,SuspendOrganisationMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof suspendOrganisation>>, TError,SuspendOrganisationMutationVariables, TContext> => {
+
+const mutationKey = getSuspendOrganisationMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof suspendOrganisation>>, SuspendOrganisationMutationVariables> = (props) => {
+          const {organisationId,data} = props ?? {};
+
+          return  suspendOrganisation(organisationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SuspendOrganisationMutationResult = NonNullable<Awaited<ReturnType<typeof suspendOrganisation>>>
+    export type SuspendOrganisationMutationBody = Suspending
+    export type SuspendOrganisationMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse
+    export type SuspendOrganisationMutationVariables = {organisationId: string;data: Suspending}
+
+    /**
+ * Its members can still see everything, and its SDK keys keep working:
+ * apps get the flags as they were. If it's suspended already, this
+ * changes until when and why.
+ * @summary Stop anyone changing an organisation or what it has (operators only)
+ */
+export const useSuspendOrganisation = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof suspendOrganisation>>, TError,SuspendOrganisationMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof suspendOrganisation>>,
+        TError,
+        SuspendOrganisationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSuspendOrganisationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Its members can change it again at once.
+ * @summary Lift an organisation's suspension (operators only)
+ */
+export const liftOrganisation = (
+    organisationId: string,
+    reason: Reason,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundOrganisationDetail>(
+      {url: `/api/identity/operator/organisations/${organisationId}/lift`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reason, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getLiftOrganisationMutationKey = () => ['liftOrganisation'] as const;
+
+export const getLiftOrganisationMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof liftOrganisation>>, TError,LiftOrganisationMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof liftOrganisation>>, TError,LiftOrganisationMutationVariables, TContext> => {
+
+const mutationKey = getLiftOrganisationMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof liftOrganisation>>, LiftOrganisationMutationVariables> = (props) => {
+          const {organisationId,data} = props ?? {};
+
+          return  liftOrganisation(organisationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LiftOrganisationMutationResult = NonNullable<Awaited<ReturnType<typeof liftOrganisation>>>
+    export type LiftOrganisationMutationBody = Reason
+    export type LiftOrganisationMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem
+    export type LiftOrganisationMutationVariables = {organisationId: string;data: Reason}
+
+    /**
+ * Its members can change it again at once.
+ * @summary Lift an organisation's suspension (operators only)
+ */
+export const useLiftOrganisation = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof liftOrganisation>>, TError,LiftOrganisationMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof liftOrganisation>>,
+        TError,
+        LiftOrganisationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLiftOrganisationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Its projects, flags and SDK keys go first, so apps using them stop
+ * getting flags. Its members keep their accounts. If this fails part
+ * of the way, the organisation stays locked and doing it again
+ * finishes it.
+ * @summary Delete an organisation and everything it has (operators only)
+ */
+export const removeOrganisation = (
+    organisationId: string,
+    reason: Reason,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/identity/operator/organisations/${organisationId}/remove`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reason, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getRemoveOrganisationMutationKey = () => ['removeOrganisation'] as const;
+
+export const getRemoveOrganisationMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeOrganisation>>, TError,RemoveOrganisationMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof removeOrganisation>>, TError,RemoveOrganisationMutationVariables, TContext> => {
+
+const mutationKey = getRemoveOrganisationMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeOrganisation>>, RemoveOrganisationMutationVariables> = (props) => {
+          const {organisationId,data} = props ?? {};
+
+          return  removeOrganisation(organisationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveOrganisationMutationResult = NonNullable<Awaited<ReturnType<typeof removeOrganisation>>>
+    export type RemoveOrganisationMutationBody = Reason
+    export type RemoveOrganisationMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem
+    export type RemoveOrganisationMutationVariables = {organisationId: string;data: Reason}
+
+    /**
+ * Its projects, flags and SDK keys go first, so apps using them stop
+ * getting flags. Its members keep their accounts. If this fails part
+ * of the way, the organisation stays locked and doing it again
+ * finishes it.
+ * @summary Delete an organisation and everything it has (operators only)
+ */
+export const useRemoveOrganisation = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeOrganisation>>, TError,RemoveOrganisationMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeOrganisation>>,
+        TError,
+        RemoveOrganisationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveOrganisationMutationOptions(options), queryClient);
     }
 
 /**
