@@ -34,6 +34,8 @@ export class FakeApi {
   /** Everyone and every organisation, as operators find them. */
   everyone: FoundAccountDetail[] = [];
   everywhere: FoundOrganisationDetail[] = [];
+  /** The organisations of those who joined with an invite code. */
+  joinedOrganisations: string[] = [];
   /** What an operator has to sign in with, if they didn't. */
   stepUp: string | undefined;
   members: Member[] = [];
@@ -205,19 +207,48 @@ export class FakeApi {
       http.get("*/api/flags/operator/projects/:projectId/sdk-keys", ({ params }) =>
         HttpResponse.json({ items: this.keys.get(String(params.projectId)) ?? [] }),
       ),
-      http.get("*/api/identity/invite-codes", () =>
-        this.operator ? HttpResponse.json({ items: this.inviteCodes }) : problem(403, "not_operator"),
-      ),
-      http.post("*/api/identity/invite-codes", async ({ request }) => {
-        const body = (await request.json()) as { note?: string };
-        const code: InviteCode = {
+      http.get("*/api/identity/invite-codes", ({ request }) => {
+        if (!this.operator) return problem(403, "not_operator");
+        const params = new URL(request.url).searchParams;
+        const state = params.get("state");
+        const items = this.inviteCodes.filter(
+          (c) =>
+            (c.note ?? "").startsWith(params.get("note") ?? "") &&
+            (!state || state === (c.usedAt ? "used" : c.revokedAt ? "revoked" : "unused")),
+        );
+        return HttpResponse.json({ items, nextCursor: null });
+      }),
+      http.post("*/api/identity/operator/invite-codes", async ({ request }) => {
+        const body = (await request.json()) as { count: number; note?: string };
+        const items = Array.from({ length: body.count }, (): InviteCode => ({
           code: `NEWC-ODE${this.seq++}-XYZW`,
           createdAt: "2026-12-14T10:00:00Z",
-          expiresAt: "2026-12-28T10:00:00Z",
+          expiresAt: "2099-12-28T10:00:00Z",
           ...(body.note && { note: body.note }),
-        };
-        this.inviteCodes.unshift(code);
-        return HttpResponse.json(code, { status: 201 });
+        }));
+        this.inviteCodes.unshift(...items);
+        return HttpResponse.json({ items }, { status: 201 });
+      }),
+      http.post("*/api/identity/operator/invite-codes/revoke", async ({ request }) => {
+        const { code } = (await request.json()) as { code: string; reason: string };
+        const c = this.inviteCodes.find((x) => x.code === code);
+        if (!c) return problem(404, "not_found");
+        if (c.usedAt || c.revokedAt) return problem(409, "invite_spent", "That code has been used");
+        c.revokedAt = "2026-12-27T10:00:00Z";
+        return HttpResponse.json(c);
+      }),
+      http.get("*/api/identity/operator/joined", () =>
+        HttpResponse.json({
+          codes: this.inviteCodes.length,
+          joined: this.joinedOrganisations.length,
+          organisationIds: this.joinedOrganisations,
+        }),
+      ),
+      http.get("*/api/identity/operator/deployment", () => HttpResponse.json({ signUp: "invite", maxMembers: 6 })),
+      http.get("*/api/flags/operator/usage", ({ request }) => {
+        const n = new URL(request.url).searchParams.getAll("organisationId").length;
+        if (n > 100) return problem(400, "validation_failed");
+        return HttpResponse.json({ withProject: n, withSdkKey: 1 });
       }),
 
       http.get("*/api/flags/projects", ({ request }) => {

@@ -263,6 +263,13 @@ export interface FlagList {
   nextCursor: string | null;
 }
 
+export interface Usage {
+  /** How many organisations have a project. */
+  withProject: number;
+  /** How many have an SDK key in one of them. */
+  withSdkKey: number;
+}
+
 export interface FlagSummary {
   key: FlagKey;
   name: string;
@@ -500,6 +507,14 @@ export type ListAnyFlagsParams = {
    * @maxLength 200
    */
   cursor?: CursorParameter;
+};
+
+export type GetUsageParams = {
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  organisationId: string[];
 };
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -1848,6 +1863,101 @@ export function useListAnySdkKeys<TData = Awaited<ReturnType<typeof listAnySdkKe
   const queryOptions = getListAnySdkKeysQueryOptions(projectId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary How many of these organisations have made something (operators only)
+ */
+export const getUsage = (
+    params: GetUsageParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Usage>(
+      {url: `/api/flags/operator/usage`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getGetUsageQueryKey = (params?: GetUsageParams,) => {
+    const queryKey = [
+    `/api/flags/operator/usage`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getUsage>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getGetUsageQueryOptions = <TData = Awaited<ReturnType<typeof getUsage>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params: GetUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUsageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUsage>>> = ({ signal }) => getUsage(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsage>>, TError> }
+}
+
+export type GetUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getUsage>>>
+export type GetUsageQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary How many of these organisations have made something (operators only) */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: GetUsageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getUsage>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsage>>, TError> }
+/** @summary How many of these organisations have made something (operators only) */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: GetUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getUsage>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsage>>, TError> }
+/** @summary How many of these organisations have made something (operators only) */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: GetUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsage>>, TError> }
+/** @summary How many of these organisations have made something (operators only) */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: GetUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsage>>, TError> } {
+
+  const queryOptions = getGetUsageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsage>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

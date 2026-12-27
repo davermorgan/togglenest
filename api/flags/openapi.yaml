@@ -372,6 +372,35 @@ paths:
           $ref: "#/components/responses/NotOperator"
         "404":
           $ref: "#/components/responses/NotFound"
+  /operator/usage:
+    get:
+      operationId: getUsage
+      tags: [operator]
+      summary: How many of these organisations have made something (operators only)
+      parameters:
+        - name: organisationId
+          in: query
+          required: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items:
+              type: string
+              format: uuid
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usage"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
   /ofrep/v1/evaluate/flags/{key}:
     post:
       operationId: evaluateFlag
@@ -793,6 +822,16 @@ components:
         nextCursor:
           type: string
           nullable: true
+    Usage:
+      type: object
+      required: [withProject, withSdkKey]
+      properties:
+        withProject:
+          type: integer
+          description: How many organisations have a project.
+        withSdkKey:
+          type: integer
+          description: How many have an SDK key in one of them.
     FlagSummary:
       type: object
       required: [key, name, type, enabledIn, updatedAt]

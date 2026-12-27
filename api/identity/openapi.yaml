@@ -497,6 +497,12 @@ paths:
       tags: [invite-codes]
       summary: Invite codes, newest first (operators only)
       parameters:
+        - name: state
+          in: query
+          description: Only codes in this state.
+          schema:
+            $ref: "#/components/schemas/InviteCodeState"
+        - $ref: "#/components/parameters/Note"
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -531,6 +537,104 @@ paths:
                 $ref: "#/components/schemas/InviteCode"
         "400":
           $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/invite-codes:
+    post:
+      operationId: createInviteCodes
+      tags: [operator]
+      summary: Make several invite codes at once (operators only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewInviteCodes"
+      responses:
+        "201":
+          description: The codes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteCodeBatch"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/invite-codes/revoke:
+    post:
+      operationId: revokeInviteCode
+      tags: [operator]
+      summary: Stop an unused invite code from working (operators only)
+      description: The code is in the body, not the path, as paths are logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteCodeRevocation"
+      responses:
+        "200":
+          description: The code, revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteCode"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          description: "There's no such code (`not_found`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "It's been used, revoked or has expired (`invite_spent`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/joined:
+    get:
+      operationId: getJoined
+      tags: [operator]
+      summary: How many invite codes were made and used (operators only)
+      parameters:
+        - $ref: "#/components/parameters/Note"
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Joined"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/deployment:
+    get:
+      operationId: getDeployment
+      tags: [operator]
+      summary: How this deployment is set up (operators only)
+      description: Changing any of it means changing its configuration.
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deployment"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -571,6 +675,13 @@ components:
       schema:
         type: string
         maxLength: 255
+    Note:
+      name: note
+      in: query
+      description: Only codes whose note starts with this, ignoring case and accents.
+      schema:
+        type: string
+        maxLength: 200
     Limit:
       name: limit
       in: query
@@ -817,6 +928,92 @@ components:
           type: string
           format: date-time
           description: When someone joined with it. A code is used once.
+        usedBy:
+          type: object
+          required: [id, displayName]
+          description: Who joined with it. Only in lists.
+          properties:
+            id:
+              type: string
+            displayName:
+              type: string
+        revokedAt:
+          type: string
+          format: date-time
+          description: When an operator stopped it from working.
+    InviteCodeState:
+      type: string
+      enum: [unused, used, expired, revoked]
+    NewInviteCodes:
+      type: object
+      required: [count]
+      additionalProperties: false
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 50
+        note:
+          type: string
+          maxLength: 200
+          description: What they're for, the same for each.
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+          default: 14
+    InviteCodeBatch:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InviteCode"
+    InviteCodeRevocation:
+      type: object
+      required: [code, reason]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did.
+    Joined:
+      type: object
+      required: [codes, joined, organisationIds]
+      properties:
+        codes:
+          type: integer
+          description: How many codes were made.
+        joined:
+          type: integer
+          description: How many people joined with one.
+        organisationIds:
+          type: array
+          description: |
+            The organisations made for the latest 1,000 who joined, to ask
+            the flags API how they're used. Leaves out any they've left.
+          items:
+            type: string
+            format: uuid
+    Deployment:
+      type: object
+      required: [signUp, maxMembers]
+      properties:
+        signUp:
+          type: string
+          enum: [invite, open]
+          description: Whether joining takes an invite code.
+        maxMembers:
+          type: integer
+          description: How many people an organisation can have.
     OperatorAction:
       type: object
       required: [id, action, operator, target, at]

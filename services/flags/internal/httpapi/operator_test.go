@@ -106,6 +106,7 @@ func TestOperatorViewsAreForOperators(t *testing.T) {
 		"/flags/operator/projects?organisationId=" + samsOrg.String(),
 		fmt.Sprintf("/flags/operator/projects/%s/flags", p.Id),
 		fmt.Sprintf("/flags/operator/projects/%s/sdk-keys", p.Id),
+		"/flags/operator/usage?organisationId=" + samsOrg.String(),
 	} {
 		for user, want := range map[string]struct {
 			status int
@@ -146,5 +147,44 @@ func TestOperatorPathsSpeltOddly(t *testing.T) {
 		if rec.Code == http.StatusOK || strings.Contains(rec.Body.String(), "Web shop") {
 			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestUsage(t *testing.T) {
+	h := newHarness(t)
+	usage := func(orgs ...uuid.UUID) api.Usage {
+		t.Helper()
+		path := "/flags/operator/usage?"
+		for _, o := range orgs {
+			path += "organisationId=" + o.String() + "&"
+		}
+		res := h.do(t, ops, http.MethodGet, strings.TrimSuffix(path, "&"), nil)
+		if res.Status != http.StatusOK {
+			t.Fatalf("usage: %d %s", res.Status, res.Body)
+		}
+		var u api.Usage
+		res.Decode(t, &u)
+		return u
+	}
+	if u := usage(samsOrg, alexsOrg); u != (api.Usage{}) {
+		t.Errorf("before anything = %+v", u)
+	}
+	// Two projects and two keys still make one organisation.
+	p := h.project(t)
+	h.project(t)
+	h.sdkKey(t, p, "production")
+	h.sdkKey(t, p, "development")
+	res := h.do(t, alex, http.MethodPost, "/flags/projects", map[string]any{"organisationId": alexsOrg, "name": "Alex's"})
+	if res.Status != http.StatusCreated {
+		t.Fatalf("Alex's project: %d", res.Status)
+	}
+	if u := usage(samsOrg, alexsOrg, uuid.New()); u.WithProject != 2 || u.WithSdkKey != 1 {
+		t.Errorf("usage = %+v", u)
+	}
+	if u := usage(alexsOrg); u.WithProject != 1 || u.WithSdkKey != 0 {
+		t.Errorf("Alex's = %+v", u)
+	}
+	if res := h.do(t, ops, http.MethodGet, "/flags/operator/usage", nil); res.Status != http.StatusBadRequest {
+		t.Errorf("no organisations: %d", res.Status)
 	}
 }

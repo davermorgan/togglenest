@@ -29,12 +29,16 @@ type actionDoc struct {
 	At         time.Time `bson:"at"`
 }
 
-// record saves an action, in the transaction that makes the change.
-func (s *Store) record(ctx context.Context, a accounts.Action) error {
-	_, err := s.actions.InsertOne(ctx, actionDoc{
-		ID: a.ID.String(), OperatorID: a.OperatorID, Name: string(a.Name),
-		TargetType: a.Target.Type, TargetID: a.Target.ID, Reason: a.Reason, At: a.At,
-	})
+// record saves actions, in the transaction that makes the changes.
+func (s *Store) record(ctx context.Context, actions ...accounts.Action) error {
+	docs := make([]actionDoc, len(actions))
+	for i, a := range actions {
+		docs[i] = actionDoc{
+			ID: a.ID.String(), OperatorID: a.OperatorID, Name: string(a.Name),
+			TargetType: a.Target.Type, TargetID: a.Target.ID, Reason: a.Reason, At: a.At,
+		}
+	}
+	_, err := s.actions.InsertMany(ctx, docs)
 	return err
 }
 
@@ -95,6 +99,12 @@ func (s *Store) Actions(ctx context.Context, limit int, cursor string) (accounts
 // accents. The indexes on names use it too.
 var byName = &options.Collation{Locale: "en", Strength: 1}
 
+// startsWith matches text starting with prefix, in a query with byName.
+// U+FFFF sorts after every other character, in any collation.
+func startsWith(prefix string) bson.M {
+	return bson.M{"$gte": prefix, "$lt": prefix + "\uffff"}
+}
+
 // maxSkip bounds how far a search can be paged: far past anyone looking.
 const maxSkip = 10_000
 
@@ -122,8 +132,7 @@ func find[T any](ctx context.Context, c *mongo.Collection, name, search string, 
 		if !errors.Is(err, mongo.ErrNoDocuments) {
 			return accounts.Page[T]{}, err
 		}
-		// U+FFFF sorts after every other character, in any collation.
-		filter = bson.M{name: bson.M{"$gte": search, "$lt": search + "\uffff"}}
+		filter = bson.M{name: startsWith(search)}
 	}
 	cur, err := c.Find(ctx, filter, options.Find().SetCollation(byName).
 		SetSort(bson.D{{Key: name, Value: 1}, {Key: "_id", Value: 1}}).
@@ -155,21 +164,6 @@ func (s *Store) FindAccounts(ctx context.Context, search string, limit int, curs
 		page.Items = append(page.Items, accounts.Account{ID: d.ID, DisplayName: d.DisplayName, CreatedAt: d.CreatedAt})
 	}
 	return page, nil
-}
-
-func (s *Store) CodeUsedBy(ctx context.Context, accountID string) (*accounts.InviteCode, error) {
-	var d codeDoc
-	err := s.codes.FindOne(ctx, bson.M{"usedBy": accountID}).Decode(&d)
-	if errors.Is(err, mongo.ErrNoDocuments) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &accounts.InviteCode{
-		Code: d.Code, Note: d.Note, CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt,
-		ExpiresAt: d.ExpiresAt, UsedAt: d.UsedAt, UsedBy: d.UsedBy,
-	}, nil
 }
 
 func toOrganisation(d organisationDoc) (accounts.Organisation, error) {

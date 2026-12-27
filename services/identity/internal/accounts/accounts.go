@@ -64,7 +64,40 @@ type InviteCode struct {
 	ExpiresAt time.Time
 	UsedAt    *time.Time
 	UsedBy    string
+	// UsedByName is UsedBy's display name, in lists.
+	UsedByName string
+	RevokedAt  *time.Time
 }
+
+// InviteCodeState is where a code has got to.
+type InviteCodeState string
+
+const (
+	CodeUnused  InviteCodeState = "unused"
+	CodeUsed    InviteCodeState = "used"
+	CodeExpired InviteCodeState = "expired"
+	CodeRevoked InviteCodeState = "revoked"
+)
+
+// InviteCodeFilter chooses codes. Its zero value is all of them.
+type InviteCodeFilter struct {
+	// State at Now, or "" for any.
+	State InviteCodeState
+	Now   time.Time
+	// Note is how the note starts, ignoring case and accents.
+	Note string
+}
+
+// Joined is how invite codes turned into people.
+type Joined struct {
+	Codes, Joined int
+	// OrganisationIDs are those made for the latest MaxJoined who joined,
+	// if they're still in them.
+	OrganisationIDs []uuid.UUID
+}
+
+// MaxJoined is how many people Joined lists the organisations of.
+const MaxJoined = 1000
 
 // OrganisationMember is a membership as other members see it.
 type OrganisationMember struct {
@@ -153,10 +186,16 @@ type Store interface {
 	// ErrOrganisationFull.
 	AcceptTeamInvite(ctx context.Context, accountID, code string, at time.Time, maxMembers int) (Membership, error)
 
-	// CreateInviteCode saves a new code and the operator's action, all or
-	// nothing. It returns ErrCodeTaken if the code exists, which is
+	// CreateInviteCodes saves new codes and the operator's actions, all or
+	// nothing. It returns ErrCodeTaken if a code exists, which is
 	// vanishingly rare.
-	CreateInviteCode(ctx context.Context, code InviteCode, action Action) error
+	CreateInviteCodes(ctx context.Context, codes []InviteCode, actions []Action) error
+	// RevokeInviteCode stops an unused code from working from the action's
+	// time and saves the action, all or nothing. It returns ErrNoInviteCode,
+	// or ErrInviteSpent if the code no longer works anyway.
+	RevokeInviteCode(ctx context.Context, code string, action Action) (InviteCode, error)
+	// Joined counts the codes whose note starts with note, and who used them.
+	Joined(ctx context.Context, note string) (Joined, error)
 	// Actions lists what operators did, newest first. A cursor the store
 	// didn't make is ErrInvalidCursor.
 	Actions(ctx context.Context, limit int, cursor string) (Page[RecordedAction], error)
@@ -174,7 +213,7 @@ type Store interface {
 	MakeOwner(ctx context.Context, organisationID uuid.UUID, memberID string, action Action) error
 	// InviteCodes lists codes newest first. A cursor the store didn't make
 	// is ErrInvalidCursor.
-	InviteCodes(ctx context.Context, limit int, cursor string) (Page[InviteCode], error)
+	InviteCodes(ctx context.Context, filter InviteCodeFilter, limit int, cursor string) (Page[InviteCode], error)
 }
 
 var (
@@ -186,6 +225,8 @@ var (
 	ErrNotOperator    = errors.New("not an operator")
 	ErrStepUp         = errors.New("an operator has to sign in more strongly")
 	ErrCodeTaken      = errors.New("invite code already exists")
+	ErrNoInviteCode   = errors.New("no such invite code")
+	ErrInviteSpent    = errors.New("the invite code is used, revoked or expired")
 	ErrInvalidCursor  = errors.New("invalid cursor")
 
 	ErrNotOwner         = errors.New("not an owner of the organisation")

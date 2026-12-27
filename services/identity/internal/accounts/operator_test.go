@@ -27,6 +27,14 @@ func (f *fakeStore) FindOrganisations(context.Context, string, int, string) (acc
 	return accounts.Page[accounts.Organisation]{}, f.fail
 }
 
+func (f *fakeStore) RevokeInviteCode(context.Context, string, accounts.Action) (accounts.InviteCode, error) {
+	return accounts.InviteCode{}, f.fail
+}
+
+func (f *fakeStore) Joined(context.Context, string) (accounts.Joined, error) {
+	return accounts.Joined{}, f.fail
+}
+
 func (f *fakeStore) CodeUsedBy(context.Context, string) (*accounts.InviteCode, error) {
 	return nil, f.fail
 }
@@ -64,7 +72,7 @@ func TestCheckOperator(t *testing.T) {
 func TestOperatorsActionsAreRecorded(t *testing.T) {
 	svc, _ := newService(accounts.ByInvite)
 	ctx := context.Background()
-	code, err := svc.CreateInviteCode(ctx, accounts.Caller{ID: operator}, "", 0)
+	code, err := makeCode(svc, accounts.Caller{ID: operator}, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

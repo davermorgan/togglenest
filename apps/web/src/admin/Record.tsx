@@ -6,6 +6,7 @@ import { More } from "./Finder";
 
 const did: { [action: string]: string } = {
   invite_code_created: "Made an invite code",
+  invite_code_revoked: "Revoked an invite code",
   owner_made: "Made a member an owner",
 };
 

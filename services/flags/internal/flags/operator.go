@@ -34,3 +34,8 @@ func (s *Service) AnySDKKeys(ctx context.Context, projectID uuid.UUID) ([]SDKKey
 	}
 	return s.store.SDKKeys(ctx, projectID)
 }
+
+// Usage counts which of the organisations have made something.
+func (s *Service) Usage(ctx context.Context, organisationIDs []uuid.UUID) (Usage, error) {
+	return s.store.Usage(ctx, organisationIDs)
+}

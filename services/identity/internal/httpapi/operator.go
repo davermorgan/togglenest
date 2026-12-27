@@ -94,7 +94,7 @@ func (s *server) ListOperatorActions(ctx context.Context, req api.ListOperatorAc
 
 func (s *server) FindAccounts(ctx context.Context, req api.FindAccountsRequestObject) (api.FindAccountsResponseObject, error) {
 	limit, cursor := pageOf(req.Params.Limit, req.Params.Cursor)
-	page, err := s.svc.FindAccounts(ctx, signedIn(ctx), search(req.Params.Search), limit, cursor)
+	page, err := s.svc.FindAccounts(ctx, signedIn(ctx), text(req.Params.Search), limit, cursor)
 	if p, ok := s.refused(err); ok {
 		return api.FindAccounts403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
 	}
@@ -111,7 +111,8 @@ func (s *server) FindAccounts(ctx context.Context, req api.FindAccountsRequestOb
 	return out, nil
 }
 
-func search(s *string) string {
+// text is an optional string, or "".
+func text(s *string) string {
 	if s == nil {
 		return ""
 	}
@@ -150,7 +151,7 @@ func (s *server) GetAnyAccount(ctx context.Context, req api.GetAnyAccountRequest
 
 func (s *server) FindOrganisations(ctx context.Context, req api.FindOrganisationsRequestObject) (api.FindOrganisationsResponseObject, error) {
 	limit, cursor := pageOf(req.Params.Limit, req.Params.Cursor)
-	page, err := s.svc.FindOrganisations(ctx, signedIn(ctx), search(req.Params.Search), limit, cursor)
+	page, err := s.svc.FindOrganisations(ctx, signedIn(ctx), text(req.Params.Search), limit, cursor)
 	if p, ok := s.refused(err); ok {
 		return api.FindOrganisations403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
 	}

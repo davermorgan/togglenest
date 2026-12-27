@@ -23,6 +23,48 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for DeploymentSignUp.
+const (
+	Invite DeploymentSignUp = "invite"
+	Open   DeploymentSignUp = "open"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentSignUp enum.
+func (e DeploymentSignUp) Valid() bool {
+	switch e {
+	case Invite:
+		return true
+	case Open:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InviteCodeState.
+const (
+	Expired InviteCodeState = "expired"
+	Revoked InviteCodeState = "revoked"
+	Unused  InviteCodeState = "unused"
+	Used    InviteCodeState = "used"
+)
+
+// Valid indicates whether the value is a known member of the InviteCodeState enum.
+func (e InviteCodeState) Valid() bool {
+	switch e {
+	case Expired:
+		return true
+	case Revoked:
+		return true
+	case Unused:
+		return true
+	case Used:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleMember Role = "member"
@@ -69,6 +111,18 @@ type AccountOrganisation struct {
 	// Role Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
 	Role Role `json:"role"`
 }
+
+// Deployment defines model for Deployment.
+type Deployment struct {
+	// MaxMembers How many people an organisation can have.
+	MaxMembers int `json:"maxMembers"`
+
+	// SignUp Whether joining takes an invite code.
+	SignUp DeploymentSignUp `json:"signUp"`
+}
+
+// DeploymentSignUp Whether joining takes an invite code.
+type DeploymentSignUp string
 
 // DisplayName defines model for DisplayName.
 type DisplayName = string
@@ -149,8 +203,22 @@ type InviteCode struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 	Note      *string   `json:"note,omitempty"`
 
+	// RevokedAt When an operator stopped it from working.
+	RevokedAt *time.Time `json:"revokedAt,omitempty"`
+
 	// UsedAt When someone joined with it. A code is used once.
 	UsedAt *time.Time `json:"usedAt,omitempty"`
+
+	// UsedBy Who joined with it. Only in lists.
+	UsedBy *struct {
+		DisplayName string `json:"displayName"`
+		Id          string `json:"id"`
+	} `json:"usedBy,omitempty"`
+}
+
+// InviteCodeBatch defines model for InviteCodeBatch.
+type InviteCodeBatch struct {
+	Items []InviteCode `json:"items"`
 }
 
 // InviteCodeList defines model for InviteCodeList.
@@ -159,6 +227,17 @@ type InviteCodeList struct {
 	NextCursor *string      `json:"nextCursor"`
 }
 
+// InviteCodeRevocation defines model for InviteCodeRevocation.
+type InviteCodeRevocation struct {
+	Code string `json:"code"`
+
+	// Reason Kept in the record of what operators did.
+	Reason string `json:"reason"`
+}
+
+// InviteCodeState defines model for InviteCodeState.
+type InviteCodeState string
+
 // JoinRequest defines model for JoinRequest.
 type JoinRequest struct {
 	DisplayName DisplayName `json:"displayName"`
@@ -166,6 +245,19 @@ type JoinRequest struct {
 
 	// OrganisationName Defaults to the display name when joining.
 	OrganisationName *OrganisationName `json:"organisationName,omitempty"`
+}
+
+// Joined defines model for Joined.
+type Joined struct {
+	// Codes How many codes were made.
+	Codes int `json:"codes"`
+
+	// Joined How many people joined with one.
+	Joined int `json:"joined"`
+
+	// OrganisationIds The organisations made for the latest 1,000 who joined, to ask
+	// the flags API how they're used. Leaves out any they've left.
+	OrganisationIds []openapi_types.UUID `json:"organisationIds"`
 }
 
 // Member defines model for Member.
@@ -211,6 +303,15 @@ type NewInviteCode struct {
 	ExpiresInDays *int `json:"expiresInDays,omitempty"`
 
 	// Note Who it's for, for the operator's own reference. Not shown to anyone else.
+	Note *string `json:"note,omitempty"`
+}
+
+// NewInviteCodes defines model for NewInviteCodes.
+type NewInviteCodes struct {
+	Count         int  `json:"count"`
+	ExpiresInDays *int `json:"expiresInDays,omitempty"`
+
+	// Note What they're for, the same for each.
 	Note *string `json:"note,omitempty"`
 }
 
@@ -314,6 +415,9 @@ type Limit = int
 // MemberId defines model for MemberId.
 type MemberId = string
 
+// Note defines model for Note.
+type Note = string
+
 // OrganisationId defines model for OrganisationId.
 type OrganisationId = openapi_types.UUID
 
@@ -340,6 +444,11 @@ type ValidationFailed = Problem
 
 // ListInviteCodesParams defines parameters for ListInviteCodes.
 type ListInviteCodesParams struct {
+	// State Only codes in this state.
+	State *InviteCodeState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Note Only codes whose note starts with this, ignoring case and accents.
+	Note  *Note  `form:"note,omitempty" json:"note,omitempty"`
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor `nextCursor` from the previous page.
@@ -370,6 +479,12 @@ type ListOperatorActionsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetJoinedParams defines parameters for GetJoined.
+type GetJoinedParams struct {
+	// Note Only codes whose note starts with this, ignoring case and accents.
+	Note *Note `form:"note,omitempty" json:"note,omitempty"`
+}
+
 // FindOrganisationsParams defines parameters for FindOrganisations.
 type FindOrganisationsParams struct {
 	// Search The start of a name, ignoring case and accents, or an exact ID. Everything if it's left out.
@@ -388,6 +503,12 @@ type JoinJSONRequestBody = JoinRequest
 
 // AcceptTeamInviteJSONRequestBody defines body for AcceptTeamInvite for application/json ContentType.
 type AcceptTeamInviteJSONRequestBody = AcceptTeamInvite
+
+// CreateInviteCodesJSONRequestBody defines body for CreateInviteCodes for application/json ContentType.
+type CreateInviteCodesJSONRequestBody = NewInviteCodes
+
+// RevokeInviteCodeJSONRequestBody defines body for RevokeInviteCode for application/json ContentType.
+type RevokeInviteCodeJSONRequestBody = InviteCodeRevocation
 
 // MakeOwnerJSONRequestBody defines body for MakeOwner for application/json ContentType.
 type MakeOwnerJSONRequestBody = NewOwner
@@ -427,6 +548,18 @@ type ServerInterface interface {
 	// ListOperatorActions What operators have done in this service, newest first (operators only)
 	// (GET /operator/actions)
 	ListOperatorActions(w http.ResponseWriter, r *http.Request, params ListOperatorActionsParams)
+	// GetDeployment How this deployment is set up (operators only)
+	// (GET /operator/deployment)
+	GetDeployment(w http.ResponseWriter, r *http.Request)
+	// CreateInviteCodes Make several invite codes at once (operators only)
+	// (POST /operator/invite-codes)
+	CreateInviteCodes(w http.ResponseWriter, r *http.Request)
+	// RevokeInviteCode Stop an unused invite code from working (operators only)
+	// (POST /operator/invite-codes/revoke)
+	RevokeInviteCode(w http.ResponseWriter, r *http.Request)
+	// GetJoined How many invite codes were made and used (operators only)
+	// (GET /operator/joined)
+	GetJoined(w http.ResponseWriter, r *http.Request, params GetJoinedParams)
 	// FindOrganisations Find organisations, by name (operators only)
 	// (GET /operator/organisations)
 	FindOrganisations(w http.ResponseWriter, r *http.Request, params FindOrganisationsParams)
@@ -476,6 +609,32 @@ func (siw *ServerInterfaceWrapper) ListInviteCodes(w http.ResponseWriter, r *htt
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListInviteCodesParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note", r.URL.Query(), &params.Note, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -713,6 +872,81 @@ func (siw *ServerInterfaceWrapper) ListOperatorActions(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListOperatorActions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeployment operation middleware
+func (siw *ServerInterfaceWrapper) GetDeployment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeployment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInviteCodes operation middleware
+func (siw *ServerInterfaceWrapper) CreateInviteCodes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInviteCodes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeInviteCode operation middleware
+func (siw *ServerInterfaceWrapper) RevokeInviteCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeInviteCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetJoined operation middleware
+func (siw *ServerInterfaceWrapper) GetJoined(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetJoinedParams
+
+	// ------------- Optional query parameter "note" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note", r.URL.Query(), &params.Note, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetJoined(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1181,6 +1415,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/organisations/{organisationId}/owners", wrapper.MakeOwner)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/invite-codes", wrapper.ListInviteCodes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invite-codes", wrapper.CreateInviteCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/invite-codes", wrapper.CreateInviteCodes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/invite-codes/revoke", wrapper.RevokeInviteCode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/joined", wrapper.GetJoined)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/deployment", wrapper.GetDeployment)
 
 	return m
 }
@@ -1842,6 +2080,297 @@ type ListOperatorActions403ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListOperatorActions403ApplicationProblemPlusJSONResponse) VisitListOperatorActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeploymentRequestObject struct {
+}
+
+type GetDeploymentResponseObject interface {
+	VisitGetDeploymentResponse(w http.ResponseWriter) error
+}
+
+type GetDeployment200JSONResponse Deployment
+
+func (response GetDeployment200JSONResponse) VisitGetDeploymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeployment401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetDeployment401ApplicationProblemPlusJSONResponse) VisitGetDeploymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeployment403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response GetDeployment403ApplicationProblemPlusJSONResponse) VisitGetDeploymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInviteCodesRequestObject struct {
+	Body *CreateInviteCodesJSONRequestBody
+}
+
+type CreateInviteCodesResponseObject interface {
+	VisitCreateInviteCodesResponse(w http.ResponseWriter) error
+}
+
+type CreateInviteCodes201JSONResponse InviteCodeBatch
+
+func (response CreateInviteCodes201JSONResponse) VisitCreateInviteCodesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInviteCodes400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateInviteCodes400ApplicationProblemPlusJSONResponse) VisitCreateInviteCodesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInviteCodes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateInviteCodes401ApplicationProblemPlusJSONResponse) VisitCreateInviteCodesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInviteCodes403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response CreateInviteCodes403ApplicationProblemPlusJSONResponse) VisitCreateInviteCodesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeInviteCodeRequestObject struct {
+	Body *RevokeInviteCodeJSONRequestBody
+}
+
+type RevokeInviteCodeResponseObject interface {
+	VisitRevokeInviteCodeResponse(w http.ResponseWriter) error
+}
+
+type RevokeInviteCode200JSONResponse InviteCode
+
+func (response RevokeInviteCode200JSONResponse) VisitRevokeInviteCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeInviteCode400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeInviteCode400ApplicationProblemPlusJSONResponse) VisitRevokeInviteCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeInviteCode401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeInviteCode401ApplicationProblemPlusJSONResponse) VisitRevokeInviteCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeInviteCode403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeInviteCode403ApplicationProblemPlusJSONResponse) VisitRevokeInviteCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeInviteCode404ApplicationProblemPlusJSONResponse Problem
+
+func (response RevokeInviteCode404ApplicationProblemPlusJSONResponse) VisitRevokeInviteCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeInviteCode409ApplicationProblemPlusJSONResponse Problem
+
+func (response RevokeInviteCode409ApplicationProblemPlusJSONResponse) VisitRevokeInviteCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJoinedRequestObject struct {
+	Params GetJoinedParams
+}
+
+type GetJoinedResponseObject interface {
+	VisitGetJoinedResponse(w http.ResponseWriter) error
+}
+
+type GetJoined200JSONResponse Joined
+
+func (response GetJoined200JSONResponse) VisitGetJoinedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJoined400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response GetJoined400ApplicationProblemPlusJSONResponse) VisitGetJoinedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJoined401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetJoined401ApplicationProblemPlusJSONResponse) VisitGetJoinedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJoined403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response GetJoined403ApplicationProblemPlusJSONResponse) VisitGetJoinedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
@@ -2648,6 +3177,18 @@ type StrictServerInterface interface {
 	// ListOperatorActions What operators have done in this service, newest first (operators only)
 	// (GET /operator/actions)
 	ListOperatorActions(ctx context.Context, request ListOperatorActionsRequestObject) (ListOperatorActionsResponseObject, error)
+	// GetDeployment How this deployment is set up (operators only)
+	// (GET /operator/deployment)
+	GetDeployment(ctx context.Context, request GetDeploymentRequestObject) (GetDeploymentResponseObject, error)
+	// CreateInviteCodes Make several invite codes at once (operators only)
+	// (POST /operator/invite-codes)
+	CreateInviteCodes(ctx context.Context, request CreateInviteCodesRequestObject) (CreateInviteCodesResponseObject, error)
+	// RevokeInviteCode Stop an unused invite code from working (operators only)
+	// (POST /operator/invite-codes/revoke)
+	RevokeInviteCode(ctx context.Context, request RevokeInviteCodeRequestObject) (RevokeInviteCodeResponseObject, error)
+	// GetJoined How many invite codes were made and used (operators only)
+	// (GET /operator/joined)
+	GetJoined(ctx context.Context, request GetJoinedRequestObject) (GetJoinedResponseObject, error)
 	// FindOrganisations Find organisations, by name (operators only)
 	// (GET /operator/organisations)
 	FindOrganisations(ctx context.Context, request FindOrganisationsRequestObject) (FindOrganisationsResponseObject, error)
@@ -2967,6 +3508,118 @@ func (sh *strictHandler) ListOperatorActions(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetDeployment operation middleware
+func (sh *strictHandler) GetDeployment(w http.ResponseWriter, r *http.Request) {
+	var request GetDeploymentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDeployment(ctx, request.(GetDeploymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDeployment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDeploymentResponseObject); ok {
+		if err := validResponse.VisitGetDeploymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateInviteCodes operation middleware
+func (sh *strictHandler) CreateInviteCodes(w http.ResponseWriter, r *http.Request) {
+	var request CreateInviteCodesRequestObject
+
+	var body CreateInviteCodesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateInviteCodes(ctx, request.(CreateInviteCodesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateInviteCodes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateInviteCodesResponseObject); ok {
+		if err := validResponse.VisitCreateInviteCodesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeInviteCode operation middleware
+func (sh *strictHandler) RevokeInviteCode(w http.ResponseWriter, r *http.Request) {
+	var request RevokeInviteCodeRequestObject
+
+	var body RevokeInviteCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeInviteCode(ctx, request.(RevokeInviteCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeInviteCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeInviteCodeResponseObject); ok {
+		if err := validResponse.VisitRevokeInviteCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetJoined operation middleware
+func (sh *strictHandler) GetJoined(w http.ResponseWriter, r *http.Request, params GetJoinedParams) {
+	var request GetJoinedRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetJoined(ctx, request.(GetJoinedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetJoined")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetJoinedResponseObject); ok {
+		if err := validResponse.VisitGetJoinedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // FindOrganisations operation middleware
 func (sh *strictHandler) FindOrganisations(w http.ResponseWriter, r *http.Request, params FindOrganisationsParams) {
 	var request FindOrganisationsRequestObject
@@ -3256,83 +3909,94 @@ func (sh *strictHandler) GetMembership(w http.ResponseWriter, r *http.Request, o
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"1mFcuiAB/t5vPvD2VCV0P13/7wA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

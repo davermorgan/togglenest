@@ -40,6 +40,8 @@ type ActionName string
 const (
 	// InviteCodeCreated: they made an invite code.
 	InviteCodeCreated ActionName = "invite_code_created"
+	// InviteCodeRevoked: they stopped an invite code from working.
+	InviteCodeRevoked ActionName = "invite_code_revoked"
 	// OwnerMade: they made a member an owner of their organisation.
 	OwnerMade ActionName = "owner_made"
 )
@@ -163,4 +165,40 @@ func (s *Service) MakeOwner(ctx context.Context, by Caller, organisationID uuid.
 		return err
 	}
 	return s.store.MakeOwner(ctx, organisationID, memberID, action)
+}
+
+// RevokeInviteCode stops an unused code from working. Operators only.
+func (s *Service) RevokeInviteCode(ctx context.Context, by Caller, code, reason string) (InviteCode, error) {
+	if err := s.CheckOperator(by); err != nil {
+		return InviteCode{}, err
+	}
+	code = NormaliseCode(code)
+	action, err := newAction(by, InviteCodeRevoked, Target{Type: InviteCodeTarget, ID: FormatCode(code)}, strings.TrimSpace(reason), s.opts.Now().UTC())
+	if err != nil {
+		return InviteCode{}, err
+	}
+	return s.store.RevokeInviteCode(ctx, code, action)
+}
+
+// Joined counts invite codes whose note starts with note, and who joined
+// with them. Operators only.
+func (s *Service) Joined(ctx context.Context, by Caller, note string) (Joined, error) {
+	if err := s.CheckOperator(by); err != nil {
+		return Joined{}, err
+	}
+	return s.store.Joined(ctx, strings.TrimSpace(note))
+}
+
+// Deployment is how the deployment is set up, for operators to see.
+type Deployment struct {
+	SignUp     SignUp
+	MaxMembers int
+}
+
+// Deployment returns the deployment's settings. Operators only.
+func (s *Service) Deployment(by Caller) (Deployment, error) {
+	if err := s.CheckOperator(by); err != nil {
+		return Deployment{}, err
+	}
+	return Deployment{SignUp: s.opts.SignUp, MaxMembers: s.opts.MaxMembers}, nil
 }
