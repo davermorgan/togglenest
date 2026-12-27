@@ -34,3 +34,4 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0026](0026-sign-in-email-through-ses.md) | Sign-in emails go through SES, from the environment's domain | Accepted |
 | [0027](0027-targeting-rules-and-rollouts.md) | Targeting rules and percentage rollouts | Accepted |
 | [0028](0028-inviting-teammates.md) | Inviting teammates to an organisation | Accepted |
+| [0029](0029-the-admin-console.md) | The admin console | Accepted |
