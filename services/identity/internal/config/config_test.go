@@ -26,7 +26,7 @@ func TestDefaults(t *testing.T) {
 func TestEverything(t *testing.T) {
 	c, err := config.Load(env(map[string]string{
 		"MONGODB_URI": "mongodb://localhost", "MONGODB_DATABASE": "id", "PORT": "9000",
-		"IDENTITY_SIGN_UP": " Open ", "IDENTITY_MAX_MEMBERS": "6", "IDENTITY_OPERATORS": "a, b,", "IDENTITY_OPERATOR_ACR": "urn:mfa, 3", "LOG_LEVEL": "debug",
+		"IDENTITY_SIGN_UP": " Open ", "IDENTITY_MAX_MEMBERS": "6", "IDENTITY_OPERATORS": "a, b,", "IDENTITY_OPERATOR_ACR": "urn:mfa, 3", "IDENTITY_FLAGS_URL": "https://flags.example/api/flags", "LOG_LEVEL": "debug",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -39,9 +39,9 @@ func TestEverything(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	_, err := config.Load(env(map[string]string{
-		"PORT": "eighty", "IDENTITY_SIGN_UP": "anyone", "IDENTITY_MAX_MEMBERS": "101", "IDENTITY_OPERATORS": "ok, not ok", "IDENTITY_OPERATOR_ACR": "m f a", "LOG_LEVEL": "loud",
+		"PORT": "eighty", "IDENTITY_SIGN_UP": "anyone", "IDENTITY_MAX_MEMBERS": "101", "IDENTITY_OPERATORS": "ok, not ok", "IDENTITY_OPERATOR_ACR": "m f a", "IDENTITY_FLAGS_URL": "gateway:8080", "LOG_LEVEL": "loud",
 	}))
-	for _, want := range []string{"MONGODB_URI", "PORT", "IDENTITY_SIGN_UP", "IDENTITY_MAX_MEMBERS", `"not ok"`, "IDENTITY_OPERATOR_ACR", "LOG_LEVEL"} {
+	for _, want := range []string{"MONGODB_URI", "PORT", "IDENTITY_SIGN_UP", "IDENTITY_MAX_MEMBERS", `"not ok"`, "IDENTITY_OPERATOR_ACR", "IDENTITY_FLAGS_URL", "LOG_LEVEL"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error doesn't mention %s: %v", want, err)
 		}

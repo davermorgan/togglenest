@@ -29,6 +29,7 @@ type Account struct {
 	ID          string
 	DisplayName string
 	CreatedAt   time.Time
+	Standing
 }
 
 // Organisation owns projects and flags (the flags service). Every account
@@ -37,7 +38,36 @@ type Organisation struct {
 	ID        uuid.UUID
 	Name      string
 	CreatedAt time.Time
+	Standing
 }
+
+// Standing is whether operators have stopped an account being used, or an
+// organisation being changed (ADR 0030).
+type Standing struct {
+	// Suspension is nil if there's none. It may have ended: see Stopped.
+	Suspension *Suspension
+	// Removing is set when deleting it starts, so nothing is added to it
+	// meanwhile. It's never unset: deleting it has to be finished.
+	Removing bool
+}
+
+// Suspension is why an operator stopped something, for those it stops to
+// see, and when it ends by itself, if it does.
+type Suspension struct {
+	Reason string
+	Until  *time.Time
+}
+
+// Suspended returns the suspension if it hasn't ended by now, or nil.
+func (s Standing) Suspended(now time.Time) *Suspension {
+	if s.Suspension == nil || s.Suspension.Until != nil && !s.Suspension.Until.After(now) {
+		return nil
+	}
+	return s.Suspension
+}
+
+// Stopped reports whether it's suspended at now, or being deleted.
+func (s Standing) Stopped(now time.Time) bool { return s.Removing || s.Suspended(now) != nil }
 
 // Membership is an account's place in an organisation.
 type Membership struct {
@@ -46,9 +76,11 @@ type Membership struct {
 	ID               string
 	OrganisationID   uuid.UUID
 	OrganisationName string
-	AccountID        string
-	Role             Role
-	CreatedAt        time.Time
+	// OrganisationStanding is the organisation's, not the member's.
+	OrganisationStanding Standing
+	AccountID            string
+	Role                 Role
+	CreatedAt            time.Time
 	// OperatorMadeOwnerAt is when an operator made them an owner, if one did
 	// and they still are.
 	OperatorMadeOwnerAt *time.Time
@@ -157,7 +189,8 @@ type Store interface {
 	// the code, all or nothing. If the code is a team invite, the account
 	// joins that organisation too, and Join returns that membership;
 	// otherwise nil. It returns ErrAlreadyJoined if the account exists,
-	// ErrInviteInvalid if the code can't be used, and ErrOrganisationFull.
+	// ErrInviteInvalid if the code can't be used, and AcceptTeamInvite's
+	// other errors.
 	Join(ctx context.Context, j Joining) (*Membership, error)
 
 	// Members lists who's in an organisation, longest-standing first.
@@ -182,8 +215,8 @@ type Store interface {
 	// DeleteTeamInvite returns ErrNoTeamInvite if there isn't one.
 	DeleteTeamInvite(ctx context.Context, organisationID, inviteID uuid.UUID) error
 	// AcceptTeamInvite uses up the invite and makes the membership, all or
-	// nothing. It returns ErrInviteInvalid, ErrAlreadyMember or
-	// ErrOrganisationFull.
+	// nothing. It returns ErrInviteInvalid, ErrAlreadyMember,
+	// ErrOrganisationFull or ErrOrganisationSuspended.
 	AcceptTeamInvite(ctx context.Context, accountID, code string, at time.Time, maxMembers int) (Membership, error)
 
 	// CreateInviteCodes saves new codes and the operator's actions, all or
@@ -211,6 +244,27 @@ type Store interface {
 	// MakeOwner makes a member an owner and saves the operator's action, all
 	// or nothing. It returns ErrNotMember, and ErrAlreadyOwner.
 	MakeOwner(ctx context.Context, organisationID uuid.UUID, memberID string, action Action) error
+	// SuspendAccount sets an account's suspension, or lifts it if it's nil,
+	// and saves the action, all or nothing. It returns ErrNotJoined, and
+	// ErrNotSuspended if there's none to lift at the action's time.
+	SuspendAccount(ctx context.Context, id string, to *Suspension, action Action) error
+	// SuspendOrganisation is SuspendAccount for an organisation, returning
+	// ErrNotMember if there isn't one.
+	SuspendOrganisation(ctx context.Context, id uuid.UUID, to *Suspension, action Action) error
+	// StartRemovingOrganisation marks it as Removing, or returns ErrNotMember.
+	StartRemovingOrganisation(ctx context.Context, id uuid.UUID) error
+	// RemoveOrganisation deletes it, who's in it and its invites, and saves
+	// the action, all or nothing. It returns ErrNotMember.
+	RemoveOrganisation(ctx context.Context, id uuid.UUID, action Action) error
+	// StartRemovingAccount marks the account, and the organisations only it
+	// is in, as Removing, and returns those organisations. It returns
+	// ErrNotJoined, and ErrLastOwner if an organisation with other people in
+	// it would have no owner; then it changes nothing.
+	StartRemovingAccount(ctx context.Context, id string) ([]uuid.UUID, error)
+	// RemoveAccount deletes the account, takes it out of its organisations,
+	// forgets that it used an invite code, and saves the action, all or
+	// nothing. It has StartRemovingAccount's errors.
+	RemoveAccount(ctx context.Context, id string, action Action) error
 	// InviteCodes lists codes newest first. A cursor the store didn't make
 	// is ErrInvalidCursor.
 	InviteCodes(ctx context.Context, filter InviteCodeFilter, limit int, cursor string) (Page[InviteCode], error)
@@ -228,6 +282,15 @@ var (
 	ErrNoInviteCode   = errors.New("no such invite code")
 	ErrInviteSpent    = errors.New("the invite code is used, revoked or expired")
 	ErrInvalidCursor  = errors.New("invalid cursor")
+
+	// ErrAccountSuspended and ErrOrganisationSuspended: operators have
+	// stopped it, or are deleting it (ADR 0030).
+	ErrAccountSuspended      = errors.New("the caller's account is suspended")
+	ErrOrganisationSuspended = errors.New("the organisation is suspended")
+	ErrNotSuspended          = errors.New("not suspended")
+	ErrUntilPast             = errors.New("the suspension would already have ended")
+	ErrIsOperator            = errors.New("they run the deployment")
+	ErrRemovalUnfinished     = errors.New("the flags service hasn't deleted its part")
 
 	ErrNotOwner         = errors.New("not an owner of the organisation")
 	ErrLastOwner        = errors.New("the organisation's only owner")

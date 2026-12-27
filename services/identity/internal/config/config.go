@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -32,6 +33,10 @@ type Config struct {
 	// MaxMembers: IDENTITY_MAX_MEMBERS, how many people an organisation can
 	// have, from 1 to 100 (default), counting invites waiting (ADR 0028).
 	MaxMembers int
+	// FlagsURL: IDENTITY_FLAGS_URL, the flags API through the gateway, like
+	// http://localhost:8180/api/flags. Without it, operators can't remove
+	// accounts and organisations (ADR 0030).
+	FlagsURL string
 	// LogLevel is debug, info, warn or error. LOG_LEVEL, default info.
 	LogLevel slog.Level
 }
@@ -73,6 +78,11 @@ func Load(getenv func(string) string) (Config, error) {
 			errs = append(errs, fmt.Errorf("IDENTITY_MAX_MEMBERS %q isn't a number from 1 to %d", v, accounts.MaxMembers))
 		}
 		c.MaxMembers = n
+	}
+	if c.FlagsURL = strings.TrimSpace(getenv("IDENTITY_FLAGS_URL")); c.FlagsURL != "" {
+		if u, err := url.Parse(c.FlagsURL); err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
+			errs = append(errs, fmt.Errorf("IDENTITY_FLAGS_URL %q isn't an http or https URL", c.FlagsURL))
+		}
 	}
 	for sub := range strings.SplitSeq(getenv("IDENTITY_OPERATORS"), ",") {
 		sub = strings.TrimSpace(sub)

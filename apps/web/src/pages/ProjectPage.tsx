@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { ErrorMessage } from "../api/ErrorMessage";
 import { useGetProject } from "../api/generated/flags";
 import { Loading } from "../app/RequireAuth";
+import { SuspendedOrganisation } from "../app/Suspended";
 import { FlagTable } from "../projects/FlagTable";
 import { SdkKeys } from "../projects/SdkKeys";
 
@@ -19,6 +20,7 @@ export function ProjectPage() {
         All projects
       </Link>
       <h1 className="text-3xl">{p.name}</h1>
+      <SuspendedOrganisation organisationId={p.organisationId} />
       <TabView>
         <TabPanel header="Flags">
           <FlagTable project={p} />

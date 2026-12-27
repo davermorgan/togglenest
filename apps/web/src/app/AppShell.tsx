@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "react-oidc-context";
 import { Link, NavLink } from "react-router";
 import { useGetMe } from "../api/generated/identity";
+import { SuspendedAccount } from "./Suspended";
 
 // The frame around every signed-in page: the name, the caller's
 // organisations, joining another, the admin console for operators, and log out.
@@ -32,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      {account && (
+      {account && !account.suspended && (
         <nav aria-label="Main" className="border-b border-line bg-white px-4">
           <ul className="mx-auto flex max-w-5xl flex-wrap gap-x-6">
             {account.organisations.map((org) => (
@@ -43,7 +44,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </ul>
         </nav>
       )}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+        {account?.suspended ? <SuspendedAccount suspended={account.suspended} /> : children}
+      </main>
     </div>
   );
 }

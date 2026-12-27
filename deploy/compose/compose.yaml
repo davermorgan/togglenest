@@ -116,6 +116,7 @@ services:
       # The acr in Ops's token: "Ops, without a second step" has none, so the
       # admin console asks them to sign in again (ADR 0029).
       IDENTITY_OPERATOR_ACR: mfa
+      IDENTITY_FLAGS_URL: http://gateway:8080/api/flags
     ports:
       - "8181:8181"
     depends_on:

@@ -7,6 +7,7 @@ import { ErrorMessage } from "../api/ErrorMessage";
 import { getListProjectsQueryKey, useCreateProject, useListProjects } from "../api/generated/flags";
 import { useGetMe } from "../api/generated/identity";
 import { Loading } from "../app/RequireAuth";
+import { SuspendedOrganisation } from "../app/Suspended";
 
 // An organisation's projects, and making a new one.
 export function Organisation() {
@@ -23,6 +24,7 @@ export function Organisation() {
           People
         </Link>
       </div>
+      <SuspendedOrganisation organisationId={organisationId} />
       {projects.isPending ? (
         <Loading label="Loading projects" />
       ) : projects.error ? (

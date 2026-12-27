@@ -46,12 +46,15 @@ var (
 // in these tests the fake reads the ID the middleware put in the context.
 type members map[string]uuid.UUID
 
-func (m members) Role(ctx context.Context, org uuid.UUID) (string, error) {
+func (m members) Membership(ctx context.Context, org uuid.UUID) (flags.Membership, error) {
 	who, _ := ctx.Value(callerKey{}).(string)
-	if m[who] == org {
-		return "owner", nil
+	if m[who+" suspended"] == org {
+		return flags.Membership{}, flags.ErrAccountSuspended
 	}
-	return "", flags.ErrNotMember
+	if m[who] == org {
+		return flags.Membership{Role: "owner", Suspended: m["suspended"] == org}, nil
+	}
+	return flags.Membership{}, flags.ErrNotMember
 }
 
 type callerKey struct{}
@@ -59,6 +62,7 @@ type callerKey struct{}
 type harness struct {
 	*servicetest.Client
 	logs *bytes.Buffer
+	who  members
 }
 
 func newHarness(t *testing.T) *harness {
@@ -68,7 +72,8 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	logs := &bytes.Buffer{}
-	svc := flags.NewService(st, members{sam: samsOrg, alex: alexsOrg})
+	who := members{sam: samsOrg, alex: alexsOrg}
+	svc := flags.NewService(st, who)
 	h, err := httpapi.NewHandler(svc, telemetry.NewLogger(logs, slog.LevelDebug))
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +86,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{Client: servicetest.NewClient(t, withCaller, doc), logs: logs}
+	return &harness{Client: servicetest.NewClient(t, withCaller, doc), logs: logs, who: who}
 }
 
 func (h *harness) do(t *testing.T, user, method, path string, body any) servicetest.Response {

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "primereact/button";
 import { InputText } from "primereact/inputtext";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { ErrorMessage } from "../api/ErrorMessage";
 import {
   useListAnyFlagsInfinite,
@@ -14,12 +14,17 @@ import {
   getGetAnyOrganisationQueryKey,
   useFindOrganisationsInfinite,
   useGetAnyOrganisation,
+  useLiftOrganisation,
   useMakeOwner,
+  useRemoveOrganisation,
+  useSuspendOrganisation,
   type FoundMember,
+  type FoundOrganisationDetail,
 } from "../api/generated/identity";
 import { Loading } from "../app/RequireAuth";
 import { accountPath } from "./Accounts";
 import { day, Found, SearchBox, useSearch } from "./Finder";
+import { over, Standing } from "./Standing";
 
 const pages = {
   query: { getNextPageParam: (last: { nextCursor: string | null }) => last.nextCursor ?? undefined },
@@ -72,7 +77,51 @@ export function Organisation() {
       </ul>
       <h2 className="text-xl">Projects</h2>
       <Found list={projects} what="projects" row={(p) => <ProjectView key={p.id} project={p} />} />
+      <OrganisationStanding organisation={org.data} />
     </section>
+  );
+}
+
+function OrganisationStanding({ organisation: o }: { organisation: FoundOrganisationDetail }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const set = (changed: FoundOrganisationDetail) =>
+    queryClient.setQueryData(getGetAnyOrganisationQueryKey(o.id), changed);
+  const suspend = useSuspendOrganisation({ mutation: { onSuccess: set } });
+  const lift = useLiftOrganisation({ mutation: { onSuccess: set } });
+  const remove = useRemoveOrganisation({
+    mutation: {
+      onSuccess: async () => {
+        await navigate("/admin/organisations");
+        void queryClient.invalidateQueries();
+      },
+      onError: () =>
+        void queryClient.invalidateQueries({
+          queryKey: getGetAnyOrganisationQueryKey(o.id),
+        }),
+    },
+  });
+  const organisationId = o.id;
+  return (
+    <Standing
+      name={o.name}
+      suspended={o.suspended}
+      removing={o.removing}
+      suspend={over(suspend, (data: { reason: string; until?: string }) => ({
+        organisationId,
+        data,
+      }))}
+      lift={over(lift, (data: { reason: string }) => ({
+        organisationId,
+        data,
+      }))}
+      remove={over(remove, (data: { reason: string }) => ({
+        organisationId,
+        data,
+      }))}
+      whatSuspendingDoes="Nobody in it can change anything, and they see your reason. Apps using its SDK keys keep getting its flags as they are now: to cut one off, revoke its key."
+      whatRemovingDoes="Its projects, flags and SDK keys all go: apps using them stop getting flags at once, and fall back to the defaults in their code. The people in it keep their accounts."
+    />
   );
 }
 

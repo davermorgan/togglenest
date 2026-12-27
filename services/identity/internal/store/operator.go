@@ -161,7 +161,7 @@ func (s *Store) FindAccounts(ctx context.Context, search string, limit int, curs
 	}
 	page := accounts.Page[accounts.Account]{Items: make([]accounts.Account, 0, len(found.Items)), NextCursor: found.NextCursor}
 	for _, d := range found.Items {
-		page.Items = append(page.Items, accounts.Account{ID: d.ID, DisplayName: d.DisplayName, CreatedAt: d.CreatedAt})
+		page.Items = append(page.Items, toAccount(d))
 	}
 	return page, nil
 }
@@ -171,7 +171,7 @@ func toOrganisation(d organisationDoc) (accounts.Organisation, error) {
 	if err != nil {
 		return accounts.Organisation{}, fmt.Errorf("organisation's ID %q: %w", d.ID, err)
 	}
-	return accounts.Organisation{ID: id, Name: d.Name, CreatedAt: d.CreatedAt}, nil
+	return accounts.Organisation{ID: id, Name: d.Name, CreatedAt: d.CreatedAt, Standing: d.Standing.standing()}, nil
 }
 
 func (s *Store) FindOrganisations(ctx context.Context, search string, limit int, cursor string) (accounts.Page[accounts.Organisation], error) {

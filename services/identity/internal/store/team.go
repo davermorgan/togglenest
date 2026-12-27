@@ -67,7 +67,7 @@ func (s *Store) withNames(ctx context.Context, docs []membershipDoc) ([]accounts
 	}
 	out := make([]accounts.OrganisationMember, 0, len(docs))
 	for _, d := range docs {
-		m, err := toMembership(d, "")
+		m, err := toMembership(d, organisationDoc{})
 		if err != nil {
 			return nil, err
 		}
@@ -246,6 +246,14 @@ func (s *Store) acceptTeamInvite(ctx context.Context, accountID, code string, at
 	if err := s.lockOrganisation(ctx, i.OrganisationID); err != nil {
 		return accounts.Membership{}, err
 	}
+	orgs, err := s.organisationsByID(ctx, []string{i.OrganisationID})
+	if err != nil {
+		return accounts.Membership{}, err
+	}
+	org := orgs[i.OrganisationID]
+	if org.Standing.standing().Stopped(at) {
+		return accounts.Membership{}, accounts.ErrOrganisationSuspended
+	}
 	n, err := s.memberships.CountDocuments(ctx, bson.M{"organisationId": i.OrganisationID, "accountId": accountID})
 	if err != nil {
 		return accounts.Membership{}, err
@@ -263,9 +271,5 @@ func (s *Store) acceptTeamInvite(ctx context.Context, accountID, code string, at
 	if _, err := s.memberships.InsertOne(ctx, d); err != nil {
 		return accounts.Membership{}, err
 	}
-	names, err := s.organisationNames(ctx, []string{i.OrganisationID})
-	if err != nil {
-		return accounts.Membership{}, err
-	}
-	return toMembership(d, names[i.OrganisationID])
+	return toMembership(d, org)
 }

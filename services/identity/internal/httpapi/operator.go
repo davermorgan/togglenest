@@ -130,12 +130,13 @@ func (s *server) GetAnyAccount(ctx context.Context, req api.GetAnyAccountRequest
 	if err != nil {
 		return nil, err
 	}
-	out := api.GetAnyAccount200JSONResponse{
+	return api.GetAnyAccount200JSONResponse(s.foundAccount(a)), nil
+}
+
+func (s *server) foundAccount(a accounts.FoundAccount) api.FoundAccountDetail {
+	out := api.FoundAccountDetail{
 		Id: a.ID, DisplayName: a.DisplayName, CreatedAt: a.CreatedAt, Operator: a.Operator,
-		Organisations: make([]api.AccountOrganisation, 0, len(a.Memberships)),
-	}
-	for _, m := range a.Memberships {
-		out.Organisations = append(out.Organisations, api.AccountOrganisation{Id: m.OrganisationID, Name: m.OrganisationName, Role: api.Role(m.Role)})
+		Organisations: s.accountOrganisations(a.Memberships), Suspended: s.suspended(a.Standing), Removing: &a.Removing,
 	}
 	if a.InviteCode != nil {
 		out.InviteCode = &struct {
@@ -146,7 +147,7 @@ func (s *server) GetAnyAccount(ctx context.Context, req api.GetAnyAccountRequest
 			out.InviteCode.Note = &a.InviteCode.Note
 		}
 	}
-	return out, nil
+	return out
 }
 
 func (s *server) FindOrganisations(ctx context.Context, req api.FindOrganisationsRequestObject) (api.FindOrganisationsResponseObject, error) {
@@ -168,8 +169,8 @@ func (s *server) FindOrganisations(ctx context.Context, req api.FindOrganisation
 	return out, nil
 }
 
-func foundOrganisation(o accounts.Organisation, ms []accounts.OrganisationMember) api.FoundOrganisationDetail {
-	out := api.FoundOrganisationDetail{Id: o.ID, Name: o.Name, CreatedAt: o.CreatedAt, Members: make([]api.FoundMember, 0, len(ms))}
+func (s *server) foundOrganisation(o accounts.Organisation, ms []accounts.OrganisationMember) api.FoundOrganisationDetail {
+	out := api.FoundOrganisationDetail{Id: o.ID, Name: o.Name, CreatedAt: o.CreatedAt, Members: make([]api.FoundMember, 0, len(ms)), Suspended: s.suspended(o.Standing), Removing: &o.Removing}
 	for _, m := range ms {
 		out.Members = append(out.Members, api.FoundMember{Id: m.ID, AccountId: m.AccountID, DisplayName: m.DisplayName, Role: api.Role(m.Role), JoinedAt: m.CreatedAt})
 	}
@@ -188,7 +189,7 @@ func (s *server) GetAnyOrganisation(ctx context.Context, req api.GetAnyOrganisat
 	if err != nil {
 		return nil, err
 	}
-	return api.GetAnyOrganisation200JSONResponse(foundOrganisation(o, ms)), nil
+	return api.GetAnyOrganisation200JSONResponse(s.foundOrganisation(o, ms)), nil
 }
 
 func (s *server) MakeOwner(ctx context.Context, req api.MakeOwnerRequestObject) (api.MakeOwnerResponseObject, error) {
@@ -212,5 +213,5 @@ func (s *server) MakeOwner(ctx context.Context, req api.MakeOwnerRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return api.MakeOwner200JSONResponse(foundOrganisation(o, ms)), nil
+	return api.MakeOwner200JSONResponse(s.foundOrganisation(o, ms)), nil
 }

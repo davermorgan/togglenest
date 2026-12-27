@@ -38,12 +38,13 @@ const Scope = "github.com/davermorgan/togglenest/services/flags"
 // Attributes for what a request is about (docs/development/observability.md).
 // Never the evaluation context: it's the customer's users' data.
 const (
-	ProjectID   = attribute.Key("togglenest.project.id")
-	FlagKey     = attribute.Key("togglenest.flag.key")
-	Environment = attribute.Key("togglenest.environment")
-	SDKKeyID    = attribute.Key("togglenest.sdk_key.id")
-	Reason      = attribute.Key("togglenest.evaluation.reason")
-	Bulk        = attribute.Key("togglenest.evaluation.bulk")
+	OrganisationID = attribute.Key("togglenest.organisation.id")
+	ProjectID      = attribute.Key("togglenest.project.id")
+	FlagKey        = attribute.Key("togglenest.flag.key")
+	Environment    = attribute.Key("togglenest.environment")
+	SDKKeyID       = attribute.Key("togglenest.sdk_key.id")
+	Reason         = attribute.Key("togglenest.evaluation.reason")
+	Bulk           = attribute.Key("togglenest.evaluation.bulk")
 )
 
 // NewHandler returns the service's HTTP handler. Every request goes through,
@@ -67,6 +68,10 @@ func NewHandler(svc *flags.Service, log *slog.Logger) (http.Handler, error) {
 			writeProblem(w, validationFailed([]fieldError{{Field: "", Message: err.Error()}}))
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			if p, ok := suspended(err); ok {
+				writeProblem(w, p)
+				return
+			}
 			telemetry.Error(r.Context(), err)
 			log.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 			if isOFREP(r.URL.Path) {

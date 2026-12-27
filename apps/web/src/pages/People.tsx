@@ -20,6 +20,7 @@ import {
   type TeamInvite,
 } from "../api/generated/identity";
 import { Loading } from "../app/RequireAuth";
+import { SuspendedOrganisation } from "../app/Suspended";
 
 const field = "rounded-md border border-line bg-white p-2";
 
@@ -44,6 +45,7 @@ export function People() {
           Back to projects
         </Link>
       </div>
+      <SuspendedOrganisation organisationId={organisationId} />
       {members.isPending ? (
         <Loading label="Loading people" />
       ) : members.error ? (

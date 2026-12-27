@@ -36,6 +36,8 @@ export class FakeApi {
   /** Everyone and every organisation, as operators find them. */
   everyone: FoundAccountDetail[] = [];
   everywhere: FoundOrganisationDetail[] = [];
+  /** Whether removing something can't be finished. */
+  flagsDown = false;
   /** The organisations of those who joined with an invite code. */
   joinedOrganisations: string[] = [];
   /** What an operator has to sign in with, if they didn't. */
@@ -96,9 +98,15 @@ export class FakeApi {
 
   handlers() {
     return [
-      http.get("*/api/identity/me", () => (this.account ? HttpResponse.json(this.account) : problem(404, "not_joined"))),
+      http.get("*/api/identity/me", () =>
+        this.account ? HttpResponse.json(this.account) : problem(404, "not_joined"),
+      ),
       http.post("*/api/identity/me", async ({ request }) => {
-        const body = (await request.json()) as { displayName: string; organisationName?: string; inviteCode?: string };
+        const body = (await request.json()) as {
+          displayName: string;
+          organisationName?: string;
+          inviteCode?: string;
+        };
         if (this.account) return problem(409, "already_joined");
         if (!this.operator && !body.inviteCode) return problem(403, "invite_required");
         if (!this.operator && !this.validCodes.has(body.inviteCode ?? "")) return problem(403, "invite_invalid");
@@ -177,7 +185,10 @@ export class FakeApi {
         return o ? HttpResponse.json(o) : problem(404, "not_member");
       }),
       http.post("*/api/identity/operator/organisations/:org/owners", async ({ params, request }) => {
-        const { memberId, reason } = (await request.json()) as { memberId: string; reason: string };
+        const { memberId, reason } = (await request.json()) as {
+          memberId: string;
+          reason: string;
+        };
         const o = this.everywhere.find((x) => x.id === params.org);
         const m = o?.members.find((x) => x.id === memberId);
         if (!o || !m) return problem(404, "not_member");
@@ -226,6 +237,39 @@ export class FakeApi {
         return HttpResponse.json(key);
       }),
       http.get("*/api/flags/operator/actions", () => HttpResponse.json({ items: this.keyActions, nextCursor: null })),
+      ...(["account", "organisations/:org"] as const).flatMap((what) => {
+        const path = `*/api/identity/operator/${what}`;
+        // Its ID is in the body for an account, and the path for an organisation.
+        const find = (id: string) => [...this.everyone, ...this.everywhere].find((x) => x.id === id);
+        type Body = { id?: string; reason: string; until?: string };
+        return [
+          http.post(`${path}/suspend`, async ({ params, request }) => {
+            const { id, reason, until } = (await request.json()) as Body;
+            const x = find(id ?? String(params.org));
+            if (!x) return problem(404, "not_member");
+            x.suspended = { reason, ...(until && { until }) };
+            return HttpResponse.json(x);
+          }),
+          http.post(`${path}/lift`, async ({ params, request }) => {
+            const x = find(((await request.json()) as Body).id ?? String(params.org));
+            if (!x) return problem(404, "not_member");
+            delete x.suspended;
+            return HttpResponse.json(x);
+          }),
+          http.post(`${path}/remove`, async ({ params, request }) => {
+            const id = ((await request.json()) as Body).id ?? String(params.org);
+            const x = find(id);
+            if (!x) return problem(404, "not_member");
+            if (this.flagsDown) {
+              x.removing = true;
+              return problem(503, "removal_unfinished", "Try again to finish");
+            }
+            this.everyone = this.everyone.filter((a) => a.id !== id);
+            this.everywhere = this.everywhere.filter((o) => o.id !== id);
+            return new HttpResponse(null, { status: 204 });
+          }),
+        ];
+      }),
       http.get("*/api/identity/invite-codes", ({ request }) => {
         if (!this.operator) return problem(403, "not_operator");
         const params = new URL(request.url).searchParams;
@@ -249,7 +293,10 @@ export class FakeApi {
         return HttpResponse.json({ items }, { status: 201 });
       }),
       http.post("*/api/identity/operator/invite-codes/revoke", async ({ request }) => {
-        const { code } = (await request.json()) as { code: string; reason: string };
+        const { code } = (await request.json()) as {
+          code: string;
+          reason: string;
+        };
         const c = this.inviteCodes.find((x) => x.code === code);
         if (!c) return problem(404, "not_found");
         if (c.usedAt || c.revokedAt) return problem(409, "invite_spent", "That code has been used");
@@ -326,7 +373,10 @@ export class FakeApi {
         HttpResponse.json({ items: this.keys.get(String(params.projectId)) ?? [] }),
       ),
       http.post("*/api/flags/projects/:projectId/sdk-keys", async ({ params, request }) => {
-        const body = (await request.json()) as { environment: string; name: string };
+        const body = (await request.json()) as {
+          environment: string;
+          name: string;
+        };
         const secret = `tn_${"ab".repeat(24)}`;
         const k: CreatedSdkKey = {
           id: `01940000-0000-7000-8000-0000000002${String(this.seq++).padStart(2, "0")}`,

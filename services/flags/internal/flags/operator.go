@@ -45,12 +45,20 @@ func (s *Service) Usage(ctx context.Context, organisationIDs []uuid.UUID) (Usage
 // ActionName says what an operator did.
 type ActionName string
 
-// SDKKeyRevoked: they stopped an SDK key from working.
-const SDKKeyRevoked ActionName = "sdk_key_revoked"
+const (
+	// SDKKeyRevoked: they stopped an SDK key from working.
+	SDKKeyRevoked ActionName = "sdk_key_revoked"
+	// OrganisationRemoved: they deleted all an organisation had here.
+	OrganisationRemoved ActionName = "organisation_removed"
+)
 
-// SDKKeyTarget is an SDK key, by its organisation's ID, its project's and its
-// own.
-const SDKKeyTarget = "sdk_key"
+const (
+	// SDKKeyTarget is an SDK key, by its organisation's ID, its project's
+	// and its own.
+	SDKKeyTarget = "sdk_key"
+	// OrganisationTarget is an organisation, by its ID.
+	OrganisationTarget = "organisation"
+)
 
 // Target is what an action was done to.
 type Target struct {
@@ -107,5 +115,19 @@ func (s *Service) RevokeAnySDKKey(ctx context.Context, operator string, id uuid.
 	return s.store.RevokeSDKKey(ctx, id, Action{
 		ID: actionID, OperatorID: operator, Name: SDKKeyRevoked, Reason: strings.TrimSpace(reason), At: s.now().UTC(),
 		Target: Target{Type: SDKKeyTarget, ID: p.OrganisationID.String() + "/" + p.ID.String() + "/" + id.String()},
+	})
+}
+
+// RemoveOrganisation deletes everything an organisation has here, reporting
+// whether there was anything. The identity service deletes the organisation
+// itself (ADR 0030).
+func (s *Service) RemoveOrganisation(ctx context.Context, operator string, id uuid.UUID, reason string) (bool, error) {
+	actionID, err := uuid.NewV7()
+	if err != nil {
+		return false, err
+	}
+	return s.store.RemoveOrganisation(ctx, id, Action{
+		ID: actionID, OperatorID: operator, Name: OrganisationRemoved, Reason: strings.TrimSpace(reason), At: s.now().UTC(),
+		Target: Target{Type: OrganisationTarget, ID: id.String()},
 	})
 }

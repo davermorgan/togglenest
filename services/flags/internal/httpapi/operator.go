@@ -110,7 +110,7 @@ func (s *server) RevokeAnySdkKey(ctx context.Context, req api.RevokeAnySdkKeyReq
 	case err != nil:
 		return nil, err
 	}
-	s.actions.Add(ctx, 1, metric.WithAttributes(attribute.String("togglenest.operator.action", string(flags.SDKKeyRevoked))))
+	s.acted(ctx, flags.SDKKeyRevoked)
 	s.log.InfoContext(ctx, "SDK key revoked by an operator")
 	return api.RevokeAnySdkKey200JSONResponse(sdkKeyOut(k)), nil
 }
@@ -132,4 +132,23 @@ func (s *server) ListOperatorActions(ctx context.Context, req api.ListOperatorAc
 		out.Items = append(out.Items, o)
 	}
 	return out, nil
+}
+
+// acted counts an operator's action. The record of it is the store's job.
+func (s *server) acted(ctx context.Context, name flags.ActionName) {
+	s.actions.Add(ctx, 1, metric.WithAttributes(attribute.String("togglenest.operator.action", string(name))))
+}
+
+func (s *server) RemoveOrganisation(ctx context.Context, req api.RemoveOrganisationRequestObject) (api.RemoveOrganisationResponseObject, error) {
+	ctx = telemetry.With(ctx, OrganisationID.String(req.OrganisationId.String()))
+	by, _ := caller.FromContext(ctx)
+	removed, err := s.svc.RemoveOrganisation(ctx, by, req.OrganisationId, req.Body.Reason)
+	if err != nil {
+		return nil, err
+	}
+	if removed {
+		s.acted(ctx, flags.OrganisationRemoved)
+		s.log.InfoContext(ctx, "organisation's projects removed by an operator")
+	}
+	return api.RemoveOrganisation204Response{}, nil
 }

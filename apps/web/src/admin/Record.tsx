@@ -8,6 +8,7 @@ import {
   type OperatorActionTarget,
 } from "../api/generated/identity";
 import { Loading } from "../app/RequireAuth";
+import { accountPath } from "./Accounts";
 import { More } from "./Finder";
 
 const did: { [action: string]: string } = {
@@ -15,6 +16,12 @@ const did: { [action: string]: string } = {
   invite_code_revoked: "Revoked an invite code",
   owner_made: "Made a member an owner",
   sdk_key_revoked: "Revoked an SDK key",
+  account_suspended: "Suspended an account",
+  account_lifted: "Lifted an account's suspension",
+  account_removed: "Removed an account",
+  organisation_suspended: "Suspended an organisation",
+  organisation_lifted: "Lifted an organisation's suspension",
+  organisation_removed: "Removed an organisation",
 };
 
 const pages = {
@@ -38,7 +45,7 @@ export function Record() {
       <p className="text-sm text-ink-soft">What operators have done, newest first. Each is kept for a year.</p>
       <nav aria-label="Record of" className="flex gap-4">
         {tab("/admin/record", "People and invitations", !keys)}
-        {tab("/admin/record?of=sdk-keys", "SDK keys", keys)}
+        {tab("/admin/record?of=sdk-keys", "Projects and SDK keys", keys)}
       </nav>
       {keys ? <FlagsActions /> : <IdentityActions />}
     </section>
@@ -118,9 +125,16 @@ function Name({ id }: { id: string }) {
 // A member is "<organisation>/<membership>", and an SDK key
 // "<organisation>/<project>/<key>": the organisation's page says more.
 function Target({ type, id }: OperatorActionTarget) {
-  if (type !== "member" && type !== "sdk_key") return id;
+  if (type === "account") {
+    return (
+      <Link to={accountPath(id)} title={id} className="font-sans text-link underline">
+        Account
+      </Link>
+    );
+  }
+  if (type !== "member" && type !== "sdk_key" && type !== "organisation") return id;
   return (
-    <Link to={`/admin/organisations/${id.split("/")[0]}`} className="font-sans text-link underline">
+    <Link to={`/admin/organisations/${id.split("/")[0]}`} title={id} className="font-sans text-link underline">
       Organisation
     </Link>
   );

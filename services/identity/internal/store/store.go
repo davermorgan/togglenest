@@ -106,15 +106,17 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 }
 
 type accountDoc struct {
-	ID          string    `bson:"_id"`
-	DisplayName string    `bson:"displayName"`
-	CreatedAt   time.Time `bson:"createdAt"`
+	ID          string      `bson:"_id"`
+	DisplayName string      `bson:"displayName"`
+	CreatedAt   time.Time   `bson:"createdAt"`
+	Standing    standingDoc `bson:",inline"`
 }
 
 type organisationDoc struct {
-	ID        string    `bson:"_id"`
-	Name      string    `bson:"name"`
-	CreatedAt time.Time `bson:"createdAt"`
+	ID        string      `bson:"_id"`
+	Name      string      `bson:"name"`
+	CreatedAt time.Time   `bson:"createdAt"`
+	Standing  standingDoc `bson:",inline"`
 }
 
 type membershipDoc struct {
@@ -147,7 +149,7 @@ func (s *Store) Account(ctx context.Context, id string) (accounts.Account, error
 	if err != nil {
 		return accounts.Account{}, err
 	}
-	return accounts.Account{ID: d.ID, DisplayName: d.DisplayName, CreatedAt: d.CreatedAt}, nil
+	return toAccount(d), nil
 }
 
 func (s *Store) Memberships(ctx context.Context, accountID string) ([]accounts.Membership, error) {
@@ -166,13 +168,13 @@ func (s *Store) Memberships(ctx context.Context, accountID string) ([]accounts.M
 	for i, d := range docs {
 		ids[i] = d.OrganisationID
 	}
-	names, err := s.organisationNames(ctx, ids)
+	orgs, err := s.organisationsByID(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]accounts.Membership, 0, len(docs))
 	for _, d := range docs {
-		m, err := toMembership(d, names[d.OrganisationID])
+		m, err := toMembership(d, orgs[d.OrganisationID])
 		if err != nil {
 			return nil, err
 		}
@@ -181,7 +183,7 @@ func (s *Store) Memberships(ctx context.Context, accountID string) ([]accounts.M
 	return out, nil
 }
 
-func (s *Store) organisationNames(ctx context.Context, ids []string) (map[string]string, error) {
+func (s *Store) organisationsByID(ctx context.Context, ids []string) (map[string]organisationDoc, error) {
 	cur, err := s.organisations.Find(ctx, bson.M{"_id": bson.M{"$in": ids}})
 	if err != nil {
 		return nil, err
@@ -190,11 +192,11 @@ func (s *Store) organisationNames(ctx context.Context, ids []string) (map[string
 	if err := cur.All(ctx, &docs); err != nil {
 		return nil, err
 	}
-	names := make(map[string]string, len(docs))
+	orgs := make(map[string]organisationDoc, len(docs))
 	for _, d := range docs {
-		names[d.ID] = d.Name
+		orgs[d.ID] = d
 	}
-	return names, nil
+	return orgs, nil
 }
 
 func (s *Store) Membership(ctx context.Context, organisationID uuid.UUID, accountID string) (accounts.Membership, error) {
@@ -206,19 +208,19 @@ func (s *Store) Membership(ctx context.Context, organisationID uuid.UUID, accoun
 	if err != nil {
 		return accounts.Membership{}, err
 	}
-	names, err := s.organisationNames(ctx, []string{d.OrganisationID})
+	orgs, err := s.organisationsByID(ctx, []string{d.OrganisationID})
 	if err != nil {
 		return accounts.Membership{}, err
 	}
-	return toMembership(d, names[d.OrganisationID])
+	return toMembership(d, orgs[d.OrganisationID])
 }
 
-func toMembership(d membershipDoc, orgName string) (accounts.Membership, error) {
+func toMembership(d membershipDoc, org organisationDoc) (accounts.Membership, error) {
 	id, err := uuid.Parse(d.OrganisationID)
 	if err != nil {
 		return accounts.Membership{}, fmt.Errorf("membership's organisation ID %q: %w", d.OrganisationID, err)
 	}
-	return accounts.Membership{ID: d.ID.Hex(), OrganisationID: id, OrganisationName: orgName, AccountID: d.AccountID, Role: accounts.Role(d.Role), CreatedAt: d.CreatedAt, OperatorMadeOwnerAt: d.OperatorMadeOwnerAt}, nil
+	return accounts.Membership{ID: d.ID.Hex(), OrganisationID: id, OrganisationName: org.Name, OrganisationStanding: org.Standing.standing(), AccountID: d.AccountID, Role: accounts.Role(d.Role), CreatedAt: d.CreatedAt, OperatorMadeOwnerAt: d.OperatorMadeOwnerAt}, nil
 }
 
 // inTransaction runs f, retried if it conflicts with another transaction.

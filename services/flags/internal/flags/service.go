@@ -37,18 +37,37 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 // member checks the caller is in the organisation, returning ErrNotMember
 // if not.
 func (s *Service) member(ctx context.Context, organisationID uuid.UUID) error {
-	_, err := s.members.Role(ctx, organisationID)
+	_, err := s.members.Membership(ctx, organisationID)
+	return err
+}
+
+// memberToChange is member, for changing what the organisation has:
+// ErrOrganisationSuspended if nobody may.
+func (s *Service) memberToChange(ctx context.Context, organisationID uuid.UUID) error {
+	m, err := s.members.Membership(ctx, organisationID)
+	if err == nil && m.Suspended {
+		return ErrOrganisationSuspended
+	}
 	return err
 }
 
 // project returns the project if the caller is in its organisation. A
 // project they can't see is ErrNotFound, as if it didn't exist.
 func (s *Service) project(ctx context.Context, id uuid.UUID) (Project, error) {
+	return s.projectFor(ctx, id, s.member)
+}
+
+// projectToChange is project, for changing it or what's in it.
+func (s *Service) projectToChange(ctx context.Context, id uuid.UUID) (Project, error) {
+	return s.projectFor(ctx, id, s.memberToChange)
+}
+
+func (s *Service) projectFor(ctx context.Context, id uuid.UUID, member func(context.Context, uuid.UUID) error) (Project, error) {
 	p, err := s.store.Project(ctx, id)
 	if err != nil {
 		return Project{}, err
 	}
-	if err := s.member(ctx, p.OrganisationID); errors.Is(err, ErrNotMember) {
+	if err := member(ctx, p.OrganisationID); errors.Is(err, ErrNotMember) {
 		return Project{}, ErrNotFound
 	} else if err != nil {
 		return Project{}, err
@@ -58,7 +77,7 @@ func (s *Service) project(ctx context.Context, id uuid.UUID) (Project, error) {
 
 // CreateProject makes a project with the default environments.
 func (s *Service) CreateProject(ctx context.Context, organisationID uuid.UUID, name string) (Project, error) {
-	if err := s.member(ctx, organisationID); err != nil {
+	if err := s.memberToChange(ctx, organisationID); err != nil {
 		return Project{}, err
 	}
 	id, err := uuid.NewV7()
@@ -98,7 +117,7 @@ var variantName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,40}$`)
 // CreateFlag makes a flag, off in every environment, serving DefaultVariant
 // once turned on.
 func (s *Service) CreateFlag(ctx context.Context, projectID uuid.UUID, in NewFlag) (Flag, error) {
-	p, err := s.project(ctx, projectID)
+	p, err := s.projectToChange(ctx, projectID)
 	if err != nil {
 		return Flag{}, err
 	}
@@ -149,7 +168,7 @@ type FlagChange struct {
 // UpdateFlag saves a change to a flag, if nobody else has changed it since
 // the version the change started from.
 func (s *Service) UpdateFlag(ctx context.Context, projectID uuid.UUID, key string, in FlagChange) (Flag, error) {
-	p, err := s.project(ctx, projectID)
+	p, err := s.projectToChange(ctx, projectID)
 	if err != nil {
 		return Flag{}, err
 	}
@@ -190,7 +209,7 @@ func (s *Service) UpdateFlag(ctx context.Context, projectID uuid.UUID, key strin
 
 // DeleteFlag deletes a flag. SDKs then get FLAG_NOT_FOUND.
 func (s *Service) DeleteFlag(ctx context.Context, projectID uuid.UUID, key string) error {
-	if _, err := s.project(ctx, projectID); err != nil {
+	if _, err := s.projectToChange(ctx, projectID); err != nil {
 		return err
 	}
 	return s.store.DeleteFlag(ctx, projectID, key)
@@ -352,7 +371,7 @@ const hintLength = len(SecretPrefix) + 6
 // CreateSDKKey makes a key for one of the project's environments. The secret
 // is returned only now.
 func (s *Service) CreateSDKKey(ctx context.Context, projectID uuid.UUID, environment, name string) (SDKKey, string, error) {
-	p, err := s.project(ctx, projectID)
+	p, err := s.projectToChange(ctx, projectID)
 	if err != nil {
 		return SDKKey{}, "", err
 	}
@@ -382,6 +401,7 @@ func (s *Service) SDKKeys(ctx context.Context, projectID uuid.UUID) ([]SDKKey, e
 }
 
 // RevokeSDKKey deletes a key: evaluations with it are refused from then on.
+// A suspended organisation can too, as a leaked key shouldn't have to wait.
 func (s *Service) RevokeSDKKey(ctx context.Context, projectID, id uuid.UUID) error {
 	if _, err := s.project(ctx, projectID); err != nil {
 		return err

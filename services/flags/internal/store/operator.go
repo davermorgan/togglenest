@@ -36,35 +36,74 @@ func (s *Store) SDKKey(ctx context.Context, id uuid.UUID) (flags.SDKKey, error) 
 }
 
 func (s *Store) RevokeSDKKey(ctx context.Context, id uuid.UUID, a flags.Action) (flags.SDKKey, error) {
-	sess, err := s.client.StartSession()
-	if err != nil {
-		return flags.SDKKey{}, err
-	}
-	defer sess.EndSession(ctx)
-	k, err := sess.WithTransaction(ctx, func(ctx context.Context) (any, error) {
-		k, err := s.SDKKey(ctx, id)
-		if err != nil {
-			return nil, err
+	var k flags.SDKKey
+	err := s.inTransaction(ctx, func(ctx context.Context) error {
+		var err error
+		if k, err = s.SDKKey(ctx, id); err != nil {
+			return err
 		}
 		if k.Revoked != nil {
-			return nil, flags.ErrAlreadyRevoked
+			return flags.ErrAlreadyRevoked
 		}
 		k.Hash, k.Revoked = revokedHash(k.Hash), &flags.Revocation{At: a.At, Reason: a.Reason}
 		if _, err := s.keys.UpdateByID(ctx, id.String(), bson.M{"$set": bson.M{
 			"hash": k.Hash, "revokedAt": a.At, "revokedReason": a.Reason,
 		}}); err != nil {
-			return nil, err
+			return err
 		}
-		_, err = s.actions.InsertOne(ctx, actionDoc{
-			ID: a.ID.String(), OperatorID: a.OperatorID, Name: string(a.Name),
-			TargetType: a.Target.Type, TargetID: a.Target.ID, Reason: a.Reason, At: a.At,
-		})
-		return k, err
+		return s.record(ctx, a)
 	})
 	if err != nil {
 		return flags.SDKKey{}, err
 	}
-	return k.(flags.SDKKey), nil
+	return k, nil
+}
+
+// inTransaction runs f, retried if it conflicts with another transaction.
+func (s *Store) inTransaction(ctx context.Context, f func(ctx context.Context) error) error {
+	sess, err := s.client.StartSession()
+	if err != nil {
+		return err
+	}
+	defer sess.EndSession(ctx)
+	_, err = sess.WithTransaction(ctx, func(ctx context.Context) (any, error) { return nil, f(ctx) })
+	return err
+}
+
+// record saves an action, in the transaction that makes the change.
+func (s *Store) record(ctx context.Context, a flags.Action) error {
+	_, err := s.actions.InsertOne(ctx, actionDoc{
+		ID: a.ID.String(), OperatorID: a.OperatorID, Name: string(a.Name),
+		TargetType: a.Target.Type, TargetID: a.Target.ID, Reason: a.Reason, At: a.At,
+	})
+	return err
+}
+
+func (s *Store) RemoveOrganisation(ctx context.Context, id uuid.UUID, a flags.Action) (bool, error) {
+	removed := false
+	err := s.inTransaction(ctx, func(ctx context.Context) error {
+		removed = false // from an attempt that was retried
+		var projects []string
+		if err := s.projects.Distinct(ctx, "_id", bson.M{"organisationId": id.String()}).Decode(&projects); err != nil {
+			return err
+		}
+		if len(projects) == 0 {
+			return nil
+		}
+		theirs := bson.M{"projectId": bson.M{"$in": projects}}
+		if _, err := s.keys.DeleteMany(ctx, theirs); err != nil {
+			return err
+		}
+		if _, err := s.flags.DeleteMany(ctx, theirs); err != nil {
+			return err
+		}
+		if _, err := s.projects.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": projects}}); err != nil {
+			return err
+		}
+		removed = true
+		return s.record(ctx, a)
+	})
+	return removed, err
 }
 
 // Actions are in order of their IDs, which start with the time (UUIDv7).

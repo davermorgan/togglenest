@@ -263,6 +263,16 @@ export interface FlagList {
   nextCursor: string | null;
 }
 
+export interface Reason {
+  /**
+     * Kept in the record of what operators did.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
+}
+
 export interface Usage {
   /** How many organisations have a project. */
   withProject: number;
@@ -493,6 +503,14 @@ export interface Problem {
   acrValues?: string;
   errors?: ProblemErrorsItem[];
 }
+
+/**
+ * `account_suspended`: the people who run this deployment have stopped
+ * the caller from using it. `organisation_suspended`: they've stopped
+ * anyone changing what the organisation has. Any operation that needs
+ * the caller to have joined can answer either (ADR 0030).
+ */
+export type StoppedResponse = Problem;
 
 /**
  * No caller (`unauthorized`).
@@ -801,11 +819,11 @@ export const getGetProjectQueryKey = (projectId: string,) => {
     const queryKey = [
     `/api/flags/projects/${projectId}`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getProject>>, UnauthorizedResponse | NotFoundResponse>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getProject>>, UnauthorizedResponse | StoppedResponse | NotFoundResponse>;
     }
 
 
-export const getGetProjectQueryOptions = <TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | NotFoundResponse>(projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, }
+export const getGetProjectQueryOptions = <TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -824,11 +842,11 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetProjectQueryResult = NonNullable<Awaited<ReturnType<typeof getProject>>>
-export type GetProjectQueryError = UnauthorizedResponse | NotFoundResponse
+export type GetProjectQueryError = UnauthorizedResponse | StoppedResponse | NotFoundResponse
 
 
 /** @summary A project, with its environments */
-export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getProject>>,
@@ -839,7 +857,7 @@ export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> }
 /** @summary A project, with its environments */
-export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getProject>>,
@@ -850,12 +868,12 @@ export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> }
 /** @summary A project, with its environments */
-export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> }
 /** @summary A project, with its environments */
-export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useGetProject<TData = Awaited<ReturnType<typeof getProject>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProject>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProject>>, TError> } {
@@ -898,11 +916,11 @@ export const getListFlagsQueryKey = (projectId: string,
     const queryKey = [
     `/api/flags/projects/${projectId}/flags`, ...(params ? [params] : [])
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listFlags>>, ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listFlags>>, ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse>;
     }
 
 
-export const getListFlagsQueryOptions = <TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse>(projectId: string,
+export const getListFlagsQueryOptions = <TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse>(projectId: string,
     params?: ListFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlags>>, TError, TData>>, }
 ) => {
 
@@ -922,11 +940,11 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListFlagsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlags>>>
-export type ListFlagsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse
+export type ListFlagsQueryError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse
 
 
 /** @summary A project's flags, by key */
-export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse>(
+export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string,
     params: undefined |  ListFlagsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlags>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -938,7 +956,7 @@ export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFlags>>, TError> }
 /** @summary A project's flags, by key */
-export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse>(
+export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string,
     params?: ListFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlags>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -950,13 +968,13 @@ export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFlags>>, TError> }
 /** @summary A project's flags, by key */
-export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse>(
+export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string,
     params?: ListFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlags>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFlags>>, TError> }
 /** @summary A project's flags, by key */
-export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse>(
+export function useListFlags<TData = Awaited<ReturnType<typeof listFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string,
     params?: ListFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlags>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -998,7 +1016,7 @@ export const createFlag = (
 
 export const getCreateFlagMutationKey = () => ['createFlag'] as const;
 
-export const getCreateFlagMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse | Problem,
+export const getCreateFlagMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | Problem,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlag>>, TError,CreateFlagMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createFlag>>, TError,CreateFlagMutationVariables, TContext> => {
 
@@ -1027,11 +1045,11 @@ const {mutation: mutationOptions} = options ?
 
     export type CreateFlagMutationResult = NonNullable<Awaited<ReturnType<typeof createFlag>>>
     export type CreateFlagMutationBody = NewFlag
-    export type CreateFlagMutationError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse | Problem
+    export type CreateFlagMutationError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | Problem
     export type CreateFlagMutationVariables = {projectId: string;data: NewFlag}
 
     /** @summary Make a flag, off in every environment */
-export const useCreateFlag = <TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse | Problem,
+export const useCreateFlag = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | Problem,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlag>>, TError,CreateFlagMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlag>>,
@@ -1066,11 +1084,11 @@ export const getGetFlagQueryKey = (projectId: string,
     const queryKey = [
     `/api/flags/projects/${projectId}/flags/${flagKey}`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getFlag>>, UnauthorizedResponse | NotFoundResponse>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getFlag>>, UnauthorizedResponse | StoppedResponse | NotFoundResponse>;
     }
 
 
-export const getGetFlagQueryOptions = <TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | NotFoundResponse>(projectId: string,
+export const getGetFlagQueryOptions = <TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(projectId: string,
     flagKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlag>>, TError, TData>>, }
 ) => {
 
@@ -1090,11 +1108,11 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetFlagQueryResult = NonNullable<Awaited<ReturnType<typeof getFlag>>>
-export type GetFlagQueryError = UnauthorizedResponse | NotFoundResponse
+export type GetFlagQueryError = UnauthorizedResponse | StoppedResponse | NotFoundResponse
 
 
 /** @summary A flag, with its variants and how each environment serves it */
-export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string,
     flagKey: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlag>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1106,7 +1124,7 @@ export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError =
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlag>>, TError> }
 /** @summary A flag, with its variants and how each environment serves it */
-export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string,
     flagKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlag>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1118,13 +1136,13 @@ export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError =
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlag>>, TError> }
 /** @summary A flag, with its variants and how each environment serves it */
-export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string,
     flagKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlag>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlag>>, TError> }
 /** @summary A flag, with its variants and how each environment serves it */
-export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useGetFlag<TData = Awaited<ReturnType<typeof getFlag>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string,
     flagKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlag>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -1170,7 +1188,7 @@ export const updateFlag = (
 
 export const getUpdateFlagMutationKey = () => ['updateFlag'] as const;
 
-export const getUpdateFlagMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse | Problem,
+export const getUpdateFlagMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | Problem,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlag>>, TError,UpdateFlagMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateFlag>>, TError,UpdateFlagMutationVariables, TContext> => {
 
@@ -1199,7 +1217,7 @@ const {mutation: mutationOptions} = options ?
 
     export type UpdateFlagMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlag>>>
     export type UpdateFlagMutationBody = FlagChange
-    export type UpdateFlagMutationError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse | Problem
+    export type UpdateFlagMutationError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | Problem
     export type UpdateFlagMutationVariables = {projectId: string;flagKey: string;data: FlagChange}
 
     /**
@@ -1208,7 +1226,7 @@ const {mutation: mutationOptions} = options ?
  * and the answer is `409 version_conflict`. A flag's type can't change.
  * @summary Change a flag, including turning it on or off in an environment
  */
-export const useUpdateFlag = <TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse | Problem,
+export const useUpdateFlag = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | Problem,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlag>>, TError,UpdateFlagMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlag>>,
@@ -1240,7 +1258,7 @@ export const deleteFlag = (
 
 export const getDeleteFlagMutationKey = () => ['deleteFlag'] as const;
 
-export const getDeleteFlagMutationOptions = <TError = UnauthorizedResponse | NotFoundResponse,
+export const getDeleteFlagMutationOptions = <TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlag>>, TError,DeleteFlagMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlag>>, TError,DeleteFlagMutationVariables, TContext> => {
 
@@ -1269,11 +1287,11 @@ const {mutation: mutationOptions} = options ?
 
     export type DeleteFlagMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlag>>>
 
-    export type DeleteFlagMutationError = UnauthorizedResponse | NotFoundResponse
+    export type DeleteFlagMutationError = UnauthorizedResponse | StoppedResponse | NotFoundResponse
     export type DeleteFlagMutationVariables = {projectId: string;flagKey: string}
 
     /** @summary Delete a flag. SDKs then get FLAG_NOT_FOUND and use the code default. */
-export const useDeleteFlag = <TError = UnauthorizedResponse | NotFoundResponse,
+export const useDeleteFlag = <TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlag>>, TError,DeleteFlagMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlag>>,
@@ -1306,11 +1324,11 @@ export const getListSdkKeysQueryKey = (projectId: string,) => {
     const queryKey = [
     `/api/flags/projects/${projectId}/sdk-keys`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listSdkKeys>>, UnauthorizedResponse | NotFoundResponse>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listSdkKeys>>, UnauthorizedResponse | StoppedResponse | NotFoundResponse>;
     }
 
 
-export const getListSdkKeysQueryOptions = <TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | NotFoundResponse>(projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdkKeys>>, TError, TData>>, }
+export const getListSdkKeysQueryOptions = <TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdkKeys>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -1329,11 +1347,11 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListSdkKeysQueryResult = NonNullable<Awaited<ReturnType<typeof listSdkKeys>>>
-export type ListSdkKeysQueryError = UnauthorizedResponse | NotFoundResponse
+export type ListSdkKeysQueryError = UnauthorizedResponse | StoppedResponse | NotFoundResponse
 
 
 /** @summary A project's SDK keys, without their secrets */
-export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdkKeys>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSdkKeys>>,
@@ -1344,7 +1362,7 @@ export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSdkKeys>>, TError> }
 /** @summary A project's SDK keys, without their secrets */
-export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdkKeys>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSdkKeys>>,
@@ -1355,12 +1373,12 @@ export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSdkKeys>>, TError> }
 /** @summary A project's SDK keys, without their secrets */
-export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdkKeys>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSdkKeys>>, TError> }
 /** @summary A project's SDK keys, without their secrets */
-export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | NotFoundResponse>(
+export function useListSdkKeys<TData = Awaited<ReturnType<typeof listSdkKeys>>, TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse>(
  projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSdkKeys>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSdkKeys>>, TError> } {
@@ -1402,7 +1420,7 @@ export const createSdkKey = (
 
 export const getCreateSdkKeyMutationKey = () => ['createSdkKey'] as const;
 
-export const getCreateSdkKeyMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse,
+export const getCreateSdkKeyMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSdkKey>>, TError,CreateSdkKeyMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createSdkKey>>, TError,CreateSdkKeyMutationVariables, TContext> => {
 
@@ -1431,14 +1449,14 @@ const {mutation: mutationOptions} = options ?
 
     export type CreateSdkKeyMutationResult = NonNullable<Awaited<ReturnType<typeof createSdkKey>>>
     export type CreateSdkKeyMutationBody = NewSdkKey
-    export type CreateSdkKeyMutationError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse
+    export type CreateSdkKeyMutationError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse
     export type CreateSdkKeyMutationVariables = {projectId: string;data: NewSdkKey}
 
     /**
  * The answer is the only time the key's secret is shown. Only its hash is kept.
  * @summary Make an SDK key for one of the project's environments
  */
-export const useCreateSdkKey = <TError = ValidationFailedResponse | UnauthorizedResponse | NotFoundResponse,
+export const useCreateSdkKey = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSdkKey>>, TError,CreateSdkKeyMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createSdkKey>>,
@@ -1470,7 +1488,7 @@ export const revokeSdkKey = (
 
 export const getRevokeSdkKeyMutationKey = () => ['revokeSdkKey'] as const;
 
-export const getRevokeSdkKeyMutationOptions = <TError = UnauthorizedResponse | NotFoundResponse,
+export const getRevokeSdkKeyMutationOptions = <TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeSdkKey>>, TError,RevokeSdkKeyMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof revokeSdkKey>>, TError,RevokeSdkKeyMutationVariables, TContext> => {
 
@@ -1499,11 +1517,11 @@ const {mutation: mutationOptions} = options ?
 
     export type RevokeSdkKeyMutationResult = NonNullable<Awaited<ReturnType<typeof revokeSdkKey>>>
 
-    export type RevokeSdkKeyMutationError = UnauthorizedResponse | NotFoundResponse
+    export type RevokeSdkKeyMutationError = UnauthorizedResponse | StoppedResponse | NotFoundResponse
     export type RevokeSdkKeyMutationVariables = {projectId: string;sdkKeyId: string}
 
     /** @summary Revoke an SDK key. Evaluations with it are refused from then on. */
-export const useRevokeSdkKey = <TError = UnauthorizedResponse | NotFoundResponse,
+export const useRevokeSdkKey = <TError = UnauthorizedResponse | StoppedResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeSdkKey>>, TError,RevokeSdkKeyMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof revokeSdkKey>>,
@@ -2297,6 +2315,79 @@ export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOpe
 
 
 
+
+/**
+ * The identity service asks this, as the operator, when it deletes the
+ * organisation itself (ADR 0030). There may be nothing left to delete.
+ * @summary Delete everything an organisation has here (operators only)
+ */
+export const removeOrganisation = (
+    organisationId: string,
+    reason: Reason,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/flags/operator/organisations/${organisationId}/remove`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reason, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getRemoveOrganisationMutationKey = () => ['removeOrganisation'] as const;
+
+export const getRemoveOrganisationMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeOrganisation>>, TError,RemoveOrganisationMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof removeOrganisation>>, TError,RemoveOrganisationMutationVariables, TContext> => {
+
+const mutationKey = getRemoveOrganisationMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeOrganisation>>, RemoveOrganisationMutationVariables> = (props) => {
+          const {organisationId,data} = props ?? {};
+
+          return  removeOrganisation(organisationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveOrganisationMutationResult = NonNullable<Awaited<ReturnType<typeof removeOrganisation>>>
+    export type RemoveOrganisationMutationBody = Reason
+    export type RemoveOrganisationMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+    export type RemoveOrganisationMutationVariables = {organisationId: string;data: Reason}
+
+    /**
+ * The identity service asks this, as the operator, when it deletes the
+ * organisation itself (ADR 0030). There may be nothing left to delete.
+ * @summary Delete everything an organisation has here (operators only)
+ */
+export const useRemoveOrganisation = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeOrganisation>>, TError,RemoveOrganisationMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeOrganisation>>,
+        TError,
+        RemoveOrganisationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveOrganisationMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary How many of these organisations have made something (operators only)

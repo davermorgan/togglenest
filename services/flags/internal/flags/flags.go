@@ -165,6 +165,13 @@ type Revocation struct {
 	Reason string
 }
 
+// Membership is the caller's place in an organisation.
+type Membership struct {
+	Role string
+	// Suspended is whether nobody may change what the organisation has.
+	Suspended bool
+}
+
 // Usage is how many organisations have a project, and an SDK key.
 type Usage struct {
 	WithProject, WithSDKKey int
@@ -214,6 +221,10 @@ type Store interface {
 	// saves the action, all or nothing. It returns ErrNotFound, or
 	// ErrAlreadyRevoked.
 	RevokeSDKKey(ctx context.Context, id uuid.UUID, action Action) (SDKKey, error)
+	// RemoveOrganisation deletes an organisation's projects, their flags and
+	// their SDK keys, and saves the action, all or nothing. It reports
+	// whether there was anything; if not, it saves nothing.
+	RemoveOrganisation(ctx context.Context, id uuid.UUID, action Action) (bool, error)
 	// Actions lists what operators did, newest first.
 	Actions(ctx context.Context, limit int, cursor string) (Page[Action], error)
 	// DeleteSDKKey returns ErrNotFound if the project has no such key.
@@ -223,19 +234,25 @@ type Store interface {
 // Members says what the caller in ctx may do in an organisation: the
 // identity service's answer, asked as the caller (ADR 0005).
 type Members interface {
-	// Role returns ErrNotMember if the caller isn't in the organisation.
-	Role(ctx context.Context, organisationID uuid.UUID) (string, error)
+	// Membership returns ErrNotMember if the caller isn't in the
+	// organisation, and ErrAccountSuspended if they may not do anything.
+	Membership(ctx context.Context, organisationID uuid.UUID) (Membership, error)
 	// CheckOperator returns an *operator.Denied unless the caller runs the
 	// deployment (ADR 0029).
 	CheckOperator(ctx context.Context) error
 }
 
 var (
-	ErrNotFound        = errors.New("not found")
-	ErrNotMember       = errors.New("not a member")
-	ErrFlagExists      = errors.New("flag exists")
-	ErrVersionConflict = errors.New("version conflict")
-	ErrInvalidCursor   = errors.New("invalid cursor")
+	ErrNotFound  = errors.New("not found")
+	ErrNotMember = errors.New("not a member")
+	// ErrAccountSuspended and ErrOrganisationSuspended: operators have
+	// stopped the caller from doing anything, or anyone from changing what
+	// the organisation has (ADR 0030).
+	ErrAccountSuspended      = errors.New("the caller's account is suspended")
+	ErrOrganisationSuspended = errors.New("the organisation is suspended")
+	ErrFlagExists            = errors.New("flag exists")
+	ErrVersionConflict       = errors.New("version conflict")
+	ErrInvalidCursor         = errors.New("invalid cursor")
 	// ErrAlreadyRevoked: an operator has already revoked the SDK key.
 	ErrAlreadyRevoked = errors.New("already revoked")
 	// ErrUnknownKey: the SDK key isn't one, or was revoked.

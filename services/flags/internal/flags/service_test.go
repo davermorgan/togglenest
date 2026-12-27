@@ -177,11 +177,11 @@ type members map[uuid.UUID]bool
 // Operators are the handler's concern: httpapi's tests cover them.
 func (m members) CheckOperator(context.Context) error { return nil }
 
-func (m members) Role(_ context.Context, org uuid.UUID) (string, error) {
+func (m members) Membership(_ context.Context, org uuid.UUID) (flags.Membership, error) {
 	if m[org] {
-		return "owner", nil
+		return flags.Membership{Role: "owner"}, nil
 	}
-	return "", flags.ErrNotMember
+	return flags.Membership{}, flags.ErrNotMember
 }
 
 var (
@@ -445,8 +445,8 @@ func TestStoreErrors(t *testing.T) {
 // Membership errors other than "not a member" aren't hidden.
 type brokenMembers struct{ members }
 
-func (brokenMembers) Role(context.Context, uuid.UUID) (string, error) {
-	return "", errors.New("identity unavailable")
+func (brokenMembers) Membership(context.Context, uuid.UUID) (flags.Membership, error) {
+	return flags.Membership{}, errors.New("identity unavailable")
 }
 
 func TestMembersUnavailable(t *testing.T) {
@@ -496,4 +496,8 @@ func (f *fakeStore) RevokeSDKKey(context.Context, uuid.UUID, flags.Action) (flag
 
 func (f *fakeStore) Actions(context.Context, int, string) (flags.Page[flags.Action], error) {
 	return flags.Page[flags.Action]{}, nil
+}
+
+func (f *fakeStore) RemoveOrganisation(context.Context, uuid.UUID, flags.Action) (bool, error) {
+	return false, nil
 }

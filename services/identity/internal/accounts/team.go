@@ -26,6 +26,21 @@ func (s *Service) owner(ctx context.Context, caller string, organisationID uuid.
 	return nil
 }
 
+// ownerToChange is owner, for changing the organisation:
+// ErrOrganisationSuspended if nobody may.
+func (s *Service) ownerToChange(ctx context.Context, caller string, organisationID uuid.UUID) error {
+	m, err := s.store.Membership(ctx, organisationID, caller)
+	switch {
+	case err != nil:
+		return err
+	case m.Role != Owner:
+		return ErrNotOwner
+	case s.Stopped(m.OrganisationStanding):
+		return ErrOrganisationSuspended
+	}
+	return nil
+}
+
 // Members lists who's in an organisation the caller is in.
 func (s *Service) Members(ctx context.Context, caller string, organisationID uuid.UUID) ([]OrganisationMember, error) {
 	if _, err := s.store.Membership(ctx, organisationID, caller); err != nil {
@@ -36,7 +51,7 @@ func (s *Service) Members(ctx context.Context, caller string, organisationID uui
 
 // ChangeRole changes a member's role. Owners only.
 func (s *Service) ChangeRole(ctx context.Context, caller string, organisationID uuid.UUID, memberID string, role Role) (OrganisationMember, error) {
-	if err := s.owner(ctx, caller, organisationID); err != nil {
+	if err := s.ownerToChange(ctx, caller, organisationID); err != nil {
 		return OrganisationMember{}, err
 	}
 	return s.store.ChangeRole(ctx, organisationID, memberID, role)
@@ -53,6 +68,10 @@ func (s *Service) RemoveMember(ctx context.Context, caller string, organisationI
 	if !left && m.Role != Owner {
 		return false, ErrNotOwner
 	}
+	// Leaving is always allowed, unless it's being deleted.
+	if st := m.OrganisationStanding; st.Removing || !left && s.Stopped(st) {
+		return false, ErrOrganisationSuspended
+	}
 	return left, s.store.RemoveMember(ctx, organisationID, memberID)
 }
 
@@ -66,7 +85,7 @@ type TeamInviteInput struct {
 
 // CreateTeamInvite makes an invite for one person. Owners only.
 func (s *Service) CreateTeamInvite(ctx context.Context, caller string, organisationID uuid.UUID, in TeamInviteInput) (TeamInvite, error) {
-	if err := s.owner(ctx, caller, organisationID); err != nil {
+	if err := s.ownerToChange(ctx, caller, organisationID); err != nil {
 		return TeamInvite{}, err
 	}
 	if in.ExpiresInDays <= 0 {

@@ -44,6 +44,14 @@ const (
 	InviteCodeRevoked ActionName = "invite_code_revoked"
 	// OwnerMade: they made a member an owner of their organisation.
 	OwnerMade ActionName = "owner_made"
+	// AccountSuspended, AccountLifted and AccountRemoved are what they did to
+	// an account, and the same for an organisation.
+	AccountSuspended      ActionName = "account_suspended"
+	AccountLifted         ActionName = "account_lifted"
+	AccountRemoved        ActionName = "account_removed"
+	OrganisationSuspended ActionName = "organisation_suspended"
+	OrganisationLifted    ActionName = "organisation_lifted"
+	OrganisationRemoved   ActionName = "organisation_removed"
 )
 
 const (
@@ -51,6 +59,10 @@ const (
 	InviteCodeTarget = "invite_code"
 	// MemberTarget is a membership, by its organisation's ID and its own.
 	MemberTarget = "member"
+	// AccountTarget is an account, by its ID.
+	AccountTarget = "account"
+	// OrganisationTarget is an organisation, by its ID.
+	OrganisationTarget = "organisation"
 )
 
 // Target is what an action was done to.
