@@ -532,6 +532,42 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotOperator"
+  /operator/evaluations:
+    get:
+      operationId: countEvaluations
+      tags: [operator]
+      summary: The organisations or projects whose apps ask for flags most (operators only)
+      description: |
+        Up to 20, the most requests first. Counts are saved every 30 seconds
+        or so, and kept for 400 days (ADR 0031).
+      parameters:
+        - name: by
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [organisation, project]
+        - name: days
+          in: query
+          description: How many days to count, up to today.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationCounts"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
   /ofrep/v1/evaluate/flags/{key}:
     post:
       operationId: evaluateFlag
@@ -983,7 +1019,7 @@ components:
           description: Kept in the record of what operators did.
     Usage:
       type: object
-      required: [withProject, withSdkKey]
+      required: [withProject, withSdkKey, evaluating]
       properties:
         withProject:
           type: integer
@@ -991,6 +1027,68 @@ components:
         withSdkKey:
           type: integer
           description: How many have an SDK key in one of them.
+        evaluating:
+          type: integer
+          description: How many have an app that has asked for its flags, in the last 400 days.
+    EvaluationCounts:
+      type: object
+      required: [from, to, items]
+      properties:
+        from:
+          type: string
+          format: date
+          description: The first day counted, in UTC.
+        to:
+          type: string
+          format: date
+          description: The last day counted, today, so far.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvaluationCount"
+    EvaluationCount:
+      type: object
+      required: [organisationId, requests, single, bulk, unchanged, previous, days]
+      properties:
+        organisationId:
+          type: string
+          format: uuid
+        project:
+          type: object
+          required: [id, name]
+          description: Set when counting by project.
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        requests:
+          type: integer
+          format: int64
+          description: Requests with a working SDK key, of either kind.
+        single:
+          type: integer
+          format: int64
+          description: Requests for one flag.
+        bulk:
+          type: integer
+          format: int64
+          description: Requests for all a project's flags.
+        unchanged:
+          type: integer
+          format: int64
+          description: The bulk ones answered 304, as nothing had changed.
+        previous:
+          type: integer
+          format: int64
+          description: Requests in the same number of days before.
+        days:
+          type: array
+          description: Requests on each day, oldest first.
+          items:
+            type: integer
+            format: int64
     FlagSummary:
       type: object
       required: [key, name, type, enabledIn, updatedAt]
@@ -1050,6 +1148,12 @@ components:
         createdAt:
           type: string
           format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: |
+            When an app last asked for flags with it, give or take a minute.
+            Missing if none has.
         revoked:
           type: object
           required: [at, reason]

@@ -190,16 +190,17 @@ function Funnel({ note }: { note: string }) {
   const failed = joined.error ?? usage.find((u) => u.error)?.error;
   if (failed) return <ErrorMessage error={failed} doing="count who joined" />;
   if (!joined.data || usage.some((u) => u.isPending)) return null;
-  const sum = (of: "withProject" | "withSdkKey") => usage.reduce((n, u) => n + (u.data?.[of] ?? 0), 0);
+  const sum = (of: "withProject" | "withSdkKey" | "evaluating") => usage.reduce((n, u) => n + (u.data?.[of] ?? 0), 0);
   const steps = [
     ["Codes made", joined.data.codes],
     ["Joined", joined.data.joined],
     ["Made a project", sum("withProject")],
     ["Made an SDK key", sum("withSdkKey")],
+    ["Used it in an app", sum("evaluating")],
   ] as const;
   return (
     <div className="flex flex-col gap-2">
-      <dl aria-label="Who joined" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <dl aria-label="Who joined" className="grid grid-cols-2 gap-4 sm:grid-cols-5">
         {steps.map(([name, n]) => (
           <div key={name} className="rounded-lg border border-line bg-white p-4">
             <dt className="text-sm text-ink-soft">{name}</dt>
@@ -208,7 +209,7 @@ function Funnel({ note }: { note: string }) {
         ))}
       </dl>
       <small className="text-ink-soft">
-        {note ? `For notes starting “${note}”. ` : ""}Projects and SDK keys count the organisation each person got when
+        {note ? `For notes starting “${note}”. ` : ""}Projects, SDK keys and apps count the organisation each person got when
         they joined, not teams they joined later
         {joined.data.joined > 1000 ? ", for the latest 1,000 people" : ""}.
       </small>

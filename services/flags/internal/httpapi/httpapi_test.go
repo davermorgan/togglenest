@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -63,6 +64,8 @@ type harness struct {
 	*servicetest.Client
 	logs *bytes.Buffer
 	who  members
+	svc  *flags.Service
+	now  *time.Time
 }
 
 func newHarness(t *testing.T) *harness {
@@ -73,7 +76,8 @@ func newHarness(t *testing.T) *harness {
 	}
 	logs := &bytes.Buffer{}
 	who := members{sam: samsOrg, alex: alexsOrg}
-	svc := flags.NewService(st, who)
+	now := time.Now()
+	svc := flags.NewService(st, who).WithClock(func() time.Time { return now })
 	h, err := httpapi.NewHandler(svc, telemetry.NewLogger(logs, slog.LevelDebug))
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +90,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{Client: servicetest.NewClient(t, withCaller, doc), logs: logs, who: who}
+	return &harness{Client: servicetest.NewClient(t, withCaller, doc), logs: logs, who: who, svc: svc, now: &now}
 }
 
 func (h *harness) do(t *testing.T, user, method, path string, body any) servicetest.Response {

@@ -154,6 +154,8 @@ type SDKKey struct {
 	// Hash is the secret's SHA-256, in hex.
 	Hash      string
 	CreatedAt time.Time
+	// LastUsedAt is nil if no app has used it.
+	LastUsedAt *time.Time
 	// Revoked is set if an operator stopped it from working.
 	Revoked *Revocation
 }
@@ -172,9 +174,10 @@ type Membership struct {
 	Suspended bool
 }
 
-// Usage is how many organisations have a project, and an SDK key.
+// Usage is how many organisations have a project, an SDK key, and an app
+// that has asked for its flags.
 type Usage struct {
-	WithProject, WithSDKKey int
+	WithProject, WithSDKKey, Evaluating int
 }
 
 // Page is a page of a list.
@@ -211,6 +214,12 @@ type Store interface {
 	SDKKeys(ctx context.Context, projectID uuid.UUID) ([]SDKKey, error)
 	// SDKKeyByHash returns ErrNotFound if no working key has the hash.
 	SDKKeyByHash(ctx context.Context, hash string) (SDKKey, error)
+	// AddCounts adds to the evaluation requests saved for each key and day,
+	// and moves when each key was last used on.
+	AddCounts(ctx context.Context, counts []KeyCount) error
+	// EvaluationCounts lists the MostCounted organisations or projects with
+	// the most requests in the days from a day on.
+	EvaluationCounts(ctx context.Context, byProject bool, from time.Time, days int) ([]EvaluationCount, error)
 	// Usage counts which of the organisations have made something.
 	Usage(ctx context.Context, organisationIDs []uuid.UUID) (Usage, error)
 	// FindSDKKey is SDKKeyByHash, but finds revoked keys too.
@@ -221,8 +230,8 @@ type Store interface {
 	// saves the action, all or nothing. It returns ErrNotFound, or
 	// ErrAlreadyRevoked.
 	RevokeSDKKey(ctx context.Context, id uuid.UUID, action Action) (SDKKey, error)
-	// RemoveOrganisation deletes an organisation's projects, their flags and
-	// their SDK keys, and saves the action, all or nothing. It reports
+	// RemoveOrganisation deletes an organisation's projects, their flags,
+	// SDK keys and evaluation counts, and saves the action, all or nothing. It reports
 	// whether there was anything; if not, it saves nothing.
 	RemoveOrganisation(ctx context.Context, id uuid.UUID, action Action) (bool, error)
 	// Actions lists what operators did, newest first.

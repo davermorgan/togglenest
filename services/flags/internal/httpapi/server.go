@@ -440,7 +440,7 @@ func (s *server) DeleteFlag(ctx context.Context, req api.DeleteFlagRequestObject
 // SDK keys.
 
 func sdkKeyOut(k flags.SDKKey) api.SdkKey {
-	out := api.SdkKey{Id: k.ID, Environment: k.Environment, Name: k.Name, Hint: k.Hint, CreatedAt: k.CreatedAt}
+	out := api.SdkKey{Id: k.ID, Environment: k.Environment, Name: k.Name, Hint: k.Hint, CreatedAt: k.CreatedAt, LastUsedAt: k.LastUsedAt}
 	if k.Revoked != nil {
 		out.Revoked = &struct {
 			At     time.Time `json:"at"`
@@ -569,6 +569,7 @@ func (s *server) EvaluateFlags(ctx context.Context, req api.EvaluateFlagsRequest
 		return nil, err
 	}
 	if req.Params.IfNoneMatch != nil && *req.Params.IfNoneMatch == etag {
+		s.svc.CountUnchanged(sdkKey(ctx))
 		return api.EvaluateFlags304Response{}, nil
 	}
 	out := api.BulkEvaluationSuccess{Flags: make([]api.BulkEvaluationResult, 0, len(evs))}

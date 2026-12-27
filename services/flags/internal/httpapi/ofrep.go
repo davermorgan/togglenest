@@ -54,6 +54,14 @@ func sdkKeys(svc *flags.Service, log *slog.Logger, next http.Handler) http.Handl
 		ctx := telemetry.With(r.Context(),
 			ProjectID.String(key.ProjectID.String()), Environment.String(key.Environment), SDKKeyID.String(key.ID.String()))
 		ctx = context.WithValue(ctx, sdkKeyContext{}, key)
+		wait := svc.CountRequest(ctx, key, strings.TrimSuffix(r.URL.Path, "/") == OFREPPath+"v1/evaluate/flags")
+		defer func() {
+			// Not this request's problem: the counts are kept, and saved later.
+			if err := wait(); err != nil {
+				telemetry.Error(ctx, err)
+				log.WarnContext(ctx, "couldn't save evaluation counts; will try again", "error", err)
+			}
+		}()
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

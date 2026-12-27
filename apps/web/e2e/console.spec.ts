@@ -115,7 +115,7 @@ test("an operator finds an account, and gives its team a new owner", async ({ pa
   await console.getByRole("link", { name: "Invite codes" }).click();
   await page.getByLabel("Start of the note").fill(`beta ${stamp}`);
   await page.getByRole("button", { name: "Filter" }).click();
-  await expect(page.getByLabel("Who joined")).toHaveText("Codes made2Joined1Made a project1Made an SDK key0");
+  await expect(page.getByLabel("Who joined")).toHaveText("Codes made2Joined1Made a project1Made an SDK key0Used it in an app0");
   await page.getByLabel("State").selectOption("Used");
   await page.getByRole("link", { name: `Sam ${stamp}` }).click();
   await page.getByRole("main").getByRole("link", { name: /^Sam / }).click();
