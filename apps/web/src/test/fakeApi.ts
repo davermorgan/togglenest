@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { Account, InviteCode } from "../api/generated/identity";
+import type { Account, InviteCode, Member, Role, TeamInvite } from "../api/generated/identity";
 import type { CreatedSdkKey, Flag, FlagChange, NewFlag, Project, SdkKey } from "../api/generated/flags";
 
 // An in-memory identity and flags API, enough for the web app's tests: it
@@ -13,6 +13,14 @@ const problem = (status: number, code: string, title = code) =>
 
 export const orgId = "01940000-0000-7000-8000-00000000000a";
 
+export const member = (id: string, displayName: string, role: Role, you = false): Member => ({
+  id: id.repeat(24),
+  displayName,
+  role,
+  you,
+  joinedAt: "2026-12-01T10:00:00Z",
+});
+
 export class FakeApi {
   account: Account | undefined;
   operator = false;
@@ -22,6 +30,10 @@ export class FakeApi {
   keys = new Map<string, SdkKey[]>();
   inviteCodes: InviteCode[] = [];
   updates: FlagChange[] = [];
+  members: Member[] = [];
+  teamInvites: TeamInvite[] = [];
+  /** The team /join-team's code lets the caller into. */
+  team = { id: "01940000-0000-7000-8000-00000000000b", name: "Alex's Team", role: "member" as Role };
   private seq = 0;
 
   joined(name = "Sam Rivera"): this {
@@ -32,6 +44,7 @@ export class FakeApi {
       createdAt: "2026-12-01T10:00:00Z",
       organisations: [{ id: orgId, name: "Sam's Shop", role: "owner" }],
     };
+    this.members = [member("a", name, "owner", true)];
     return this;
   }
 
@@ -81,6 +94,44 @@ export class FakeApi {
         if (!this.operator && !this.validCodes.has(body.inviteCode ?? "")) return problem(403, "invite_invalid");
         this.joined(body.displayName);
         return HttpResponse.json(this.account, { status: 201 });
+      }),
+      http.post("*/api/identity/me/organisations", async ({ request }) => {
+        const { code } = (await request.json()) as { code: string };
+        if (code === "FULL") return problem(409, "organisation_full");
+        if (this.account?.organisations.some((o) => o.id === this.team.id)) return problem(409, "already_member");
+        if (!this.validCodes.has(code)) return problem(403, "invite_invalid");
+        this.account?.organisations.push(this.team);
+        return HttpResponse.json(this.team);
+      }),
+      http.get("*/api/identity/organisations/:org/members", ({ params }) =>
+        params.org === orgId ? HttpResponse.json({ items: this.members }) : problem(404, "not_member"),
+      ),
+      http.put("*/api/identity/organisations/:org/members/:id", async ({ params, request }) => {
+        const { role } = (await request.json()) as { role: Role };
+        this.members = this.members.map((m) => (m.id === params.id ? { ...m, role } : m));
+        return HttpResponse.json(this.members.find((m) => m.id === params.id));
+      }),
+      http.delete("*/api/identity/organisations/:org/members/:id", ({ params }) => {
+        if (this.members.find((m) => m.id === params.id)?.you && this.account) this.account.organisations = [];
+        this.members = this.members.filter((m) => m.id !== params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get("*/api/identity/organisations/:org/invites", () => HttpResponse.json({ items: this.teamInvites })),
+      http.post("*/api/identity/organisations/:org/invites", async ({ request }) => {
+        const body = (await request.json()) as { role: Role; note?: string };
+        const invite: TeamInvite = {
+          id: `01940000-0000-7000-8000-0000000003${String(this.seq++).padStart(2, "0")}`,
+          code: "TEAM-CODE-XYZW",
+          createdAt: "2026-12-27T10:00:00Z",
+          expiresAt: "2027-01-03T10:00:00Z",
+          ...body,
+        };
+        this.teamInvites.unshift(invite);
+        return HttpResponse.json(invite, { status: 201 });
+      }),
+      http.delete("*/api/identity/organisations/:org/invites/:id", ({ params }) => {
+        this.teamInvites = this.teamInvites.filter((i) => i.id !== params.id);
+        return new HttpResponse(null, { status: 204 });
       }),
       http.get("*/api/identity/invite-codes", () =>
         this.operator ? HttpResponse.json({ items: this.inviteCodes }) : problem(403, "not_operator"),

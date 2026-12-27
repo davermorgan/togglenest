@@ -38,16 +38,34 @@ const (
 type harness struct {
 	*servicetest.Client
 	logs *bytes.Buffer
+	db   string
 }
 
 func newHarness(t *testing.T, signUp accounts.SignUp) *harness {
 	t.Helper()
-	st := store.New(mongoClient, servicetest.Database(t, mongoClient))
+	return newHarnessWith(t, accounts.Options{SignUp: signUp})
+}
+
+func newHarnessWith(t *testing.T, opts accounts.Options) *harness {
+	t.Helper()
+	return serve(t, servicetest.Database(t, mongoClient), opts)
+}
+
+// with is the same deployment, restarted with other options.
+func (h *harness) with(t *testing.T, opts accounts.Options) *harness {
+	t.Helper()
+	return serve(t, h.db, opts)
+}
+
+func serve(t *testing.T, db string, opts accounts.Options) *harness {
+	t.Helper()
+	opts.Operators = []string{operator}
+	st := store.New(mongoClient, db)
 	if err := st.EnsureIndexes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	logs := &bytes.Buffer{}
-	svc := accounts.NewService(st, accounts.Options{SignUp: signUp, Operators: []string{operator}})
+	svc := accounts.NewService(st, opts)
 	h, err := httpapi.NewHandler(svc, telemetry.NewLogger(logs, slog.LevelDebug))
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +74,7 @@ func newHarness(t *testing.T, signUp accounts.SignUp) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{Client: servicetest.NewClient(t, h, doc), logs: logs}
+	return &harness{Client: servicetest.NewClient(t, h, doc), logs: logs, db: db}
 }
 
 func (h *harness) do(t *testing.T, user, method, path string, body any) servicetest.Response {

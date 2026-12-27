@@ -17,7 +17,12 @@ export function Organisation() {
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-3xl">{org?.name ?? "Projects"}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl">{org?.name ?? "Projects"}</h1>
+        <Link to={`/organisations/${organisationId}/people`} className="text-link underline">
+          People
+        </Link>
+      </div>
       {projects.isPending ? (
         <Loading label="Loading projects" />
       ) : projects.error ? (

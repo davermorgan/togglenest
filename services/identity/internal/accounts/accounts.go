@@ -1,6 +1,7 @@
 // Package accounts holds the identity service's rules: who has joined, the
-// organisations they belong to, and the invite codes that let people join
-// while sign-up is by invitation (ADR 0006). Storage is behind Store.
+// organisations they belong to and who else is in them (ADR 0028), and the
+// invite codes that let people join while sign-up is by invitation (ADR
+// 0006). Storage is behind Store.
 package accounts
 
 import (
@@ -15,9 +16,10 @@ import (
 type Role string
 
 const (
-	// Owner made the organisation.
+	// Owner can do what a member can, and look after who's in it. There's
+	// always at least one.
 	Owner Role = "owner"
-	// Member was added to it. Nobody can be yet: adding members comes later.
+	// Member can do everything with the organisation's projects.
 	Member Role = "member"
 )
 
@@ -39,6 +41,9 @@ type Organisation struct {
 
 // Membership is an account's place in an organisation.
 type Membership struct {
+	// ID is made by the store, and safe to show other members: unlike the
+	// AccountID, it isn't the person's sub.
+	ID               string
 	OrganisationID   uuid.UUID
 	OrganisationName string
 	AccountID        string
@@ -58,14 +63,44 @@ type InviteCode struct {
 	UsedBy    string
 }
 
+// OrganisationMember is a membership as other members see it.
+type OrganisationMember struct {
+	Membership
+	DisplayName string
+}
+
+// TeamInvite lets one person join an organisation, and Togglenest itself if
+// they haven't yet (ADR 0028). Code is stored normalised, like an
+// InviteCode's. Using an invite deletes it.
+type TeamInvite struct {
+	ID             uuid.UUID
+	OrganisationID uuid.UUID
+	Code           string
+	Role           Role
+	Note           string
+	CreatedBy      string
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+}
+
+// Limits on an organisation, so neither list needs pages (ADR 0028). A
+// deployment can set a lower limit on members: Options.MaxMembers.
+const (
+	MaxMembers     = 100
+	MaxTeamInvites = 20
+)
+
 // Joining is everything made when someone joins, saved together.
 type Joining struct {
 	Account      Account
 	Organisation Organisation
 	Membership   Membership
-	// InviteCode is the normalised code to use up, or "" for none. The store
-	// uses it only if it's unused and unexpired at Account.CreatedAt.
+	// InviteCode is the normalised code to use up, or "" for none: a team
+	// invite's or an invite code. The store uses it only if it's unused and
+	// unexpired at Account.CreatedAt.
 	InviteCode string
+	// MaxMembers is how many a team invite's organisation may have.
+	MaxMembers int
 }
 
 // Page is a page of a list, newest first.
@@ -83,9 +118,38 @@ type Store interface {
 	// Membership returns ErrNotMember if the account isn't in the organisation.
 	Membership(ctx context.Context, organisationID uuid.UUID, accountID string) (Membership, error)
 	// Join saves the account, its organisation and membership, and uses up
-	// the invite code, all or nothing. It returns ErrAlreadyJoined if the
-	// account exists, and ErrInviteInvalid if the code can't be used.
-	Join(ctx context.Context, j Joining) error
+	// the code, all or nothing. If the code is a team invite, the account
+	// joins that organisation too, and Join returns that membership;
+	// otherwise nil. It returns ErrAlreadyJoined if the account exists,
+	// ErrInviteInvalid if the code can't be used, and ErrOrganisationFull.
+	Join(ctx context.Context, j Joining) (*Membership, error)
+
+	// Members lists who's in an organisation, longest-standing first.
+	Members(ctx context.Context, organisationID uuid.UUID) ([]OrganisationMember, error)
+	// ChangeRole returns ErrNotMember if there's no such membership in the
+	// organisation, and ErrLastOwner if it would leave no owner. When an
+	// owner stops being one, every waiting team invite is deleted: they
+	// could have copied the codes.
+	ChangeRole(ctx context.Context, organisationID uuid.UUID, memberID string, role Role) (OrganisationMember, error)
+	// RemoveMember has the same errors as ChangeRole, and deletes waiting
+	// team invites in the same way.
+	RemoveMember(ctx context.Context, organisationID uuid.UUID, memberID string) error
+
+	// CreateTeamInvite saves a new invite. It returns ErrTooManyInvites if
+	// MaxTeamInvites are waiting at its CreatedAt, ErrOrganisationFull if
+	// the members and the invites waiting come to maxMembers, and
+	// ErrCodeTaken.
+	CreateTeamInvite(ctx context.Context, i TeamInvite, maxMembers int) error
+	// TeamInvites lists the invites that can still be used at now, newest
+	// first.
+	TeamInvites(ctx context.Context, organisationID uuid.UUID, now time.Time) ([]TeamInvite, error)
+	// DeleteTeamInvite returns ErrNoTeamInvite if there isn't one.
+	DeleteTeamInvite(ctx context.Context, organisationID, inviteID uuid.UUID) error
+	// AcceptTeamInvite uses up the invite and makes the membership, all or
+	// nothing. It returns ErrInviteInvalid, ErrAlreadyMember or
+	// ErrOrganisationFull.
+	AcceptTeamInvite(ctx context.Context, accountID, code string, at time.Time, maxMembers int) (Membership, error)
+
 	// CreateInviteCode saves a new code. It returns ErrCodeTaken if the code
 	// exists, which is vanishingly rare.
 	CreateInviteCode(ctx context.Context, code InviteCode) error
@@ -103,4 +167,11 @@ var (
 	ErrNotOperator    = errors.New("not an operator")
 	ErrCodeTaken      = errors.New("invite code already exists")
 	ErrInvalidCursor  = errors.New("invalid cursor")
+
+	ErrNotOwner         = errors.New("not an owner of the organisation")
+	ErrLastOwner        = errors.New("the organisation's only owner")
+	ErrAlreadyMember    = errors.New("already in the organisation")
+	ErrOrganisationFull = errors.New("the organisation is full")
+	ErrTooManyInvites   = errors.New("too many team invites are waiting")
+	ErrNoTeamInvite     = errors.New("no such team invite")
 )

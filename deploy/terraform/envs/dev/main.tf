@@ -83,6 +83,7 @@ module "environment" {
   # Dev is never public: its pages ask for a password first (ADR 0019).
   site_password       = var.site_password
   sign_up             = var.sign_up
+  max_members         = var.max_members
   operators           = var.operators
   ses_email           = var.ses_email
   alert_email         = nonsensitive(var.alert_email == "") ? null : var.alert_email

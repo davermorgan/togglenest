@@ -48,6 +48,12 @@ variable "sign_up" {
   default = "invite"
 }
 
+variable "max_members" {
+  description = "How many people an organisation can have, counting invites waiting (ADR 0028)."
+  type        = number
+  default     = 100
+}
+
 variable "operators" {
   description = "Subs of the deployment's operators."
   type        = list(string)

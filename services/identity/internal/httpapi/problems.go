@@ -53,6 +53,31 @@ func notMember() api.Problem {
 	return problem(http.StatusNotFound, "not_member", "There's no such organisation")
 }
 
+func notOwner() api.Problem {
+	return problem(http.StatusForbidden, "not_owner", "Only the organisation's owners can do that")
+}
+
+func lastOwner() api.Problem {
+	return problem(http.StatusConflict, "last_owner", "An organisation needs an owner: make someone else one first")
+}
+
+func alreadyMember() api.Problem {
+	return problem(http.StatusConflict, "already_member", "You're already in that organisation")
+}
+
+func organisationFull() api.Problem {
+	return problem(http.StatusConflict, "organisation_full", "That organisation has no room for anyone else")
+}
+
+// noRoomToInvite is organisationFull for the owner inviting someone.
+func noRoomToInvite() api.Problem {
+	return problem(http.StatusConflict, "organisation_full", "There's no room for anyone else, counting the invites waiting")
+}
+
+func tooManyInvites() api.Problem {
+	return problem(http.StatusConflict, "too_many_invites", "Too many invites are waiting: withdraw one first")
+}
+
 func notOperator() api.Problem {
 	return problem(http.StatusForbidden, "not_operator", "Only operators can do that")
 }

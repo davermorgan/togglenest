@@ -6,7 +6,7 @@ A breaking change made on purpose goes in `api/<service>/accepted-breaking-chang
 
 | Spec | Base path | What |
 | --- | --- | --- |
-| [identity](identity/openapi.yaml) | `/api/identity` | Accounts, joining, organisations, memberships, invite codes |
+| [identity](identity/openapi.yaml) | `/api/identity` | Accounts, joining, organisations, members, team invites, invite codes |
 | [flags](flags/openapi.yaml) | `/api/flags` | Projects, flags, SDK keys, and OFREP evaluation |
 
 ## Conventions

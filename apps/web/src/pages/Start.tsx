@@ -1,6 +1,6 @@
 import { Button } from "primereact/button";
 import { useAuth } from "react-oidc-context";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import { ApiError } from "../api/client";
 import { ErrorMessage } from "../api/ErrorMessage";
 import { useGetMe } from "../api/generated/identity";
@@ -38,7 +38,13 @@ function SignedIn() {
   if (!first) {
     return (
       <AppShell>
-        <p>You're not in any organisation yet, so there's no nest to show you.</p>
+        <p>
+          You're not in any organisation, so there's no nest to show you. Ask a teammate for an invite, then{" "}
+          <Link to="/join-team" className="text-link underline">
+            join their team
+          </Link>
+          .
+        </p>
       </AppShell>
     );
   }

@@ -44,6 +44,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
    | environment variable | `ATLAS_ORG_ID` | your Atlas organisation ID |
    | environment variable | `OPERATORS` | your `sub`, once you've signed in (comma-separated) |
    | environment variable (optional) | `AWS_REGION`, `DOMAIN_NAME`, `API_DOMAIN_NAME`, `CLOUDFLARE_ZONE_ID`, `SIGN_UP` | |
+   | environment variable (optional) | `MAX_MEMBERS` | how many people an organisation can have, counting invites waiting: 1 to 100. 6 if you leave it out, for a beta (ADR 0028) |
    | environment variable (optional, with a domain) | `SES_EMAIL` | `true` to send sign-in emails through SES, once the account has production access (below, ADR 0026) |
    | environment secret | `MONGODB_ATLAS_CLIENT_ID`, `MONGODB_ATLAS_CLIENT_SECRET` | the Atlas service account |
    | environment secret (with a domain) | `CLOUDFLARE_API_TOKEN` | DNS edit on the zone |

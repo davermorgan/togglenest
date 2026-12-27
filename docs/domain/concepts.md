@@ -6,7 +6,9 @@
 
 **Invite code.** Lets one person join while sign-up is by invitation. Looks like `ABCD-EFGH-JKMN`; expires after 1 to 90 days.
 
-**Organisation.** Owns projects. Everyone who joins gets one, as its owner. Members are `owner` or `member`.
+**Organisation.** Owns projects. Everyone who joins gets one, as its owner. A `member` can do everything with its projects; an `owner` also looks after who's in it (ADR 0028).
+
+**Team invite.** Lets one person into an organisation, and into Togglenest if they haven't joined. An owner makes it and sends the code. Expires after 1 to 30 days.
 
 **Project.** The flags for one app or product, and its **environments**: `development` and `production` to start.
 

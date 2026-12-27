@@ -12,8 +12,8 @@
  * the deployment allows open sign-up.
  *
  * Every account gets an organisation of its own when it joins. Projects and
- * flags belong to organisations (the flags API), so a team can share them
- * once members can be added.
+ * flags belong to organisations (the flags API), so a team can share them:
+ * owners bring people in with team invites (ADR 0028).
  *
  * OpenAPI spec version: 0.1.0
  */
@@ -56,7 +56,7 @@ export type DisplayName = string;
 export type OrganisationName = string;
 
 /**
- * `owner` made the organisation. Members can be added later.
+ * Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
  */
 export type Role = typeof Role[keyof typeof Role];
 
@@ -100,6 +100,59 @@ export interface Membership {
   /** @maxLength 255 */
   accountId: string;
   role: Role;
+}
+
+export interface Member {
+  /** The membership's ID. */
+  id: string;
+  displayName: DisplayName;
+  role: Role;
+  /** Whether this is the caller. */
+  you: boolean;
+  joinedAt: string;
+}
+
+export interface MemberList {
+  items: Member[];
+}
+
+export interface MemberChange {
+  role: Role;
+}
+
+export interface AcceptTeamInvite {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  code: string;
+}
+
+export interface NewTeamInvite {
+  role: Role;
+  /**
+     * Who it's for. The organisation's owners see it.
+     * @maxLength 200
+     */
+  note?: string;
+  /**
+     * @minimum 1
+     * @maximum 30
+     */
+  expiresInDays?: number;
+}
+
+export interface TeamInvite {
+  id: string;
+  code: string;
+  role: Role;
+  note?: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface TeamInviteList {
+  items: TeamInvite[];
 }
 
 export interface NewInviteCode {
@@ -161,6 +214,21 @@ export type ValidationFailedResponse = Problem;
  * Only the deployment's operators can do this (`not_operator`).
  */
 export type NotOperatorResponse = Problem;
+
+/**
+ * There's no such organisation, or the caller isn't in it, or there's no such member (`not_member`).
+ */
+export type NotMemberResponse = Problem;
+
+/**
+ * Only the organisation's owners can do this (`not_owner`).
+ */
+export type NotOwnerResponse = Problem;
+
+/**
+ * They're the only owner (`last_owner`): make someone else an owner first.
+ */
+export type LastOwnerResponse = Problem;
 
 export type LimitParameter = number;
 
@@ -295,6 +363,10 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Una
  * Needs an unused invite code that hasn't expired, unless sign-up is
  * open on this deployment or the caller is one of its operators. The
  * code is used up when the account is made.
+ *
+ * The code can be a team invite instead (ADR 0028): the caller then
+ * joins that organisation too, listed before their own. A code that's
+ * given has to be valid, even where none is needed.
  * @summary Join, making the caller's account and its organisation
  */
 export const join = (
@@ -352,6 +424,10 @@ const {mutation: mutationOptions} = options ?
  * Needs an unused invite code that hasn't expired, unless sign-up is
  * open on this deployment or the caller is one of its operators. The
  * code is used up when the account is made.
+ *
+ * The code can be a team invite instead (ADR 0028): the caller then
+ * joins that organisation too, listed before their own. A code that's
+ * given has to be valid, even where none is needed.
  * @summary Join, making the caller's account and its organisation
  */
 export const useJoin = <TError = ValidationFailedResponse | UnauthorizedResponse | Problem,
@@ -363,6 +439,561 @@ export const useJoin = <TError = ValidationFailedResponse | UnauthorizedResponse
         TContext
       > => {
       return useMutation(getJoinMutationOptions(options), queryClient);
+    }
+
+/**
+ * The invite is used up. Someone who hasn't joined Togglenest gives it to `POST /me` instead.
+ * @summary Join another organisation with a team invite
+ */
+export const acceptTeamInvite = (
+    acceptTeamInviteBody: AcceptTeamInvite,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AccountOrganisation>(
+      {url: `/api/identity/me/organisations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: acceptTeamInviteBody, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getAcceptTeamInviteMutationKey = () => ['acceptTeamInvite'] as const;
+
+export const getAcceptTeamInviteMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptTeamInvite>>, TError,AcceptTeamInviteMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof acceptTeamInvite>>, TError,AcceptTeamInviteMutationVariables, TContext> => {
+
+const mutationKey = getAcceptTeamInviteMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptTeamInvite>>, AcceptTeamInviteMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  acceptTeamInvite(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptTeamInviteMutationResult = NonNullable<Awaited<ReturnType<typeof acceptTeamInvite>>>
+    export type AcceptTeamInviteMutationBody = AcceptTeamInvite
+    export type AcceptTeamInviteMutationError = ValidationFailedResponse | UnauthorizedResponse | Problem
+    export type AcceptTeamInviteMutationVariables = {data: AcceptTeamInvite}
+
+    /**
+ * The invite is used up. Someone who hasn't joined Togglenest gives it to `POST /me` instead.
+ * @summary Join another organisation with a team invite
+ */
+export const useAcceptTeamInvite = <TError = ValidationFailedResponse | UnauthorizedResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptTeamInvite>>, TError,AcceptTeamInviteMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptTeamInvite>>,
+        TError,
+        AcceptTeamInviteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptTeamInviteMutationOptions(options), queryClient);
+    }
+
+/**
+ * Not paged, as an organisation has at most 100 members.
+ * @summary Who's in an organisation, longest-standing first (members only)
+ */
+export const listMembers = (
+    organisationId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<MemberList>(
+      {url: `/api/identity/organisations/${organisationId}/members`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListMembersQueryKey = (organisationId: string,) => {
+    const queryKey = [
+    `/api/identity/organisations/${organisationId}/members`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listMembers>>, UnauthorizedResponse | NotMemberResponse>;
+    }
+
+
+export const getListMembersQueryOptions = <TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMembersQueryKey(organisationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMembers>>> = ({ signal }) => listMembers(organisationId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: organisationId !== null && organisationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
+}
+
+export type ListMembersQueryResult = NonNullable<Awaited<ReturnType<typeof listMembers>>>
+export type ListMembersQueryError = UnauthorizedResponse | NotMemberResponse
+
+
+/**
+ * Not paged, as an organisation has at most 100 members.
+ * @summary Who's in an organisation, longest-standing first (members only)
+ */
+export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(
+ organisationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMembers>>,
+          TError,
+          Awaited<ReturnType<typeof listMembers>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
+/**
+ * Not paged, as an organisation has at most 100 members.
+ * @summary Who's in an organisation, longest-standing first (members only)
+ */
+export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMembers>>,
+          TError,
+          Awaited<ReturnType<typeof listMembers>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
+/**
+ * Not paged, as an organisation has at most 100 members.
+ * @summary Who's in an organisation, longest-standing first (members only)
+ */
+export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> }
+/**
+ * Not paged, as an organisation has at most 100 members.
+ * @summary Who's in an organisation, longest-standing first (members only)
+ */
+export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, TError = UnauthorizedResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> } {
+
+  const queryOptions = getListMembersQueryOptions(organisationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMembers>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Change a member's role (owners only)
+ */
+export const changeMember = (
+    organisationId: string,
+    memberId: string,
+    memberChange: MemberChange,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Member>(
+      {url: `/api/identity/organisations/${organisationId}/members/${memberId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: memberChange, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getChangeMemberMutationKey = () => ['changeMember'] as const;
+
+export const getChangeMemberMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | LastOwnerResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext> => {
+
+const mutationKey = getChangeMemberMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeMember>>, ChangeMemberMutationVariables> = (props) => {
+          const {organisationId,memberId,data} = props ?? {};
+
+          return  changeMember(organisationId,memberId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeMemberMutationResult = NonNullable<Awaited<ReturnType<typeof changeMember>>>
+    export type ChangeMemberMutationBody = MemberChange
+    export type ChangeMemberMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | LastOwnerResponse
+    export type ChangeMemberMutationVariables = {organisationId: string;memberId: string;data: MemberChange}
+
+    /** @summary Change a member's role (owners only) */
+export const useChangeMember = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | LastOwnerResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMember>>, TError,ChangeMemberMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeMember>>,
+        TError,
+        ChangeMemberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeMemberMutationOptions(options), queryClient);
+    }
+
+/**
+ * They lose access to the organisation's projects at their next
+ * request. SDK keys keep working: they belong to the project.
+ * @summary Remove a member (owners only), or leave
+ */
+export const removeMember = (
+    organisationId: string,
+    memberId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/identity/organisations/${organisationId}/members/${memberId}`, method: 'DELETE', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getRemoveMemberMutationKey = () => ['removeMember'] as const;
+
+export const getRemoveMemberMutationOptions = <TError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | LastOwnerResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMember>>, TError,RemoveMemberMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof removeMember>>, TError,RemoveMemberMutationVariables, TContext> => {
+
+const mutationKey = getRemoveMemberMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeMember>>, RemoveMemberMutationVariables> = (props) => {
+          const {organisationId,memberId} = props ?? {};
+
+          return  removeMember(organisationId,memberId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveMemberMutationResult = NonNullable<Awaited<ReturnType<typeof removeMember>>>
+
+    export type RemoveMemberMutationError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | LastOwnerResponse
+    export type RemoveMemberMutationVariables = {organisationId: string;memberId: string}
+
+    /**
+ * They lose access to the organisation's projects at their next
+ * request. SDK keys keep working: they belong to the project.
+ * @summary Remove a member (owners only), or leave
+ */
+export const useRemoveMember = <TError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | LastOwnerResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMember>>, TError,RemoveMemberMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeMember>>,
+        TError,
+        RemoveMemberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveMemberMutationOptions(options), queryClient);
+    }
+
+/**
+ * Not paged, as an organisation has at most 20 waiting.
+ * @summary Team invites waiting to be used, newest first (owners only)
+ */
+export const listTeamInvites = (
+    organisationId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TeamInviteList>(
+      {url: `/api/identity/organisations/${organisationId}/invites`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListTeamInvitesQueryKey = (organisationId: string,) => {
+    const queryKey = [
+    `/api/identity/organisations/${organisationId}/invites`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listTeamInvites>>, UnauthorizedResponse | NotOwnerResponse | NotMemberResponse>;
+    }
+
+
+export const getListTeamInvitesQueryOptions = <TData = Awaited<ReturnType<typeof listTeamInvites>>, TError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse>(organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTeamInvites>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTeamInvitesQueryKey(organisationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTeamInvites>>> = ({ signal }) => listTeamInvites(organisationId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: organisationId !== null && organisationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTeamInvites>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTeamInvites>>, TError> }
+}
+
+export type ListTeamInvitesQueryResult = NonNullable<Awaited<ReturnType<typeof listTeamInvites>>>
+export type ListTeamInvitesQueryError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse
+
+
+/**
+ * Not paged, as an organisation has at most 20 waiting.
+ * @summary Team invites waiting to be used, newest first (owners only)
+ */
+export function useListTeamInvites<TData = Awaited<ReturnType<typeof listTeamInvites>>, TError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse>(
+ organisationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTeamInvites>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTeamInvites>>,
+          TError,
+          Awaited<ReturnType<typeof listTeamInvites>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTeamInvites>>, TError> }
+/**
+ * Not paged, as an organisation has at most 20 waiting.
+ * @summary Team invites waiting to be used, newest first (owners only)
+ */
+export function useListTeamInvites<TData = Awaited<ReturnType<typeof listTeamInvites>>, TError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTeamInvites>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTeamInvites>>,
+          TError,
+          Awaited<ReturnType<typeof listTeamInvites>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTeamInvites>>, TError> }
+/**
+ * Not paged, as an organisation has at most 20 waiting.
+ * @summary Team invites waiting to be used, newest first (owners only)
+ */
+export function useListTeamInvites<TData = Awaited<ReturnType<typeof listTeamInvites>>, TError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTeamInvites>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTeamInvites>>, TError> }
+/**
+ * Not paged, as an organisation has at most 20 waiting.
+ * @summary Team invites waiting to be used, newest first (owners only)
+ */
+export function useListTeamInvites<TData = Awaited<ReturnType<typeof listTeamInvites>>, TError = UnauthorizedResponse | NotOwnerResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTeamInvites>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTeamInvites>>, TError> } {
+
+  const queryOptions = getListTeamInvitesQueryOptions(organisationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTeamInvites>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Invite someone to the organisation (owners only)
+ */
+export const createTeamInvite = (
+    organisationId: string,
+    newTeamInvite: NewTeamInvite,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TeamInvite>(
+      {url: `/api/identity/organisations/${organisationId}/invites`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: newTeamInvite, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getCreateTeamInviteMutationKey = () => ['createTeamInvite'] as const;
+
+export const getCreateTeamInviteMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTeamInvite>>, TError,CreateTeamInviteMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createTeamInvite>>, TError,CreateTeamInviteMutationVariables, TContext> => {
+
+const mutationKey = getCreateTeamInviteMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTeamInvite>>, CreateTeamInviteMutationVariables> = (props) => {
+          const {organisationId,data} = props ?? {};
+
+          return  createTeamInvite(organisationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTeamInviteMutationResult = NonNullable<Awaited<ReturnType<typeof createTeamInvite>>>
+    export type CreateTeamInviteMutationBody = NewTeamInvite
+    export type CreateTeamInviteMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | Problem
+    export type CreateTeamInviteMutationVariables = {organisationId: string;data: NewTeamInvite}
+
+    /** @summary Invite someone to the organisation (owners only) */
+export const useCreateTeamInvite = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOwnerResponse | NotMemberResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTeamInvite>>, TError,CreateTeamInviteMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTeamInvite>>,
+        TError,
+        CreateTeamInviteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTeamInviteMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary Withdraw a team invite, so it can't be used (owners only)
+ */
+export const withdrawTeamInvite = (
+    organisationId: string,
+    inviteId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/identity/organisations/${organisationId}/invites/${inviteId}`, method: 'DELETE', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getWithdrawTeamInviteMutationKey = () => ['withdrawTeamInvite'] as const;
+
+export const getWithdrawTeamInviteMutationOptions = <TError = UnauthorizedResponse | NotOwnerResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawTeamInvite>>, TError,WithdrawTeamInviteMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof withdrawTeamInvite>>, TError,WithdrawTeamInviteMutationVariables, TContext> => {
+
+const mutationKey = getWithdrawTeamInviteMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof withdrawTeamInvite>>, WithdrawTeamInviteMutationVariables> = (props) => {
+          const {organisationId,inviteId} = props ?? {};
+
+          return  withdrawTeamInvite(organisationId,inviteId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WithdrawTeamInviteMutationResult = NonNullable<Awaited<ReturnType<typeof withdrawTeamInvite>>>
+
+    export type WithdrawTeamInviteMutationError = UnauthorizedResponse | NotOwnerResponse | Problem
+    export type WithdrawTeamInviteMutationVariables = {organisationId: string;inviteId: string}
+
+    /** @summary Withdraw a team invite, so it can't be used (owners only) */
+export const useWithdrawTeamInvite = <TError = UnauthorizedResponse | NotOwnerResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawTeamInvite>>, TError,WithdrawTeamInviteMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof withdrawTeamInvite>>,
+        TError,
+        WithdrawTeamInviteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWithdrawTeamInviteMutationOptions(options), queryClient);
     }
 
 /**

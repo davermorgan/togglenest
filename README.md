@@ -4,7 +4,7 @@ Open-source feature flags for [OpenFeature](https://openfeature.dev). Turn featu
 
 Use the hosted service, or run your own: it's Apache-2.0 licensed.
 
-> Togglenest is early. It has boolean, string, number and object flags, per-environment on/off, targeting rules, percentage rollouts, SDK keys, organisations, and invite codes for a private beta. Inviting teammates to your organisation comes next.
+> Togglenest is early. It has boolean, string, number and object flags, per-environment on/off, targeting rules, percentage rollouts, SDK keys, organisations you can invite teammates to, and invite codes for a private beta.
 
 ## Using it from an app
 
