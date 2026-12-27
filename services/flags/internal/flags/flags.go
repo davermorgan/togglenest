@@ -154,6 +154,15 @@ type SDKKey struct {
 	// Hash is the secret's SHA-256, in hex.
 	Hash      string
 	CreatedAt time.Time
+	// Revoked is set if an operator stopped it from working.
+	Revoked *Revocation
+}
+
+// Revocation is when an operator stopped an SDK key from working, and why,
+// for its project's members to see.
+type Revocation struct {
+	At     time.Time
+	Reason string
 }
 
 // Usage is how many organisations have a project, and an SDK key.
@@ -193,10 +202,20 @@ type Store interface {
 	CreateSDKKey(ctx context.Context, k SDKKey) error
 	// SDKKeys lists a project's keys, oldest first.
 	SDKKeys(ctx context.Context, projectID uuid.UUID) ([]SDKKey, error)
-	// SDKKeyByHash returns ErrNotFound if no key has the hash.
+	// SDKKeyByHash returns ErrNotFound if no working key has the hash.
 	SDKKeyByHash(ctx context.Context, hash string) (SDKKey, error)
 	// Usage counts which of the organisations have made something.
 	Usage(ctx context.Context, organisationIDs []uuid.UUID) (Usage, error)
+	// FindSDKKey is SDKKeyByHash, but finds revoked keys too.
+	FindSDKKey(ctx context.Context, hash string) (SDKKey, error)
+	// SDKKey returns ErrNotFound if there's no such key.
+	SDKKey(ctx context.Context, id uuid.UUID) (SDKKey, error)
+	// RevokeSDKKey stops a key from working from the action's time, and
+	// saves the action, all or nothing. It returns ErrNotFound, or
+	// ErrAlreadyRevoked.
+	RevokeSDKKey(ctx context.Context, id uuid.UUID, action Action) (SDKKey, error)
+	// Actions lists what operators did, newest first.
+	Actions(ctx context.Context, limit int, cursor string) (Page[Action], error)
 	// DeleteSDKKey returns ErrNotFound if the project has no such key.
 	DeleteSDKKey(ctx context.Context, projectID, id uuid.UUID) error
 }
@@ -217,6 +236,8 @@ var (
 	ErrFlagExists      = errors.New("flag exists")
 	ErrVersionConflict = errors.New("version conflict")
 	ErrInvalidCursor   = errors.New("invalid cursor")
+	// ErrAlreadyRevoked: an operator has already revoked the SDK key.
+	ErrAlreadyRevoked = errors.New("already revoked")
 	// ErrUnknownKey: the SDK key isn't one, or was revoked.
 	ErrUnknownKey = errors.New("unknown SDK key")
 )

@@ -188,3 +188,115 @@ func TestUsage(t *testing.T) {
 		t.Errorf("no organisations: %d", res.Status)
 	}
 }
+
+func TestRevokingALeakedKey(t *testing.T) {
+	h := newHarness(t)
+	p := h.project(t)
+	secret, other := h.sdkKey(t, p, "production"), h.sdkKey(t, p, "development")
+	find := func(user, secret string) servicetest.Response {
+		return h.do(t, user, http.MethodPost, "/flags/operator/sdk-keys/find", map[string]any{"secret": secret})
+	}
+	revoke := func(user string, id uuid.UUID, reason string) servicetest.Response {
+		return h.do(t, user, http.MethodPost, fmt.Sprintf("/flags/operator/sdk-keys/%s/revoke", id), map[string]any{"reason": reason})
+	}
+	want := func(what string, res servicetest.Response, status int, code string) {
+		t.Helper()
+		if res.Status != status || code != "" && res.Code(t) != code {
+			t.Errorf("%s: %d %s", what, res.Status, res.Body)
+		}
+	}
+	evaluate := func(secret string) int {
+		return h.Do(t, servicetest.Request{Method: http.MethodPost, Path: "/flags/ofrep/v1/evaluate/flags",
+			Body: map[string]any{"context": map[string]any{}}, Header: map[string]string{"X-API-Key": secret}}).Status
+	}
+
+	// Pasted with a space, as people do.
+	res := find(ops, " "+secret+"\n")
+	want("find", res, http.StatusOK, "")
+	var found api.FoundSdkKey
+	res.Decode(t, &found)
+	if found.Key.Environment != "production" || found.Key.Revoked != nil || found.Project.Id != p.Id || found.Project.OrganisationId != samsOrg {
+		t.Errorf("found = %+v", found)
+	}
+	id := found.Key.Id
+	if strings.Contains(string(res.Body), secret) {
+		t.Error("the answer has the secret in it")
+	}
+	want("another secret", find(ops, "tn_nothing"), http.StatusNotFound, "not_found")
+	want("find as Sam", find(sam, secret), http.StatusForbidden, "not_operator")
+	want("revoke as Sam", revoke(sam, id, "x"), http.StatusForbidden, "not_operator")
+	want("revoke without mfa", revoke(opsWeak, id, "x"), http.StatusForbidden, "step_up_required")
+	want("without a reason", revoke(ops, id, " "), http.StatusBadRequest, "validation_failed")
+	want("no such key", revoke(ops, uuid.New(), "x"), http.StatusNotFound, "not_found")
+	if s := evaluate(secret); s != http.StatusOK {
+		t.Fatalf("still working: %d", s)
+	}
+
+	want("revoke", revoke(ops, id, " Found on GitHub "), http.StatusOK, "")
+	want("again", revoke(ops, id, "x"), http.StatusConflict, "already_revoked")
+	if s := evaluate(secret); s != http.StatusUnauthorized {
+		t.Errorf("evaluating with it: %d", s)
+	}
+	if s := evaluate("revoked:" + secret); s != http.StatusUnauthorized {
+		t.Errorf("evaluating with a made-up one: %d", s)
+	}
+	if s := evaluate(other); s != http.StatusOK {
+		t.Errorf("evaluating with the other key: %d", s)
+	}
+	res = find(ops, secret)
+	res.Decode(t, &found)
+	if found.Key.Revoked == nil {
+		t.Errorf("found again = %s", res.Body)
+	}
+
+	// Its members see why, until they remove it. The record stays.
+	keys := fmt.Sprintf("/flags/projects/%s/sdk-keys", p.Id)
+	var l api.SdkKeyList
+	h.do(t, sam, http.MethodGet, keys, nil).Decode(t, &l)
+	if len(l.Items) != 2 || l.Items[0].Revoked == nil || l.Items[0].Revoked.Reason != "Found on GitHub" || l.Items[1].Revoked != nil {
+		t.Errorf("Sam's keys = %+v", l.Items)
+	}
+	want("remove it", h.do(t, sam, http.MethodDelete, keys+"/"+id.String(), nil), http.StatusNoContent, "")
+	want("find once it's gone", find(ops, secret), http.StatusNotFound, "not_found")
+	var as api.OperatorActionList
+	h.do(t, ops, http.MethodGet, "/flags/operator/actions", nil).Decode(t, &as)
+	if len(as.Items) != 1 {
+		t.Fatalf("actions = %+v", as)
+	}
+	if a := as.Items[0]; a.Action != "sdk_key_revoked" || a.Operator.Id != ops || a.Target.Type != "sdk_key" ||
+		a.Target.Id != fmt.Sprintf("%s/%s/%s", samsOrg, p.Id, id) || a.Reason == nil || *a.Reason != "Found on GitHub" {
+		t.Errorf("action = %+v", a)
+	}
+
+	// Too long to be one, so refused before it's looked up.
+	res = find(ops, secret+strings.Repeat("0", 200))
+	want("too long", res, http.StatusBadRequest, "validation_failed")
+	if strings.Contains(string(res.Body), secret) || strings.Contains(h.logs.String(), secret[len("tn_"):]) || strings.Contains(h.logs.String(), "GitHub") {
+		t.Error("the secret is in the answer, or it or the reason is in the logs")
+	}
+}
+
+func TestOperatorActionPages(t *testing.T) {
+	h := newHarness(t)
+	p := h.project(t)
+	for range 3 {
+		var found api.FoundSdkKey
+		h.do(t, ops, http.MethodPost, "/flags/operator/sdk-keys/find", map[string]any{"secret": h.sdkKey(t, p, "production")}).Decode(t, &found)
+		h.do(t, ops, http.MethodPost, fmt.Sprintf("/flags/operator/sdk-keys/%s/revoke", found.Key.Id), map[string]any{"reason": "x"})
+	}
+	var first, second api.OperatorActionList
+	h.do(t, ops, http.MethodGet, "/flags/operator/actions?limit=2", nil).Decode(t, &first)
+	if len(first.Items) != 2 || first.NextCursor == nil {
+		t.Fatalf("first page = %+v", first)
+	}
+	h.do(t, ops, http.MethodGet, "/flags/operator/actions?limit=2&cursor="+*first.NextCursor, nil).Decode(t, &second)
+	if len(second.Items) != 1 || second.NextCursor != nil || second.Items[0].At.After(first.Items[1].At) {
+		t.Errorf("second page = %+v", second)
+	}
+	if res := h.do(t, ops, http.MethodGet, "/flags/operator/actions?cursor=!", nil); res.Status != http.StatusBadRequest {
+		t.Errorf("bad cursor: %d", res.Status)
+	}
+	if res := h.do(t, sam, http.MethodGet, "/flags/operator/actions", nil); res.Status != http.StatusForbidden {
+		t.Errorf("as Sam: %d", res.Status)
+	}
+}

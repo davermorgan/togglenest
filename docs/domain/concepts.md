@@ -16,7 +16,7 @@
 
 **Flag.** What an app asks for by **key**, e.g. `new-checkout`. Has a **type** (boolean, string, integer, float or object), named **variants** with values of that type, and for each environment a **setting**: on or off, **rules** and a **default** (ADR 0027). Changes carry a **version** so two people can't overwrite each other.
 
-**SDK key.** What an app evaluates flags with: one project, one environment. The secret starts `tn_` and is shown once.
+**SDK key.** What an app evaluates flags with: one project, one environment. The secret starts `tn_` and is shown once. An operator can revoke a leaked one: it stops working, and stays in the project's list with the reason until a member removes it.
 
 **Rule.** Serves something to evaluations whose **context** matches all its **conditions**, such as `email` ends with `@togglenest.com`. Rules are tried in order; the first that matches serves.
 

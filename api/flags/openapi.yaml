@@ -283,12 +283,7 @@ paths:
   /projects/{projectId}/sdk-keys/{sdkKeyId}:
     parameters:
       - $ref: "#/components/parameters/ProjectId"
-      - name: sdkKeyId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: "#/components/parameters/SdkKeyId"
     delete:
       operationId: revokeSdkKey
       tags: [sdk-keys]
@@ -372,6 +367,94 @@ paths:
           $ref: "#/components/responses/NotOperator"
         "404":
           $ref: "#/components/responses/NotFound"
+  /operator/sdk-keys/find:
+    post:
+      operationId: findSdkKey
+      tags: [operator]
+      summary: Which SDK key a secret is (operators only)
+      description: |
+        For when someone reports a leaked key. The secret is hashed to look
+        it up, and never stored or logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SdkKeySecret"
+      responses:
+        "200":
+          description: The key, which may already be revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundSdkKey"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /operator/sdk-keys/{sdkKeyId}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/SdkKeyId"
+    post:
+      operationId: revokeAnySdkKey
+      tags: [operator]
+      summary: Stop any SDK key from working (operators only)
+      description: |
+        Apps using it stop getting flags at once. It stays in its project's
+        list, with the reason, until a member removes it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SdkKeyRevocation"
+      responses:
+        "200":
+          description: The key, revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SdkKey"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "It's already revoked (`already_revoked`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/actions:
+    get:
+      operationId: listOperatorActions
+      tags: [operator]
+      summary: What operators have done in this service, newest first (operators only)
+      description: Kept for a year. Nothing changes or deletes one before then.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of actions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorActionList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
   /operator/usage:
     get:
       operationId: getUsage
@@ -513,6 +596,13 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/FlagKey"
+    SdkKeyId:
+      name: sdkKeyId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     Limit:
       name: limit
       in: query
@@ -891,6 +981,91 @@ components:
         createdAt:
           type: string
           format: date-time
+        revoked:
+          type: object
+          required: [at, reason]
+          description: |
+            Set if the people who run this deployment stopped it from
+            working. A key its own members revoke is deleted instead.
+          properties:
+            at:
+              type: string
+              format: date-time
+            reason:
+              type: string
+    SdkKeySecret:
+      type: object
+      required: [secret]
+      additionalProperties: false
+      properties:
+        secret:
+          type: string
+          minLength: 1
+          maxLength: 200
+    SdkKeyRevocation:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did, and shown to the project's members.
+    FoundSdkKey:
+      type: object
+      required: [key, project]
+      properties:
+        key:
+          $ref: "#/components/schemas/SdkKey"
+        project:
+          $ref: "#/components/schemas/Project"
+    OperatorAction:
+      type: object
+      required: [id, action, operator, target, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+          description: What was done, such as `sdk_key_revoked`. More will be added.
+        operator:
+          type: object
+          required: [id]
+          description: The identity API has their name.
+          properties:
+            id:
+              type: string
+              description: Their `sub`.
+        target:
+          type: object
+          required: [type, id]
+          description: What it was done to.
+          properties:
+            type:
+              type: string
+              description: Such as `sdk_key`.
+            id:
+              type: string
+              description: For an `sdk_key`, `<organisation>/<project>/<key>`.
+        reason:
+          type: string
+        at:
+          type: string
+          format: date-time
+    OperatorActionList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorAction"
+        nextCursor:
+          type: string
+          nullable: true
     CreatedSdkKey:
       allOf:
         - $ref: "#/components/schemas/SdkKey"
