@@ -4,6 +4,7 @@ import { InviteCodes } from "./InviteCodes";
 import { Organisation, Organisations } from "./Organisations";
 import { Record } from "./Record";
 import { LeakedKeys } from "./LeakedKeys";
+import { Notices } from "./Notices";
 import { Usage } from "./Usage";
 
 export interface Section {
@@ -36,5 +37,6 @@ export const sections: Section[] = [
   { path: "invite-codes", label: "Invite codes", about: "Let people into the beta, and see who joined.", Page: InviteCodes },
   { path: "sdk-keys", label: "SDK keys", about: "Find a leaked key from its secret, and revoke it.", Page: LeakedKeys },
   { path: "usage", label: "Usage", about: "Whose apps ask for flags most, and how that's changing.", Page: Usage },
+  { path: "notices", label: "Notices", about: "Tell people something at the top of the web app.", Page: Notices },
   { path: "record", label: "Record", about: "What operators have done, for the last year.", Page: Record },
 ];

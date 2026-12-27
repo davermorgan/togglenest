@@ -68,6 +68,10 @@ func suspended(err error) (api.Problem, bool) {
 	return api.Problem{}, false
 }
 
+func noticeEnded() api.Problem {
+	return problem(http.StatusConflict, "notice_ended", "That notice has ended")
+}
+
 func notSuspended() api.Problem {
 	return problem(http.StatusConflict, "not_suspended", "It isn't suspended")
 }

@@ -65,6 +65,24 @@ func (e InviteCodeState) Valid() bool {
 	}
 }
 
+// Defines values for NoticeLevel.
+const (
+	Information NoticeLevel = "information"
+	Warning     NoticeLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the NoticeLevel enum.
+func (e NoticeLevel) Valid() bool {
+	switch e {
+	case Information:
+		return true
+	case Warning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleMember Role = "member"
@@ -361,6 +379,19 @@ type NewInviteCodes struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// NewNotice defines model for NewNotice.
+type NewNotice struct {
+	EndsAt time.Time   `json:"endsAt"`
+	Level  NoticeLevel `json:"level"`
+
+	// Message Plain text, with links as in Markdown, like `[the changes](https://example.com)`. Only `https` ones are shown as links.
+	Message NoticeMessage `json:"message"`
+
+	// OrganisationId Who it's for. Everyone, if it's left out.
+	OrganisationId *openapi_types.UUID `json:"organisationId,omitempty"`
+	StartsAt       time.Time           `json:"startsAt"`
+}
+
 // NewOwner defines model for NewOwner.
 type NewOwner struct {
 	MemberId string `json:"memberId"`
@@ -379,6 +410,41 @@ type NewTeamInvite struct {
 	// Role Members can do everything with the organisation's projects. An `owner` can also invite people, change roles and remove people.
 	Role Role `json:"role"`
 }
+
+// Notice defines model for Notice.
+type Notice struct {
+	EndsAt time.Time          `json:"endsAt"`
+	Id     openapi_types.UUID `json:"id"`
+	Level  NoticeLevel        `json:"level"`
+
+	// Message Plain text, with links as in Markdown, like `[the changes](https://example.com)`. Only `https` ones are shown as links.
+	Message NoticeMessage `json:"message"`
+
+	// OrganisationId Who it's for. Everyone, if it's left out.
+	OrganisationId *openapi_types.UUID `json:"organisationId,omitempty"`
+	StartsAt       time.Time           `json:"startsAt"`
+}
+
+// NoticeChange defines model for NoticeChange.
+type NoticeChange struct {
+	EndsAt time.Time   `json:"endsAt"`
+	Level  NoticeLevel `json:"level"`
+
+	// Message Plain text, with links as in Markdown, like `[the changes](https://example.com)`. Only `https` ones are shown as links.
+	Message  NoticeMessage `json:"message"`
+	StartsAt time.Time     `json:"startsAt"`
+}
+
+// NoticeLevel defines model for NoticeLevel.
+type NoticeLevel string
+
+// NoticeList defines model for NoticeList.
+type NoticeList struct {
+	Items []Notice `json:"items"`
+}
+
+// NoticeMessage Plain text, with links as in Markdown, like `[the changes](https://example.com)`. Only `https` ones are shown as links.
+type NoticeMessage = string
 
 // OperatorAction defines model for OperatorAction.
 type OperatorAction struct {
@@ -486,6 +552,9 @@ type MemberId = string
 // Note defines model for Note.
 type Note = string
 
+// NoticeId defines model for NoticeId.
+type NoticeId = openapi_types.UUID
+
 // OrganisationId defines model for OrganisationId.
 type OrganisationId = openapi_types.UUID
 
@@ -494,6 +563,9 @@ type Search = string
 
 // LastOwner Problem Details (RFC 9457).
 type LastOwner = Problem
+
+// NoNotice Problem Details (RFC 9457).
+type NoNotice = Problem
 
 // NotMember Problem Details (RFC 9457).
 type NotMember = Problem
@@ -590,6 +662,12 @@ type CreateInviteCodesJSONRequestBody = NewInviteCodes
 // RevokeInviteCodeJSONRequestBody defines body for RevokeInviteCode for application/json ContentType.
 type RevokeInviteCodeJSONRequestBody = InviteCodeRevocation
 
+// CreateNoticeJSONRequestBody defines body for CreateNotice for application/json ContentType.
+type CreateNoticeJSONRequestBody = NewNotice
+
+// ChangeNoticeJSONRequestBody defines body for ChangeNotice for application/json ContentType.
+type ChangeNoticeJSONRequestBody = NoticeChange
+
 // LiftOrganisationJSONRequestBody defines body for LiftOrganisation for application/json ContentType.
 type LiftOrganisationJSONRequestBody = Reason
 
@@ -625,6 +703,12 @@ type ServerInterface interface {
 	// AcceptTeamInvite Join another organisation with a team invite
 	// (POST /me/organisations)
 	AcceptTeamInvite(w http.ResponseWriter, r *http.Request)
+	// ListNotices What the people who run this deployment want you to know now
+	// (GET /notices)
+	ListNotices(w http.ResponseWriter, r *http.Request)
+	// DismissNotice Stop showing yourself a notice
+	// (POST /notices/{noticeId}/dismiss)
+	DismissNotice(w http.ResponseWriter, r *http.Request, noticeId NoticeId)
 	// CheckOperator Whether the caller may use the admin console
 	// (GET /operator)
 	CheckOperator(w http.ResponseWriter, r *http.Request)
@@ -658,6 +742,18 @@ type ServerInterface interface {
 	// GetJoined How many invite codes were made and used (operators only)
 	// (GET /operator/joined)
 	GetJoined(w http.ResponseWriter, r *http.Request, params GetJoinedParams)
+	// ListAnyNotices Notices, newest first (operators only)
+	// (GET /operator/notices)
+	ListAnyNotices(w http.ResponseWriter, r *http.Request)
+	// CreateNotice Post a notice in the web app (operators only)
+	// (POST /operator/notices)
+	CreateNotice(w http.ResponseWriter, r *http.Request)
+	// ChangeNotice Change a notice (operators only)
+	// (PUT /operator/notices/{noticeId})
+	ChangeNotice(w http.ResponseWriter, r *http.Request, noticeId NoticeId)
+	// EndNotice End a notice now (operators only)
+	// (POST /operator/notices/{noticeId}/end)
+	EndNotice(w http.ResponseWriter, r *http.Request, noticeId NoticeId)
 	// FindOrganisations Find organisations, by name (operators only)
 	// (GET /operator/organisations)
 	FindOrganisations(w http.ResponseWriter, r *http.Request, params FindOrganisationsParams)
@@ -827,6 +923,46 @@ func (siw *ServerInterfaceWrapper) AcceptTeamInvite(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AcceptTeamInvite(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotices operation middleware
+func (siw *ServerInterfaceWrapper) ListNotices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissNotice operation middleware
+func (siw *ServerInterfaceWrapper) DismissNotice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "noticeId" -------------
+	var noticeId NoticeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noticeId", r.PathValue("noticeId"), &noticeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noticeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissNotice(w, r, noticeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1096,6 +1232,86 @@ func (siw *ServerInterfaceWrapper) GetJoined(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetJoined(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAnyNotices operation middleware
+func (siw *ServerInterfaceWrapper) ListAnyNotices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAnyNotices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNotice operation middleware
+func (siw *ServerInterfaceWrapper) CreateNotice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNotice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeNotice operation middleware
+func (siw *ServerInterfaceWrapper) ChangeNotice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "noticeId" -------------
+	var noticeId NoticeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noticeId", r.PathValue("noticeId"), &noticeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noticeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeNotice(w, r, noticeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndNotice operation middleware
+func (siw *ServerInterfaceWrapper) EndNotice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "noticeId" -------------
+	var noticeId NoticeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noticeId", r.PathValue("noticeId"), &noticeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noticeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndNotice(w, r, noticeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1634,6 +1850,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/organisations/{organisationId}/invites/{inviteId}", wrapper.WithdrawTeamInvite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/organisations/{organisationId}/membership", wrapper.GetMembership)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator", wrapper.CheckOperator)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notices", wrapper.ListNotices)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notices/{noticeId}/dismiss", wrapper.DismissNotice)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/notices", wrapper.ListAnyNotices)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/notices", wrapper.CreateNotice)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/operator/notices/{noticeId}", wrapper.ChangeNotice)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/notices/{noticeId}/end", wrapper.EndNotice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/actions", wrapper.ListOperatorActions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/accounts", wrapper.FindAccounts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/account", wrapper.GetAnyAccount)
@@ -1657,6 +1879,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 }
 
 type LastOwnerApplicationProblemPlusJSONResponse Problem
+
+type NoNoticeApplicationProblemPlusJSONResponse Problem
 
 type NotMemberApplicationProblemPlusJSONResponse Problem
 
@@ -2051,6 +2275,139 @@ func (response AcceptTeamInvite409ApplicationProblemPlusJSONResponse) VisitAccep
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNoticesRequestObject struct {
+}
+
+type ListNoticesResponseObject interface {
+	VisitListNoticesResponse(w http.ResponseWriter) error
+}
+
+type ListNotices200JSONResponse NoticeList
+
+func (response ListNotices200JSONResponse) VisitListNoticesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListNotices401ApplicationProblemPlusJSONResponse) VisitListNoticesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotices403ApplicationProblemPlusJSONResponse struct {
+	StoppedApplicationProblemPlusJSONResponse
+}
+
+func (response ListNotices403ApplicationProblemPlusJSONResponse) VisitListNoticesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.StoppedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissNoticeRequestObject struct {
+	NoticeId NoticeId `json:"noticeId"`
+}
+
+type DismissNoticeResponseObject interface {
+	VisitDismissNoticeResponse(w http.ResponseWriter) error
+}
+
+type DismissNotice204Response struct {
+}
+
+func (response DismissNotice204Response) VisitDismissNoticeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DismissNotice400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DismissNotice400ApplicationProblemPlusJSONResponse) VisitDismissNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissNotice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DismissNotice401ApplicationProblemPlusJSONResponse) VisitDismissNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissNotice403ApplicationProblemPlusJSONResponse struct {
+	StoppedApplicationProblemPlusJSONResponse
+}
+
+func (response DismissNotice403ApplicationProblemPlusJSONResponse) VisitDismissNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.StoppedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissNotice404ApplicationProblemPlusJSONResponse struct {
+	NoNoticeApplicationProblemPlusJSONResponse
+}
+
+func (response DismissNotice404ApplicationProblemPlusJSONResponse) VisitDismissNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NoNoticeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2915,6 +3272,330 @@ func (response GetJoined403ApplicationProblemPlusJSONResponse) VisitGetJoinedRes
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnyNoticesRequestObject struct {
+}
+
+type ListAnyNoticesResponseObject interface {
+	VisitListAnyNoticesResponse(w http.ResponseWriter) error
+}
+
+type ListAnyNotices200JSONResponse NoticeList
+
+func (response ListAnyNotices200JSONResponse) VisitListAnyNoticesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnyNotices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAnyNotices401ApplicationProblemPlusJSONResponse) VisitListAnyNoticesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnyNotices403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response ListAnyNotices403ApplicationProblemPlusJSONResponse) VisitListAnyNoticesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNoticeRequestObject struct {
+	Body *CreateNoticeJSONRequestBody
+}
+
+type CreateNoticeResponseObject interface {
+	VisitCreateNoticeResponse(w http.ResponseWriter) error
+}
+
+type CreateNotice201JSONResponse Notice
+
+func (response CreateNotice201JSONResponse) VisitCreateNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNotice400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateNotice400ApplicationProblemPlusJSONResponse) VisitCreateNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNotice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateNotice401ApplicationProblemPlusJSONResponse) VisitCreateNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNotice403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response CreateNotice403ApplicationProblemPlusJSONResponse) VisitCreateNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeNoticeRequestObject struct {
+	NoticeId NoticeId `json:"noticeId"`
+	Body     *ChangeNoticeJSONRequestBody
+}
+
+type ChangeNoticeResponseObject interface {
+	VisitChangeNoticeResponse(w http.ResponseWriter) error
+}
+
+type ChangeNotice200JSONResponse Notice
+
+func (response ChangeNotice200JSONResponse) VisitChangeNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeNotice400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeNotice400ApplicationProblemPlusJSONResponse) VisitChangeNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeNotice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeNotice401ApplicationProblemPlusJSONResponse) VisitChangeNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeNotice403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeNotice403ApplicationProblemPlusJSONResponse) VisitChangeNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeNotice404ApplicationProblemPlusJSONResponse struct {
+	NoNoticeApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeNotice404ApplicationProblemPlusJSONResponse) VisitChangeNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NoNoticeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeNotice409ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeNotice409ApplicationProblemPlusJSONResponse) VisitChangeNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndNoticeRequestObject struct {
+	NoticeId NoticeId `json:"noticeId"`
+}
+
+type EndNoticeResponseObject interface {
+	VisitEndNoticeResponse(w http.ResponseWriter) error
+}
+
+type EndNotice200JSONResponse Notice
+
+func (response EndNotice200JSONResponse) VisitEndNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndNotice400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response EndNotice400ApplicationProblemPlusJSONResponse) VisitEndNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndNotice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response EndNotice401ApplicationProblemPlusJSONResponse) VisitEndNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndNotice403ApplicationProblemPlusJSONResponse struct {
+	NotOperatorApplicationProblemPlusJSONResponse
+}
+
+func (response EndNotice403ApplicationProblemPlusJSONResponse) VisitEndNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotOperatorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndNotice404ApplicationProblemPlusJSONResponse struct {
+	NoNoticeApplicationProblemPlusJSONResponse
+}
+
+func (response EndNotice404ApplicationProblemPlusJSONResponse) VisitEndNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NoNoticeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndNotice409ApplicationProblemPlusJSONResponse Problem
+
+func (response EndNotice409ApplicationProblemPlusJSONResponse) VisitEndNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4017,6 +4698,12 @@ type StrictServerInterface interface {
 	// AcceptTeamInvite Join another organisation with a team invite
 	// (POST /me/organisations)
 	AcceptTeamInvite(ctx context.Context, request AcceptTeamInviteRequestObject) (AcceptTeamInviteResponseObject, error)
+	// ListNotices What the people who run this deployment want you to know now
+	// (GET /notices)
+	ListNotices(ctx context.Context, request ListNoticesRequestObject) (ListNoticesResponseObject, error)
+	// DismissNotice Stop showing yourself a notice
+	// (POST /notices/{noticeId}/dismiss)
+	DismissNotice(ctx context.Context, request DismissNoticeRequestObject) (DismissNoticeResponseObject, error)
 	// CheckOperator Whether the caller may use the admin console
 	// (GET /operator)
 	CheckOperator(ctx context.Context, request CheckOperatorRequestObject) (CheckOperatorResponseObject, error)
@@ -4050,6 +4737,18 @@ type StrictServerInterface interface {
 	// GetJoined How many invite codes were made and used (operators only)
 	// (GET /operator/joined)
 	GetJoined(ctx context.Context, request GetJoinedRequestObject) (GetJoinedResponseObject, error)
+	// ListAnyNotices Notices, newest first (operators only)
+	// (GET /operator/notices)
+	ListAnyNotices(ctx context.Context, request ListAnyNoticesRequestObject) (ListAnyNoticesResponseObject, error)
+	// CreateNotice Post a notice in the web app (operators only)
+	// (POST /operator/notices)
+	CreateNotice(ctx context.Context, request CreateNoticeRequestObject) (CreateNoticeResponseObject, error)
+	// ChangeNotice Change a notice (operators only)
+	// (PUT /operator/notices/{noticeId})
+	ChangeNotice(ctx context.Context, request ChangeNoticeRequestObject) (ChangeNoticeResponseObject, error)
+	// EndNotice End a notice now (operators only)
+	// (POST /operator/notices/{noticeId}/end)
+	EndNotice(ctx context.Context, request EndNoticeRequestObject) (EndNoticeResponseObject, error)
 	// FindOrganisations Find organisations, by name (operators only)
 	// (GET /operator/organisations)
 	FindOrganisations(ctx context.Context, request FindOrganisationsRequestObject) (FindOrganisationsResponseObject, error)
@@ -4269,6 +4968,56 @@ func (sh *strictHandler) AcceptTeamInvite(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AcceptTeamInviteResponseObject); ok {
 		if err := validResponse.VisitAcceptTeamInviteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotices operation middleware
+func (sh *strictHandler) ListNotices(w http.ResponseWriter, r *http.Request) {
+	var request ListNoticesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotices(ctx, request.(ListNoticesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNoticesResponseObject); ok {
+		if err := validResponse.VisitListNoticesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DismissNotice operation middleware
+func (sh *strictHandler) DismissNotice(w http.ResponseWriter, r *http.Request, noticeId NoticeId) {
+	var request DismissNoticeRequestObject
+
+	request.NoticeId = noticeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DismissNotice(ctx, request.(DismissNoticeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DismissNotice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DismissNoticeResponseObject); ok {
+		if err := validResponse.VisitDismissNoticeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4576,6 +5325,120 @@ func (sh *strictHandler) GetJoined(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetJoinedResponseObject); ok {
 		if err := validResponse.VisitGetJoinedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAnyNotices operation middleware
+func (sh *strictHandler) ListAnyNotices(w http.ResponseWriter, r *http.Request) {
+	var request ListAnyNoticesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAnyNotices(ctx, request.(ListAnyNoticesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAnyNotices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAnyNoticesResponseObject); ok {
+		if err := validResponse.VisitListAnyNoticesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateNotice operation middleware
+func (sh *strictHandler) CreateNotice(w http.ResponseWriter, r *http.Request) {
+	var request CreateNoticeRequestObject
+
+	var body CreateNoticeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateNotice(ctx, request.(CreateNoticeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateNotice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateNoticeResponseObject); ok {
+		if err := validResponse.VisitCreateNoticeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeNotice operation middleware
+func (sh *strictHandler) ChangeNotice(w http.ResponseWriter, r *http.Request, noticeId NoticeId) {
+	var request ChangeNoticeRequestObject
+
+	request.NoticeId = noticeId
+
+	var body ChangeNoticeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeNotice(ctx, request.(ChangeNoticeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeNotice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeNoticeResponseObject); ok {
+		if err := validResponse.VisitChangeNoticeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndNotice operation middleware
+func (sh *strictHandler) EndNotice(w http.ResponseWriter, r *http.Request, noticeId NoticeId) {
+	var request EndNoticeRequestObject
+
+	request.NoticeId = noticeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndNotice(ctx, request.(EndNoticeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndNotice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndNoticeResponseObject); ok {
+		if err := validResponse.VisitEndNoticeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4971,111 +5834,121 @@ func (sh *strictHandler) GetMembership(w http.ResponseWriter, r *http.Request, o
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AA==",
+	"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",
+	"GlL63Ti9NeXx2s83/z8A",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -52,6 +52,10 @@ const (
 	OrganisationSuspended ActionName = "organisation_suspended"
 	OrganisationLifted    ActionName = "organisation_lifted"
 	OrganisationRemoved   ActionName = "organisation_removed"
+	// NoticeCreated, NoticeChanged and NoticeEnded are what they posted.
+	NoticeCreated ActionName = "notice_created"
+	NoticeChanged ActionName = "notice_changed"
+	NoticeEnded   ActionName = "notice_ended"
 )
 
 const (
@@ -63,6 +67,8 @@ const (
 	AccountTarget = "account"
 	// OrganisationTarget is an organisation, by its ID.
 	OrganisationTarget = "organisation"
+	// NoticeTarget is a notice, by its ID.
+	NoticeTarget = "notice"
 )
 
 // Target is what an action was done to.

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { Account, FoundAccountDetail, FoundOrganisationDetail, InviteCode, Member, OperatorAction, Role, TeamInvite } from "../api/generated/identity";
+import type { Account, FoundAccountDetail, FoundOrganisationDetail, InviteCode, Member, NewNotice, Notice, OperatorAction, Role, TeamInvite } from "../api/generated/identity";
 import type {
   CreatedSdkKey,
   EvaluationCount,
@@ -46,6 +46,8 @@ export class FakeApi {
   /** Everyone and every organisation, as operators find them. */
   everyone: FoundAccountDetail[] = [];
   everywhere: FoundOrganisationDetail[] = [];
+  notices: Notice[] = [];
+  dismissed: string[] = [];
   /** Every organisation's limits. */
   limits: OrganisationLimits = { defaults: { projects: 10 }, own: {} };
   /** How often apps ask for flags. */
@@ -283,6 +285,29 @@ export class FakeApi {
             return new HttpResponse(null, { status: 204 });
           }),
         ];
+      }),
+      http.get("*/api/identity/notices", () =>
+        HttpResponse.json({ items: this.notices.filter((n) => !this.dismissed.includes(n.id)) }),
+      ),
+      http.post("*/api/identity/notices/:id/dismiss", ({ params }) => {
+        this.dismissed.push(String(params.id));
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get("*/api/identity/operator/notices", () => HttpResponse.json({ items: this.notices })),
+      http.post("*/api/identity/operator/notices", async ({ request }) => {
+        const n = { id: `01940000-0000-7000-8000-00000000f00${this.notices.length}`, ...((await request.json()) as NewNotice) };
+        this.notices.unshift(n);
+        return HttpResponse.json(n, { status: 201 });
+      }),
+      http.put("*/api/identity/operator/notices/:id", async ({ params, request }) => {
+        const n = this.notices.find((x) => x.id === params.id);
+        if (!n) return problem(404, "not_found");
+        return HttpResponse.json(Object.assign(n, await request.json()));
+      }),
+      http.post("*/api/identity/operator/notices/:id/end", ({ params }) => {
+        const n = this.notices.find((x) => x.id === params.id);
+        if (!n) return problem(404, "not_found");
+        return HttpResponse.json(Object.assign(n, { endsAt: new Date().toISOString() }));
       }),
       http.get("*/api/identity/invite-codes", ({ request }) => {
         if (!this.operator) return problem(403, "not_operator");

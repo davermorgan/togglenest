@@ -98,6 +98,9 @@ func (s *Store) RemoveOrganisation(ctx context.Context, id uuid.UUID, a accounts
 		if _, err := s.teamInvites.DeleteMany(ctx, theirs); err != nil {
 			return err
 		}
+		if _, err := s.notices.DeleteMany(ctx, theirs); err != nil {
+			return err
+		}
 		return s.record(ctx, a)
 	})
 }
@@ -185,6 +188,9 @@ func (s *Store) RemoveAccount(ctx context.Context, id string, a accounts.Action)
 			}
 		}
 		if _, err := s.memberships.DeleteMany(ctx, bson.M{"accountId": id}); err != nil {
+			return err
+		}
+		if _, err := s.dismissals.DeleteMany(ctx, bson.M{"accountId": id}); err != nil {
 			return err
 		}
 		// The note may say who the code was for. That it was used is kept.

@@ -22,6 +22,9 @@ const did: { [action: string]: string } = {
   organisation_suspended: "Suspended an organisation",
   organisation_lifted: "Lifted an organisation's suspension",
   organisation_removed: "Removed an organisation",
+  notice_created: "Posted a notice",
+  notice_changed: "Changed a notice",
+  notice_ended: "Ended a notice",
   limits_changed: "Changed an organisation's limits",
 };
 
@@ -126,6 +129,13 @@ function Name({ id }: { id: string }) {
 // A member is "<organisation>/<membership>", and an SDK key
 // "<organisation>/<project>/<key>": the organisation's page says more.
 function Target({ type, id }: OperatorActionTarget) {
+  if (type === "notice") {
+    return (
+      <Link to="/admin/notices" title={id} className="font-sans text-link underline">
+        Notice
+      </Link>
+    );
+  }
   if (type === "account") {
     return (
       <Link to={accountPath(id)} title={id} className="font-sans text-link underline">

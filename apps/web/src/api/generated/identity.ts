@@ -308,6 +308,52 @@ export interface OperatorAction {
   at: string;
 }
 
+/**
+ * Plain text, with links as in Markdown, like `[the changes](https://example.com)`. Only `https` ones are shown as links.
+ * @minLength 1
+ * @maxLength 500
+ * @pattern \S
+ */
+export type NoticeMessage = string;
+
+export type NoticeLevel = typeof NoticeLevel[keyof typeof NoticeLevel];
+
+
+export const NoticeLevel = {
+  information: 'information',
+  warning: 'warning',
+} as const;
+
+export interface Notice {
+  id: string;
+  message: NoticeMessage;
+  level: NoticeLevel;
+  startsAt: string;
+  endsAt: string;
+  /** Who it's for. Everyone, if it's left out. */
+  organisationId?: string;
+}
+
+export interface NoticeList {
+  items: Notice[];
+}
+
+export interface NewNotice {
+  message: NoticeMessage;
+  level: NoticeLevel;
+  startsAt: string;
+  endsAt: string;
+  /** Who it's for. Everyone, if it's left out. */
+  organisationId?: string;
+}
+
+export interface NoticeChange {
+  message: NoticeMessage;
+  level: NoticeLevel;
+  startsAt: string;
+  endsAt: string;
+}
+
 export interface OperatorActionList {
   items: OperatorAction[];
   /** @nullable */
@@ -493,6 +539,11 @@ export type NotOperatorResponse = Problem;
  * There's no such organisation, or the caller isn't in it, or there's no such member (`not_member`).
  */
 export type NotMemberResponse = Problem;
+
+/**
+ * There's no such notice (`not_found`)
+ */
+export type NoNoticeResponse = Problem;
 
 /**
  * `account_suspended`: the people who run this deployment have stopped
@@ -1584,6 +1635,485 @@ export function useCheckOperator<TData = Awaited<ReturnType<typeof checkOperator
 
 
 
+
+/**
+ * Those for everyone and for organisations you're in, without the ones you've dismissed (ADR 0033).
+ * @summary What the people who run this deployment want you to know now
+ */
+export const listNotices = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<NoticeList>(
+      {url: `/api/identity/notices`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListNoticesQueryKey = () => {
+    const queryKey = [
+    `/api/identity/notices`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listNotices>>, UnauthorizedResponse | StoppedResponse>;
+    }
+
+
+export const getListNoticesQueryOptions = <TData = Awaited<ReturnType<typeof listNotices>>, TError = UnauthorizedResponse | StoppedResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotices>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNoticesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNotices>>> = ({ signal }) => listNotices(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNotices>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNotices>>, TError> }
+}
+
+export type ListNoticesQueryResult = NonNullable<Awaited<ReturnType<typeof listNotices>>>
+export type ListNoticesQueryError = UnauthorizedResponse | StoppedResponse
+
+
+/**
+ * Those for everyone and for organisations you're in, without the ones you've dismissed (ADR 0033).
+ * @summary What the people who run this deployment want you to know now
+ */
+export function useListNotices<TData = Awaited<ReturnType<typeof listNotices>>, TError = UnauthorizedResponse | StoppedResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNotices>>,
+          TError,
+          Awaited<ReturnType<typeof listNotices>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNotices>>, TError> }
+/**
+ * Those for everyone and for organisations you're in, without the ones you've dismissed (ADR 0033).
+ * @summary What the people who run this deployment want you to know now
+ */
+export function useListNotices<TData = Awaited<ReturnType<typeof listNotices>>, TError = UnauthorizedResponse | StoppedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNotices>>,
+          TError,
+          Awaited<ReturnType<typeof listNotices>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNotices>>, TError> }
+/**
+ * Those for everyone and for organisations you're in, without the ones you've dismissed (ADR 0033).
+ * @summary What the people who run this deployment want you to know now
+ */
+export function useListNotices<TData = Awaited<ReturnType<typeof listNotices>>, TError = UnauthorizedResponse | StoppedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotices>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNotices>>, TError> }
+/**
+ * Those for everyone and for organisations you're in, without the ones you've dismissed (ADR 0033).
+ * @summary What the people who run this deployment want you to know now
+ */
+export function useListNotices<TData = Awaited<ReturnType<typeof listNotices>>, TError = UnauthorizedResponse | StoppedResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotices>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNotices>>, TError> } {
+
+  const queryOptions = getListNoticesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNotices>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Stop showing yourself a notice
+ */
+export const dismissNotice = (
+    noticeId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/identity/notices/${noticeId}/dismiss`, method: 'POST', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getDismissNoticeMutationKey = () => ['dismissNotice'] as const;
+
+export const getDismissNoticeMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NoNoticeResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissNotice>>, TError,DismissNoticeMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof dismissNotice>>, TError,DismissNoticeMutationVariables, TContext> => {
+
+const mutationKey = getDismissNoticeMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissNotice>>, DismissNoticeMutationVariables> = (props) => {
+          const {noticeId} = props ?? {};
+
+          return  dismissNotice(noticeId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissNoticeMutationResult = NonNullable<Awaited<ReturnType<typeof dismissNotice>>>
+
+    export type DismissNoticeMutationError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NoNoticeResponse
+    export type DismissNoticeMutationVariables = {noticeId: string}
+
+    /** @summary Stop showing yourself a notice */
+export const useDismissNotice = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NoNoticeResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissNotice>>, TError,DismissNoticeMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissNotice>>,
+        TError,
+        DismissNoticeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDismissNoticeMutationOptions(options), queryClient);
+    }
+
+/**
+ * The latest 100. They're deleted a year after they end.
+ * @summary Notices, newest first (operators only)
+ */
+export const listAnyNotices = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<NoticeList>(
+      {url: `/api/identity/operator/notices`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListAnyNoticesQueryKey = () => {
+    const queryKey = [
+    `/api/identity/operator/notices`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listAnyNotices>>, UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getListAnyNoticesQueryOptions = <TData = Awaited<ReturnType<typeof listAnyNotices>>, TError = UnauthorizedResponse | NotOperatorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyNotices>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnyNoticesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnyNotices>>> = ({ signal }) => listAnyNotices(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnyNotices>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyNotices>>, TError> }
+}
+
+export type ListAnyNoticesQueryResult = NonNullable<Awaited<ReturnType<typeof listAnyNotices>>>
+export type ListAnyNoticesQueryError = UnauthorizedResponse | NotOperatorResponse
+
+
+/**
+ * The latest 100. They're deleted a year after they end.
+ * @summary Notices, newest first (operators only)
+ */
+export function useListAnyNotices<TData = Awaited<ReturnType<typeof listAnyNotices>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyNotices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyNotices>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyNotices>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyNotices>>, TError> }
+/**
+ * The latest 100. They're deleted a year after they end.
+ * @summary Notices, newest first (operators only)
+ */
+export function useListAnyNotices<TData = Awaited<ReturnType<typeof listAnyNotices>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyNotices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyNotices>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyNotices>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyNotices>>, TError> }
+/**
+ * The latest 100. They're deleted a year after they end.
+ * @summary Notices, newest first (operators only)
+ */
+export function useListAnyNotices<TData = Awaited<ReturnType<typeof listAnyNotices>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyNotices>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyNotices>>, TError> }
+/**
+ * The latest 100. They're deleted a year after they end.
+ * @summary Notices, newest first (operators only)
+ */
+export function useListAnyNotices<TData = Awaited<ReturnType<typeof listAnyNotices>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyNotices>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyNotices>>, TError> } {
+
+  const queryOptions = getListAnyNoticesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyNotices>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Post a notice in the web app (operators only)
+ */
+export const createNotice = (
+    newNotice: NewNotice,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Notice>(
+      {url: `/api/identity/operator/notices`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: newNotice, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getCreateNoticeMutationKey = () => ['createNotice'] as const;
+
+export const getCreateNoticeMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNotice>>, TError,CreateNoticeMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createNotice>>, TError,CreateNoticeMutationVariables, TContext> => {
+
+const mutationKey = getCreateNoticeMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNotice>>, CreateNoticeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createNotice(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateNoticeMutationResult = NonNullable<Awaited<ReturnType<typeof createNotice>>>
+    export type CreateNoticeMutationBody = NewNotice
+    export type CreateNoticeMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+    export type CreateNoticeMutationVariables = {data: NewNotice}
+
+    /** @summary Post a notice in the web app (operators only) */
+export const useCreateNotice = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNotice>>, TError,CreateNoticeMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createNotice>>,
+        TError,
+        CreateNoticeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateNoticeMutationOptions(options), queryClient);
+    }
+
+/**
+ * Those who dismissed it don't see it again.
+ * @summary Change a notice (operators only)
+ */
+export const changeNotice = (
+    noticeId: string,
+    noticeChange: NoticeChange,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Notice>(
+      {url: `/api/identity/operator/notices/${noticeId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: noticeChange, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getChangeNoticeMutationKey = () => ['changeNotice'] as const;
+
+export const getChangeNoticeMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NoNoticeResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeNotice>>, TError,ChangeNoticeMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof changeNotice>>, TError,ChangeNoticeMutationVariables, TContext> => {
+
+const mutationKey = getChangeNoticeMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeNotice>>, ChangeNoticeMutationVariables> = (props) => {
+          const {noticeId,data} = props ?? {};
+
+          return  changeNotice(noticeId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeNoticeMutationResult = NonNullable<Awaited<ReturnType<typeof changeNotice>>>
+    export type ChangeNoticeMutationBody = NoticeChange
+    export type ChangeNoticeMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NoNoticeResponse | Problem
+    export type ChangeNoticeMutationVariables = {noticeId: string;data: NoticeChange}
+
+    /**
+ * Those who dismissed it don't see it again.
+ * @summary Change a notice (operators only)
+ */
+export const useChangeNotice = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NoNoticeResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeNotice>>, TError,ChangeNoticeMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeNotice>>,
+        TError,
+        ChangeNoticeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeNoticeMutationOptions(options), queryClient);
+    }
+
+/**
+ * @summary End a notice now (operators only)
+ */
+export const endNotice = (
+    noticeId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Notice>(
+      {url: `/api/identity/operator/notices/${noticeId}/end`, method: 'POST', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getEndNoticeMutationKey = () => ['endNotice'] as const;
+
+export const getEndNoticeMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NoNoticeResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endNotice>>, TError,EndNoticeMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof endNotice>>, TError,EndNoticeMutationVariables, TContext> => {
+
+const mutationKey = getEndNoticeMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endNotice>>, EndNoticeMutationVariables> = (props) => {
+          const {noticeId} = props ?? {};
+
+          return  endNotice(noticeId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndNoticeMutationResult = NonNullable<Awaited<ReturnType<typeof endNotice>>>
+
+    export type EndNoticeMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NoNoticeResponse | Problem
+    export type EndNoticeMutationVariables = {noticeId: string}
+
+    /** @summary End a notice now (operators only) */
+export const useEndNotice = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NoNoticeResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endNotice>>, TError,EndNoticeMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endNotice>>,
+        TError,
+        EndNoticeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndNoticeMutationOptions(options), queryClient);
+    }
 
 /**
  * Kept for a year. Nothing changes or deletes one before then.

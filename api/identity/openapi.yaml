@@ -335,6 +335,144 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotOperator"
+  /notices:
+    get:
+      operationId: listNotices
+      tags: [accounts]
+      summary: What the people who run this deployment want you to know now
+      description: Those for everyone and for organisations you're in, without the ones you've dismissed (ADR 0033).
+      responses:
+        "200":
+          description: Current notices, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoticeList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
+  /notices/{noticeId}/dismiss:
+    parameters:
+      - $ref: "#/components/parameters/NoticeId"
+    post:
+      operationId: dismissNotice
+      tags: [accounts]
+      summary: Stop showing yourself a notice
+      responses:
+        "204":
+          description: Dismissed. Doing it again is fine.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Stopped"
+        "404":
+          $ref: "#/components/responses/NoNotice"
+  /operator/notices:
+    get:
+      operationId: listAnyNotices
+      tags: [operator]
+      summary: Notices, newest first (operators only)
+      description: The latest 100. They're deleted a year after they end.
+      responses:
+        "200":
+          description: The notices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoticeList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+    post:
+      operationId: createNotice
+      tags: [operator]
+      summary: Post a notice in the web app (operators only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewNotice"
+      responses:
+        "201":
+          description: The notice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notice"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/notices/{noticeId}:
+    parameters:
+      - $ref: "#/components/parameters/NoticeId"
+    put:
+      operationId: changeNotice
+      tags: [operator]
+      summary: Change a notice (operators only)
+      description: Those who dismissed it don't see it again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoticeChange"
+      responses:
+        "200":
+          description: The notice as it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notice"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NoNotice"
+        "409":
+          description: It has ended (`notice_ended`), so make another instead.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/notices/{noticeId}/end:
+    parameters:
+      - $ref: "#/components/parameters/NoticeId"
+    post:
+      operationId: endNotice
+      tags: [operator]
+      summary: End a notice now (operators only)
+      responses:
+        "200":
+          description: The notice as it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notice"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NoNotice"
+        "409":
+          description: It has ended (`notice_ended`), so make another instead.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /operator/actions:
     get:
       operationId: listOperatorActions
@@ -888,6 +1026,13 @@ components:
       schema:
         type: string
         pattern: "^[0-9a-f]{24}$"
+    NoticeId:
+      name: noticeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     InviteId:
       name: inviteId
       in: path
@@ -948,6 +1093,12 @@ components:
             $ref: "#/components/schemas/Problem"
     NotMember:
       description: "There's no such organisation, or the caller isn't in it, or there's no such member (`not_member`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NoNotice:
+      description: There's no such notice (`not_found`)
       content:
         application/problem+json:
           schema:
@@ -1291,6 +1442,78 @@ components:
         reason:
           type: string
         at:
+          type: string
+          format: date-time
+    NoticeMessage:
+      type: string
+      minLength: 1
+      maxLength: 500
+      pattern: '\S'
+      description: Plain text, with links as in Markdown, like `[the changes](https://example.com)`. Only `https` ones are shown as links.
+    NoticeLevel:
+      type: string
+      enum: [information, warning]
+    Notice:
+      type: object
+      required: [id, message, level, startsAt, endsAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        message:
+          $ref: "#/components/schemas/NoticeMessage"
+        level:
+          $ref: "#/components/schemas/NoticeLevel"
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        organisationId:
+          type: string
+          format: uuid
+          description: Who it's for. Everyone, if it's left out.
+    NoticeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notice"
+    NewNotice:
+      type: object
+      required: [message, level, startsAt, endsAt]
+      additionalProperties: false
+      properties:
+        message:
+          $ref: "#/components/schemas/NoticeMessage"
+        level:
+          $ref: "#/components/schemas/NoticeLevel"
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        organisationId:
+          type: string
+          format: uuid
+          description: Who it's for. Everyone, if it's left out.
+    NoticeChange:
+      type: object
+      required: [message, level, startsAt, endsAt]
+      additionalProperties: false
+      properties:
+        message:
+          $ref: "#/components/schemas/NoticeMessage"
+        level:
+          $ref: "#/components/schemas/NoticeLevel"
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
           type: string
           format: date-time
     OperatorActionList:
