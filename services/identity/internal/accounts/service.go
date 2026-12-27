@@ -29,6 +29,9 @@ type Options struct {
 	// Operators are the subs of the accounts that run the deployment: they
 	// can always join, and they make invite codes.
 	Operators []string
+	// OperatorACR is the acr values that are strong enough for operator
+	// operations (ADR 0029). Any sign-in will do if it's empty.
+	OperatorACR []string
 	// MaxMembers is how many people an organisation can have, counting team
 	// invites that are waiting; the constant MaxMembers if 0.
 	MaxMembers int
@@ -134,9 +137,9 @@ func (s *Service) Membership(ctx context.Context, caller string, organisationID 
 const DefaultInviteDays = 14
 
 // CreateInviteCode makes a code that lets one person join. Operators only.
-func (s *Service) CreateInviteCode(ctx context.Context, caller, note string, expiresInDays int) (InviteCode, error) {
-	if !s.IsOperator(caller) {
-		return InviteCode{}, ErrNotOperator
+func (s *Service) CreateInviteCode(ctx context.Context, by Caller, note string, expiresInDays int) (InviteCode, error) {
+	if err := s.CheckOperator(by); err != nil {
+		return InviteCode{}, err
 	}
 	if expiresInDays <= 0 {
 		expiresInDays = DefaultInviteDays
@@ -144,13 +147,17 @@ func (s *Service) CreateInviteCode(ctx context.Context, caller, note string, exp
 	now := s.opts.Now().UTC()
 	code := InviteCode{
 		Note:      strings.TrimSpace(note),
-		CreatedBy: caller,
+		CreatedBy: by.ID,
 		CreatedAt: now,
 		ExpiresAt: now.AddDate(0, 0, expiresInDays),
 	}
-	err := withNewCode(func(c string) error {
-		code.Code = c
-		return s.store.CreateInviteCode(ctx, code)
+	action, err := newAction(by, InviteCodeCreated, Target{Type: InviteCodeTarget}, "", now)
+	if err != nil {
+		return InviteCode{}, err
+	}
+	err = withNewCode(func(c string) error {
+		code.Code, action.Target.ID = c, FormatCode(c)
+		return s.store.CreateInviteCode(ctx, code, action)
 	})
 	if err != nil {
 		return InviteCode{}, fmt.Errorf("create invite code: %w", err)
@@ -171,9 +178,9 @@ func withNewCode(save func(code string) error) error {
 }
 
 // InviteCodes lists invite codes, newest first. Operators only.
-func (s *Service) InviteCodes(ctx context.Context, caller string, limit int, cursor string) (Page[InviteCode], error) {
-	if !s.IsOperator(caller) {
-		return Page[InviteCode]{}, ErrNotOperator
+func (s *Service) InviteCodes(ctx context.Context, by Caller, limit int, cursor string) (Page[InviteCode], error) {
+	if err := s.CheckOperator(by); err != nil {
+		return Page[InviteCode]{}, err
 	}
 	return s.store.InviteCodes(ctx, limit, cursor)
 }

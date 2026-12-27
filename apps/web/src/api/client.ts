@@ -69,7 +69,8 @@ export async function apiFetch<T>(config: RequestConfig): Promise<T> {
 
   const response = await fetch(fullUrl(config.url, config.params), init);
   const text = await response.text();
-  const body: unknown = text ? JSON.parse(text) : undefined;
+  // null, not undefined, for a 204: a query can't answer undefined.
+  const body: unknown = text ? JSON.parse(text) : null;
 
   if (!response.ok) {
     // Problem Details from a service, or the gateway's {"message": "..."}.

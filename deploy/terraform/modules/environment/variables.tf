@@ -58,6 +58,12 @@ variable "max_members" {
   }
 }
 
+variable "operator_acr" {
+  description = "The acr values a sign-in needs for operator operations (ADR 0029). Empty for any sign-in."
+  type        = list(string)
+  default     = []
+}
+
 variable "operators" {
   description = "Subs of the people who run the deployment: they join without a code and make invite codes."
   type        = list(string)

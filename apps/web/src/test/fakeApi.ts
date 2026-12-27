@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { Account, InviteCode, Member, Role, TeamInvite } from "../api/generated/identity";
+import type { Account, InviteCode, Member, OperatorAction, Role, TeamInvite } from "../api/generated/identity";
 import type { CreatedSdkKey, Flag, FlagChange, NewFlag, Project, SdkKey } from "../api/generated/flags";
 
 // An in-memory identity and flags API, enough for the web app's tests: it
@@ -30,6 +30,9 @@ export class FakeApi {
   keys = new Map<string, SdkKey[]>();
   inviteCodes: InviteCode[] = [];
   updates: FlagChange[] = [];
+  actions: OperatorAction[] = [];
+  /** What an operator has to sign in with, if they didn't. */
+  stepUp: string | undefined;
   members: Member[] = [];
   teamInvites: TeamInvite[] = [];
   /** The team /join-team's code lets the caller into. */
@@ -132,6 +135,19 @@ export class FakeApi {
       http.delete("*/api/identity/organisations/:org/invites/:id", ({ params }) => {
         this.teamInvites = this.teamInvites.filter((i) => i.id !== params.id);
         return new HttpResponse(null, { status: 204 });
+      }),
+      http.get("*/api/identity/operator", () => {
+        if (!this.operator) return problem(403, "not_operator");
+        if (this.stepUp === undefined) return new HttpResponse(null, { status: 204 });
+        return HttpResponse.json(
+          { type: "/problems/step-up-required", title: "Sign in again", status: 403, code: "step_up_required", acrValues: this.stepUp },
+          { status: 403 },
+        );
+      }),
+      http.get("*/api/identity/operator/actions", ({ request }) => {
+        const from = Number(new URL(request.url).searchParams.get("cursor") ?? 0);
+        const next = from + 2 < this.actions.length ? String(from + 2) : null;
+        return HttpResponse.json({ items: this.actions.slice(from, from + 2), nextCursor: next });
       }),
       http.get("*/api/identity/invite-codes", () =>
         this.operator ? HttpResponse.json({ items: this.inviteCodes }) : problem(403, "not_operator"),

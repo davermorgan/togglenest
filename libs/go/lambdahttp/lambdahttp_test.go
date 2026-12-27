@@ -86,6 +86,14 @@ func TestPrepare(t *testing.T) {
 		}
 	}
 
+	// X-Auth-Acr is the token's acr, never the client's (ADR 0029).
+	for want, claims := range map[string]map[string]string{"passkey": {"sub": sam, "acr": "passkey"}, "": {"sub": sam}} {
+		e := lambdahttp.Prepare(event("/api/identity/me", map[string]string{"X-Auth-Acr": "mfa"}, claims))
+		if got := e.Headers["x-auth-acr"]; got != want || e.Headers["X-Auth-Acr"] != "" {
+			t.Errorf("headers = %v, want an acr of %q", e.Headers, want)
+		}
+	}
+
 	// An authorizer without JWT claims (e.g. IAM) is ignored too.
 	e := event("/api/identity/me", nil, nil)
 	e.RequestContext.Authorizer = &events.APIGatewayV2HTTPRequestContextAuthorizerDescription{}

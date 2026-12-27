@@ -11,8 +11,8 @@
 //     open paths, which, like API Gateway's routes without an authorizer,
 //     need no token and pass on no caller: the service checks them itself,
 //     like OFREP's SDK keys (ADR 0007);
-//   - sets X-User-Id to the token's sub (ADR 0006) and X-Request-Id to its
-//     request ID, replacing anything the client sent;
+//   - sets X-User-Id to the token's sub (ADR 0006), X-Auth-Acr to its acr (ADR
+//     0029) and X-Request-Id to its request ID, replacing anything the client sent;
 //   - answers CORS on the open paths for the allowed origins, as API
 //     Gateway's CORS configuration does, so browser SDKs on other sites can
 //     evaluate flags (ADR 0007);
@@ -47,9 +47,16 @@ const Prefix = "/api"
 // RequestIDHeader is the response header API Gateway puts its request ID in.
 const RequestIDHeader = "Apigw-Requestid"
 
-// Verifier checks a bearer token and returns its sub.
+// Identity is what a token says about its caller.
+type Identity struct {
+	Subject string
+	// ACR is how strongly they signed in, or "" if the token doesn't say.
+	ACR string
+}
+
+// Verifier checks a bearer token and returns who it's for.
 type Verifier interface {
-	Verify(ctx context.Context, token string) (subject string, err error)
+	Verify(ctx context.Context, token string) (Identity, error)
 }
 
 // Route sends /api/<Service>/... to Target.
@@ -142,7 +149,7 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 		return // a preflight, answered
 	}
 
-	var subject string
+	var who Identity
 	if !open {
 		token, ok := bearer(r.Header.Get("Authorization"))
 		if !ok {
@@ -150,7 +157,7 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var err error
-		subject, err = g.verifier.Verify(r.Context(), token)
+		who, err = g.verifier.Verify(r.Context(), token)
 		if err != nil {
 			g.log.InfoContext(r.Context(), "token rejected", "requestId", id, "error", err)
 			writeMessage(rec, http.StatusUnauthorized, "Unauthorized")
@@ -160,8 +167,12 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 
 	out := r.Clone(r.Context())
 	out.Header.Del(caller.Header) // never the client's
-	if subject != "" {
-		out.Header.Set(caller.Header, subject)
+	out.Header.Del(caller.ACRHeader)
+	if who.Subject != "" {
+		out.Header.Set(caller.Header, who.Subject)
+	}
+	if who.ACR != "" {
+		out.Header.Set(caller.ACRHeader, who.ACR)
 	}
 	out.Header.Set(telemetry.RequestIDHeader, id) // nor this
 	// Without a trace (no telemetry set up), don't pass on the client's.

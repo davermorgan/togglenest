@@ -17,17 +17,11 @@ describe("invite codes", () => {
     api.operator = true;
     api.joined();
     server.use(...api.handlers());
-    renderApp("/invite-codes");
+    renderApp("/admin/invite-codes");
     await userEvent.type(await screen.findByLabelText("Note"), "For Alex");
     await userEvent.click(screen.getByRole("button", { name: "Make a code" }));
     expect(await screen.findByRole("status")).toHaveTextContent(/New code: NEWC-ODE/);
     expect(await screen.findByRole("cell", { name: "For Alex" })).toBeInTheDocument();
-  });
-
-  it("tells anyone else it's for operators", async () => {
-    server.use(...new FakeApi().joined().handlers());
-    renderApp("/invite-codes");
-    expect(await screen.findByText("Only operators can make invite codes.")).toBeInTheDocument();
   });
 
   it("describes each code's status", () => {

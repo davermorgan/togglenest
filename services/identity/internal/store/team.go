@@ -61,6 +61,23 @@ func (s *Store) withNames(ctx context.Context, docs []membershipDoc) ([]accounts
 	for i, d := range docs {
 		ids[i] = d.AccountID
 	}
+	names, err := s.displayNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]accounts.OrganisationMember, 0, len(docs))
+	for _, d := range docs {
+		m, err := toMembership(d, "")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, accounts.OrganisationMember{Membership: m, DisplayName: names[d.AccountID]})
+	}
+	return out, nil
+}
+
+// displayNames returns accounts' display names by ID.
+func (s *Store) displayNames(ctx context.Context, ids []string) (map[string]string, error) {
 	cur, err := s.accounts.Find(ctx, bson.M{"_id": bson.M{"$in": ids}})
 	if err != nil {
 		return nil, err
@@ -73,15 +90,7 @@ func (s *Store) withNames(ctx context.Context, docs []membershipDoc) ([]accounts
 	for _, p := range people {
 		names[p.ID] = p.DisplayName
 	}
-	out := make([]accounts.OrganisationMember, 0, len(docs))
-	for _, d := range docs {
-		m, err := toMembership(d, "")
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, accounts.OrganisationMember{Membership: m, DisplayName: names[d.AccountID]})
-	}
-	return out, nil
+	return names, nil
 }
 
 // changeMember locks the organisation, finds the member, and checks an owner

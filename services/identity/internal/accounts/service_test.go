@@ -22,6 +22,7 @@ type fakeStore struct {
 	members  []accounts.Membership
 	codes    map[string]accounts.InviteCode
 	invites  []accounts.TeamInvite
+	actions  []accounts.Action
 	fail     error // returned by every call when set
 }
 
@@ -96,7 +97,7 @@ func (f *fakeStore) Join(_ context.Context, j accounts.Joining) (*accounts.Membe
 	return team, nil
 }
 
-func (f *fakeStore) CreateInviteCode(_ context.Context, c accounts.InviteCode) error {
+func (f *fakeStore) CreateInviteCode(_ context.Context, c accounts.InviteCode, a accounts.Action) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
@@ -106,6 +107,7 @@ func (f *fakeStore) CreateInviteCode(_ context.Context, c accounts.InviteCode) e
 		return accounts.ErrCodeTaken
 	}
 	f.codes[c.Code] = c
+	f.actions = append(f.actions, a)
 	return nil
 }
 
@@ -135,7 +137,7 @@ func TestJoinWithAnInviteCode(t *testing.T) {
 	svc, st := newService(accounts.ByInvite)
 	ctx := context.Background()
 
-	code, err := svc.CreateInviteCode(ctx, operator, "  for Sam ", 0)
+	code, err := svc.CreateInviteCode(ctx, accounts.Caller{ID: operator}, "  for Sam ", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,20 +213,20 @@ func TestJoinRules(t *testing.T) {
 func TestOnlyOperatorsHandleInviteCodes(t *testing.T) {
 	svc, _ := newService(accounts.ByInvite)
 	ctx := context.Background()
-	if _, err := svc.CreateInviteCode(ctx, sam, "", 7); !errors.Is(err, accounts.ErrNotOperator) {
+	if _, err := svc.CreateInviteCode(ctx, accounts.Caller{ID: sam}, "", 7); !errors.Is(err, accounts.ErrNotOperator) {
 		t.Errorf("create: %v", err)
 	}
-	if _, err := svc.InviteCodes(ctx, sam, 10, ""); !errors.Is(err, accounts.ErrNotOperator) {
+	if _, err := svc.InviteCodes(ctx, accounts.Caller{ID: sam}, 10, ""); !errors.Is(err, accounts.ErrNotOperator) {
 		t.Errorf("list: %v", err)
 	}
 	if svc.IsOperator("") {
 		t.Error("nobody is an operator")
 	}
-	c, err := svc.CreateInviteCode(ctx, operator, "", 7)
+	c, err := svc.CreateInviteCode(ctx, accounts.Caller{ID: operator}, "", 7)
 	if err != nil || !c.ExpiresAt.Equal(now.AddDate(0, 0, 7)) {
 		t.Fatalf("create = %+v %v", c, err)
 	}
-	p, err := svc.InviteCodes(ctx, operator, 10, "")
+	p, err := svc.InviteCodes(ctx, accounts.Caller{ID: operator}, 10, "")
 	if err != nil || len(p.Items) != 1 {
 		t.Fatalf("list = %+v %v", p, err)
 	}
@@ -240,7 +242,7 @@ func TestStoreErrors(t *testing.T) {
 	if _, _, err := svc.Join(ctx, sam, accounts.JoinInput{DisplayName: "Sam"}); !errors.Is(err, st.fail) {
 		t.Errorf("Join: %v", err)
 	}
-	if _, err := svc.CreateInviteCode(ctx, operator, "", 1); !errors.Is(err, st.fail) {
+	if _, err := svc.CreateInviteCode(ctx, accounts.Caller{ID: operator}, "", 1); !errors.Is(err, st.fail) {
 		t.Errorf("CreateInviteCode: %v", err)
 	}
 	// Memberships failing after the account is found.

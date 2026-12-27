@@ -26,6 +26,9 @@ type Config struct {
 	// Operators: IDENTITY_OPERATORS, comma-separated subs of the people who
 	// run this deployment. They can join without a code, and make codes.
 	Operators []string
+	// OperatorACR: IDENTITY_OPERATOR_ACR, comma-separated acr values strong
+	// enough for operator operations (ADR 0029). Any sign-in will do if empty.
+	OperatorACR []string
 	// MaxMembers: IDENTITY_MAX_MEMBERS, how many people an organisation can
 	// have, from 1 to 100 (default), counting invites waiting (ADR 0028).
 	MaxMembers int
@@ -81,6 +84,18 @@ func Load(getenv func(string) string) (Config, error) {
 			continue
 		}
 		c.Operators = append(c.Operators, sub)
+	}
+	for acr := range strings.SplitSeq(getenv("IDENTITY_OPERATOR_ACR"), ",") {
+		acr = strings.TrimSpace(acr)
+		if acr == "" {
+			continue
+		}
+		// They're sent as acr_values, separated by spaces.
+		if strings.ContainsAny(acr, " \t") {
+			errs = append(errs, fmt.Errorf("IDENTITY_OPERATOR_ACR entry %q has a space in it", acr))
+			continue
+		}
+		c.OperatorACR = append(c.OperatorACR, acr)
 	}
 	if v := getenv("LOG_LEVEL"); v != "" {
 		if err := c.LogLevel.UnmarshalText([]byte(strings.ToUpper(v))); err != nil {

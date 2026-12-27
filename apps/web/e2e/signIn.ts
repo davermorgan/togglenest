@@ -11,7 +11,7 @@ export async function signInAsNewUser(page: Page, name = "E2E User") {
   await page.locator("details").evaluate((d) => ((d as HTMLDetailsElement).open = true));
   await page.getByLabel("Username", { exact: true }).fill("e2e");
   await page.getByLabel(/Claims/).fill(JSON.stringify({ sub, name }));
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Join the nest" })).toBeVisible();
   return sub;
 }

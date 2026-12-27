@@ -60,6 +60,12 @@ variable "operators" {
   default     = []
 }
 
+variable "operator_acr" {
+  description = "The acr values a sign-in needs for operator operations (ADR 0029). Empty for any sign-in."
+  type        = list(string)
+  default     = []
+}
+
 variable "alert_email" {
   description = "Where alarms send email (ADR 0023). Empty for none."
   type        = string

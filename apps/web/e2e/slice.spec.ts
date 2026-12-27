@@ -9,11 +9,12 @@ test("from invite code to evaluating a flag", async ({ page, browser }) => {
   // Ops joins (once: later runs find them joined) and makes a code.
   await signInAsOps(page);
   const join = page.getByRole("button", { name: "Join" });
-  const inviteCodes = page.getByRole("link", { name: "Invite codes" });
+  const admin = page.getByRole("link", { name: "Admin console" });
   // isVisible doesn't wait, so wait for whichever page it is first.
-  await expect(join.or(inviteCodes)).toBeVisible();
+  await expect(join.or(admin)).toBeVisible();
   if (await join.isVisible()) await join.click();
-  await inviteCodes.click();
+  await admin.click();
+  await page.getByRole("navigation", { name: "Admin console" }).getByRole("link", { name: "Invite codes" }).click();
   await page.getByLabel("Note").fill("e2e");
   await page.getByRole("button", { name: "Make a code" }).click();
   const code = (await page.getByRole("status").locator("code").textContent()) ?? "";

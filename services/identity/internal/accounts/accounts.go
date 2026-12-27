@@ -150,9 +150,13 @@ type Store interface {
 	// ErrOrganisationFull.
 	AcceptTeamInvite(ctx context.Context, accountID, code string, at time.Time, maxMembers int) (Membership, error)
 
-	// CreateInviteCode saves a new code. It returns ErrCodeTaken if the code
-	// exists, which is vanishingly rare.
-	CreateInviteCode(ctx context.Context, code InviteCode) error
+	// CreateInviteCode saves a new code and the operator's action, all or
+	// nothing. It returns ErrCodeTaken if the code exists, which is
+	// vanishingly rare.
+	CreateInviteCode(ctx context.Context, code InviteCode, action Action) error
+	// Actions lists what operators did, newest first. A cursor the store
+	// didn't make is ErrInvalidCursor.
+	Actions(ctx context.Context, limit int, cursor string) (Page[RecordedAction], error)
 	// InviteCodes lists codes newest first. A cursor the store didn't make
 	// is ErrInvalidCursor.
 	InviteCodes(ctx context.Context, limit int, cursor string) (Page[InviteCode], error)
@@ -165,6 +169,7 @@ var (
 	ErrInviteRequired = errors.New("an invite code is required")
 	ErrInviteInvalid  = errors.New("the invite code can't be used")
 	ErrNotOperator    = errors.New("not an operator")
+	ErrStepUp         = errors.New("an operator has to sign in more strongly")
 	ErrCodeTaken      = errors.New("invite code already exists")
 	ErrInvalidCursor  = errors.New("invalid cursor")
 

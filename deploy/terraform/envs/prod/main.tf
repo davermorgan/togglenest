@@ -83,6 +83,7 @@ module "environment" {
   sign_up             = var.sign_up
   max_members         = var.max_members
   operators           = var.operators
+  operator_acr        = var.operator_acr
   ses_email           = var.ses_email
   alert_email         = nonsensitive(var.alert_email == "") ? null : var.alert_email
   deletion_protection = true

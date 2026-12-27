@@ -111,6 +111,7 @@ type server struct {
 	invited     metric.Int64Counter
 	teamInvited metric.Int64Counter
 	members     metric.Int64Counter
+	actions     metric.Int64Counter
 }
 
 func newServer(svc *accounts.Service, log *slog.Logger) (*server, error) {
@@ -129,6 +130,9 @@ func newServer(svc *accounts.Service, log *slog.Logger) (*server, error) {
 	if s.members, err = m.Int64Counter("togglenest.identity.members.changes", metric.WithUnit("{change}"), metric.WithDescription("Changes to who's in an organisation, by what changed.")); err != nil {
 		return nil, err
 	}
+	if s.actions, err = m.Int64Counter("togglenest.identity.operator.actions", metric.WithUnit("{action}"), metric.WithDescription("Things operators did, by action.")); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -139,6 +143,11 @@ var _ api.StrictServerInterface = (*server)(nil)
 func callerID(ctx context.Context) string {
 	id, _ := caller.FromContext(ctx)
 	return id
+}
+
+// signedIn is the caller, and how strongly they signed in.
+func signedIn(ctx context.Context) accounts.Caller {
+	return accounts.Caller{ID: callerID(ctx), ACR: caller.ACR(ctx)}
 }
 
 func (s *server) account(a accounts.Account, ms []accounts.Membership) api.Account {
@@ -213,14 +222,15 @@ func (s *server) CreateInviteCode(ctx context.Context, req api.CreateInviteCodeR
 	if req.Body.ExpiresInDays != nil {
 		days = *req.Body.ExpiresInDays
 	}
-	c, err := s.svc.CreateInviteCode(ctx, callerID(ctx), note, days)
-	if errors.Is(err, accounts.ErrNotOperator) {
-		return api.CreateInviteCode403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: api.NotOperatorApplicationProblemPlusJSONResponse(notOperator())}, nil
+	c, err := s.svc.CreateInviteCode(ctx, signedIn(ctx), note, days)
+	if p, ok := s.refused(err); ok {
+		return api.CreateInviteCode403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	s.invited.Add(ctx, 1)
+	s.acted(ctx, accounts.InviteCodeCreated)
 	s.log.InfoContext(ctx, "invite code created", "expiresAt", c.ExpiresAt)
 	return api.CreateInviteCode201JSONResponse(inviteCode(c)), nil
 }
@@ -233,10 +243,11 @@ func (s *server) ListInviteCodes(ctx context.Context, req api.ListInviteCodesReq
 	if req.Params.Cursor != nil {
 		cursor = *req.Params.Cursor
 	}
-	page, err := s.svc.InviteCodes(ctx, callerID(ctx), limit, cursor)
+	page, err := s.svc.InviteCodes(ctx, signedIn(ctx), limit, cursor)
+	if p, ok := s.refused(err); ok {
+		return api.ListInviteCodes403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
+	}
 	switch {
-	case errors.Is(err, accounts.ErrNotOperator):
-		return api.ListInviteCodes403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: api.NotOperatorApplicationProblemPlusJSONResponse(notOperator())}, nil
 	case errors.Is(err, accounts.ErrInvalidCursor):
 		return api.ListInviteCodes400ApplicationProblemPlusJSONResponse{ValidationFailedApplicationProblemPlusJSONResponse: api.ValidationFailedApplicationProblemPlusJSONResponse(invalidCursor())}, nil
 	case err != nil:

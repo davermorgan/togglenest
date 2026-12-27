@@ -32,22 +32,23 @@ func NewOIDCVerifier(ctx context.Context, issuer, jwksURL, audience string) *OID
 	}
 }
 
-func (v *OIDCVerifier) Verify(ctx context.Context, raw string) (string, error) {
+func (v *OIDCVerifier) Verify(ctx context.Context, raw string) (Identity, error) {
 	tok, err := v.verifier.Verify(ctx, raw)
 	if err != nil {
-		return "", err
+		return Identity{}, err
 	}
 	var claims struct {
 		ClientID string `json:"client_id"`
+		ACR      string `json:"acr"`
 	}
 	if err := tok.Claims(&claims); err != nil {
-		return "", fmt.Errorf("read claims: %w", err)
+		return Identity{}, fmt.Errorf("read claims: %w", err)
 	}
 	if !slices.Contains(tok.Audience, v.audience) && claims.ClientID != v.audience {
-		return "", ErrAudience
+		return Identity{}, ErrAudience
 	}
 	if tok.Subject == "" {
-		return "", errors.New("token has no sub")
+		return Identity{}, errors.New("token has no sub")
 	}
-	return tok.Subject, nil
+	return Identity{Subject: tok.Subject, ACR: claims.ACR}, nil
 }

@@ -18,4 +18,5 @@ A breaking change made on purpose goes in `api/<service>/accepted-breaking-chang
 - Errors are Problem Details (RFC 9457), `application/problem+json`, with a stable `code` in snake case and a `type` of `/problems/<code in kebab case>`. Validation failures are `400 validation_failed` with `errors: [{field, message}]`.
 - Something the caller may not see is a 404, as if it didn't exist.
 - Management operations need a signed-in user (`bearerAuth`): the gateway checks the token and passes its `sub` as `X-User-Id` (ADR 0006).
+- Operator operations, under `/operator/` and `/identity/invite-codes`, answer `403 not_operator` to anyone else, and `403 step_up_required` to an operator whose sign-in isn't strong enough (ADR 0029).
 - OFREP operations (`/ofrep/v1/...`) take an SDK key instead (`X-API-Key` or `Authorization: Bearer`), and answer in OFREP's own shapes (ADR 0001, ADR 0007).
