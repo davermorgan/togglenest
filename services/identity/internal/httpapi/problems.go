@@ -37,6 +37,11 @@ func notJoined() api.Problem {
 	return problem(http.StatusNotFound, "not_joined", "You haven't joined yet")
 }
 
+// noAccount is notJoined for an operator looking for someone else.
+func noAccount() api.Problem {
+	return problem(http.StatusNotFound, "not_joined", "There's no such account")
+}
+
 func alreadyJoined() api.Problem {
 	return problem(http.StatusConflict, "already_joined", "You've already joined")
 }
@@ -59,6 +64,10 @@ func notOwner() api.Problem {
 
 func lastOwner() api.Problem {
 	return problem(http.StatusConflict, "last_owner", "An organisation needs an owner: make someone else one first")
+}
+
+func alreadyOwner() api.Problem {
+	return problem(http.StatusConflict, "already_owner", "They're an owner already")
 }
 
 func alreadyMember() api.Problem {

@@ -7,6 +7,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/davermorgan/togglenest/libs/go/telemetry"
 	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
 	"github.com/davermorgan/togglenest/services/identity/internal/api"
 )
@@ -32,6 +33,29 @@ func (s *server) refused(err error) (api.NotOperatorApplicationProblemPlusJSONRe
 	return api.NotOperatorApplicationProblemPlusJSONResponse{}, false
 }
 
+// pageOf is which page a list operation was asked for.
+func pageOf(limit *int, cursor *string) (int, string) {
+	l, c := 20, ""
+	if limit != nil {
+		l = *limit
+	}
+	if cursor != nil {
+		c = *cursor
+	}
+	return l, c
+}
+
+func nextCursor(c string) *string {
+	if c == "" {
+		return nil
+	}
+	return &c
+}
+
+func badCursor() api.ValidationFailedApplicationProblemPlusJSONResponse {
+	return api.ValidationFailedApplicationProblemPlusJSONResponse(invalidCursor())
+}
+
 func (s *server) CheckOperator(ctx context.Context, _ api.CheckOperatorRequestObject) (api.CheckOperatorResponseObject, error) {
 	if p, ok := s.refused(s.svc.CheckOperator(signedIn(ctx))); ok {
 		return api.CheckOperator403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
@@ -40,19 +64,13 @@ func (s *server) CheckOperator(ctx context.Context, _ api.CheckOperatorRequestOb
 }
 
 func (s *server) ListOperatorActions(ctx context.Context, req api.ListOperatorActionsRequestObject) (api.ListOperatorActionsResponseObject, error) {
-	limit, cursor := 20, ""
-	if req.Params.Limit != nil {
-		limit = *req.Params.Limit
-	}
-	if req.Params.Cursor != nil {
-		cursor = *req.Params.Cursor
-	}
+	limit, cursor := pageOf(req.Params.Limit, req.Params.Cursor)
 	page, err := s.svc.Actions(ctx, signedIn(ctx), limit, cursor)
 	if p, ok := s.refused(err); ok {
 		return api.ListOperatorActions403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
 	}
 	if errors.Is(err, accounts.ErrInvalidCursor) {
-		return api.ListOperatorActions400ApplicationProblemPlusJSONResponse{ValidationFailedApplicationProblemPlusJSONResponse: api.ValidationFailedApplicationProblemPlusJSONResponse(invalidCursor())}, nil
+		return api.ListOperatorActions400ApplicationProblemPlusJSONResponse{ValidationFailedApplicationProblemPlusJSONResponse: badCursor()}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -70,8 +88,128 @@ func (s *server) ListOperatorActions(ctx context.Context, req api.ListOperatorAc
 		}
 		out.Items = append(out.Items, item)
 	}
-	if page.NextCursor != "" {
-		out.NextCursor = &page.NextCursor
+	out.NextCursor = nextCursor(page.NextCursor)
+	return out, nil
+}
+
+func (s *server) FindAccounts(ctx context.Context, req api.FindAccountsRequestObject) (api.FindAccountsResponseObject, error) {
+	limit, cursor := pageOf(req.Params.Limit, req.Params.Cursor)
+	page, err := s.svc.FindAccounts(ctx, signedIn(ctx), search(req.Params.Search), limit, cursor)
+	if p, ok := s.refused(err); ok {
+		return api.FindAccounts403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
+	}
+	if errors.Is(err, accounts.ErrInvalidCursor) {
+		return api.FindAccounts400ApplicationProblemPlusJSONResponse{ValidationFailedApplicationProblemPlusJSONResponse: badCursor()}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := api.FindAccounts200JSONResponse{Items: make([]api.FoundAccount, 0, len(page.Items)), NextCursor: nextCursor(page.NextCursor)}
+	for _, a := range page.Items {
+		out.Items = append(out.Items, api.FoundAccount{Id: a.ID, DisplayName: a.DisplayName, CreatedAt: a.CreatedAt})
 	}
 	return out, nil
+}
+
+func search(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func (s *server) GetAnyAccount(ctx context.Context, req api.GetAnyAccountRequestObject) (api.GetAnyAccountResponseObject, error) {
+	a, err := s.svc.AnyAccount(ctx, signedIn(ctx), req.Params.Id)
+	if p, ok := s.refused(err); ok {
+		return api.GetAnyAccount403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
+	}
+	if errors.Is(err, accounts.ErrNotJoined) {
+		return api.GetAnyAccount404ApplicationProblemPlusJSONResponse(noAccount()), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetAnyAccount200JSONResponse{
+		Id: a.ID, DisplayName: a.DisplayName, CreatedAt: a.CreatedAt, Operator: a.Operator,
+		Organisations: make([]api.AccountOrganisation, 0, len(a.Memberships)),
+	}
+	for _, m := range a.Memberships {
+		out.Organisations = append(out.Organisations, api.AccountOrganisation{Id: m.OrganisationID, Name: m.OrganisationName, Role: api.Role(m.Role)})
+	}
+	if a.InviteCode != nil {
+		out.InviteCode = &struct {
+			Code string  `json:"code"`
+			Note *string `json:"note,omitempty"`
+		}{Code: accounts.FormatCode(a.InviteCode.Code)}
+		if a.InviteCode.Note != "" {
+			out.InviteCode.Note = &a.InviteCode.Note
+		}
+	}
+	return out, nil
+}
+
+func (s *server) FindOrganisations(ctx context.Context, req api.FindOrganisationsRequestObject) (api.FindOrganisationsResponseObject, error) {
+	limit, cursor := pageOf(req.Params.Limit, req.Params.Cursor)
+	page, err := s.svc.FindOrganisations(ctx, signedIn(ctx), search(req.Params.Search), limit, cursor)
+	if p, ok := s.refused(err); ok {
+		return api.FindOrganisations403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
+	}
+	if errors.Is(err, accounts.ErrInvalidCursor) {
+		return api.FindOrganisations400ApplicationProblemPlusJSONResponse{ValidationFailedApplicationProblemPlusJSONResponse: badCursor()}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := api.FindOrganisations200JSONResponse{Items: make([]api.FoundOrganisation, 0, len(page.Items)), NextCursor: nextCursor(page.NextCursor)}
+	for _, o := range page.Items {
+		out.Items = append(out.Items, api.FoundOrganisation{Id: o.ID, Name: o.Name, CreatedAt: o.CreatedAt})
+	}
+	return out, nil
+}
+
+func foundOrganisation(o accounts.Organisation, ms []accounts.OrganisationMember) api.FoundOrganisationDetail {
+	out := api.FoundOrganisationDetail{Id: o.ID, Name: o.Name, CreatedAt: o.CreatedAt, Members: make([]api.FoundMember, 0, len(ms))}
+	for _, m := range ms {
+		out.Members = append(out.Members, api.FoundMember{Id: m.ID, AccountId: m.AccountID, DisplayName: m.DisplayName, Role: api.Role(m.Role), JoinedAt: m.CreatedAt})
+	}
+	return out
+}
+
+func (s *server) GetAnyOrganisation(ctx context.Context, req api.GetAnyOrganisationRequestObject) (api.GetAnyOrganisationResponseObject, error) {
+	ctx = telemetry.With(ctx, OrganisationID.String(req.OrganisationId.String()))
+	o, ms, err := s.svc.AnyOrganisation(ctx, signedIn(ctx), req.OrganisationId)
+	if p, ok := s.refused(err); ok {
+		return api.GetAnyOrganisation403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
+	}
+	if errors.Is(err, accounts.ErrNotMember) {
+		return api.GetAnyOrganisation404ApplicationProblemPlusJSONResponse{NotMemberApplicationProblemPlusJSONResponse: notMemberResponse()}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.GetAnyOrganisation200JSONResponse(foundOrganisation(o, ms)), nil
+}
+
+func (s *server) MakeOwner(ctx context.Context, req api.MakeOwnerRequestObject) (api.MakeOwnerResponseObject, error) {
+	ctx = telemetry.With(ctx, OrganisationID.String(req.OrganisationId.String()))
+	by := signedIn(ctx)
+	err := s.svc.MakeOwner(ctx, by, req.OrganisationId, req.Body.MemberId, req.Body.Reason)
+	if p, ok := s.refused(err); ok {
+		return api.MakeOwner403ApplicationProblemPlusJSONResponse{NotOperatorApplicationProblemPlusJSONResponse: p}, nil
+	}
+	switch {
+	case errors.Is(err, accounts.ErrNotMember):
+		return api.MakeOwner404ApplicationProblemPlusJSONResponse{NotMemberApplicationProblemPlusJSONResponse: notMemberResponse()}, nil
+	case errors.Is(err, accounts.ErrAlreadyOwner):
+		return api.MakeOwner409ApplicationProblemPlusJSONResponse(alreadyOwner()), nil
+	case err != nil:
+		return nil, err
+	}
+	s.acted(ctx, accounts.OwnerMade)
+	s.memberChanged(ctx, "role")
+	o, ms, err := s.svc.AnyOrganisation(ctx, by, req.OrganisationId)
+	if err != nil {
+		return nil, err
+	}
+	return api.MakeOwner200JSONResponse(foundOrganisation(o, ms)), nil
 }

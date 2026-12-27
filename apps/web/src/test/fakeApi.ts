@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { Account, InviteCode, Member, OperatorAction, Role, TeamInvite } from "../api/generated/identity";
+import type { Account, FoundAccountDetail, FoundOrganisationDetail, InviteCode, Member, OperatorAction, Role, TeamInvite } from "../api/generated/identity";
 import type { CreatedSdkKey, Flag, FlagChange, NewFlag, Project, SdkKey } from "../api/generated/flags";
 
 // An in-memory identity and flags API, enough for the web app's tests: it
@@ -31,6 +31,9 @@ export class FakeApi {
   inviteCodes: InviteCode[] = [];
   updates: FlagChange[] = [];
   actions: OperatorAction[] = [];
+  /** Everyone and every organisation, as operators find them. */
+  everyone: FoundAccountDetail[] = [];
+  everywhere: FoundOrganisationDetail[] = [];
   /** What an operator has to sign in with, if they didn't. */
   stepUp: string | undefined;
   members: Member[] = [];
@@ -149,6 +152,59 @@ export class FakeApi {
         const next = from + 2 < this.actions.length ? String(from + 2) : null;
         return HttpResponse.json({ items: this.actions.slice(from, from + 2), nextCursor: next });
       }),
+      http.get("*/api/identity/operator/accounts", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const from = Number(params.get("cursor") ?? 0);
+        const search = params.get("search")?.toLowerCase() ?? "";
+        const found = this.everyone.filter((a) => a.id === search || a.displayName.toLowerCase().startsWith(search));
+        const next = from + 2 < found.length ? String(from + 2) : null;
+        return HttpResponse.json({ items: found.slice(from, from + 2), nextCursor: next });
+      }),
+      http.get("*/api/identity/operator/account", ({ request }) => {
+        const id = new URL(request.url).searchParams.get("id");
+        const a = this.everyone.find((x) => x.id === id);
+        return a ? HttpResponse.json(a) : problem(404, "not_joined");
+      }),
+      http.get("*/api/identity/operator/organisations", () =>
+        HttpResponse.json({ items: this.everywhere, nextCursor: null }),
+      ),
+      http.get("*/api/identity/operator/organisations/:org", ({ params }) => {
+        const o = this.everywhere.find((x) => x.id === params.org);
+        return o ? HttpResponse.json(o) : problem(404, "not_member");
+      }),
+      http.post("*/api/identity/operator/organisations/:org/owners", async ({ params, request }) => {
+        const { memberId, reason } = (await request.json()) as { memberId: string; reason: string };
+        const o = this.everywhere.find((x) => x.id === params.org);
+        const m = o?.members.find((x) => x.id === memberId);
+        if (!o || !m) return problem(404, "not_member");
+        if (m.role === "owner") return problem(409, "already_owner", "They're an owner already");
+        m.role = "owner";
+        this.actions.unshift({
+          id: `01940000-0000-7000-8000-0000000005${String(this.seq++).padStart(2, "0")}`,
+          action: "owner_made",
+          operator: { id: "ops", displayName: "Ops" },
+          target: { type: "member", id: `${o.id}/${m.id}` },
+          reason,
+          at: "2026-12-27T10:00:00Z",
+        });
+        return HttpResponse.json(o);
+      }),
+      http.get("*/api/flags/operator/projects", () => HttpResponse.json({ items: this.projects, nextCursor: null })),
+      http.get("*/api/flags/operator/projects/:projectId/flags", ({ params }) =>
+        HttpResponse.json({
+          items: (this.flags.get(String(params.projectId)) ?? []).map((f) => ({
+            key: f.key,
+            name: f.name,
+            type: f.type,
+            updatedAt: f.updatedAt,
+            enabledIn: Object.keys(f.environments).filter((e) => f.environments[e]?.enabled),
+          })),
+          nextCursor: null,
+        }),
+      ),
+      http.get("*/api/flags/operator/projects/:projectId/sdk-keys", ({ params }) =>
+        HttpResponse.json({ items: this.keys.get(String(params.projectId)) ?? [] }),
+      ),
       http.get("*/api/identity/invite-codes", () =>
         this.operator ? HttpResponse.json({ items: this.inviteCodes }) : problem(403, "not_operator"),
       ),

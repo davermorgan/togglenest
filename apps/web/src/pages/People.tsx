@@ -98,6 +98,8 @@ function Members({ organisationId, members, owner }: { organisationId: string; m
                 {m.you && <span className="text-ink-soft"> (you)</span>}
                 <span className="block text-sm text-ink-soft">
                   Since {new Date(m.joinedAt).toLocaleDateString("en-GB")}
+                  {m.madeOwnerByOperatorAt &&
+                    ` · made an owner by Togglenest's operators on ${new Date(m.madeOwnerByOperatorAt).toLocaleDateString("en-GB")}`}
                 </span>
               </div>
               <div className="flex items-center gap-3">

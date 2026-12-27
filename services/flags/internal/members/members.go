@@ -1,5 +1,5 @@
 // Package members asks the identity service whether the caller belongs to an
-// organisation: through the gateway, as the caller, with their token (ADR
+// organisation, or runs the deployment: through the gateway, as the caller, with their token (ADR
 // 0005). It implements flags.Members.
 package members
 
@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/davermorgan/togglenest/libs/go/onbehalf"
+	"github.com/davermorgan/togglenest/libs/go/operator"
 	"github.com/davermorgan/togglenest/libs/go/telemetry"
 	"github.com/davermorgan/togglenest/services/flags/internal/api/identityapi"
 	"github.com/davermorgan/togglenest/services/flags/internal/flags"
@@ -52,4 +53,24 @@ func (c *Client) Role(ctx context.Context, organisationID uuid.UUID) (string, er
 		return "", flags.ErrNotMember
 	}
 	return "", fmt.Errorf("ask identity about membership: status %d", res.StatusCode())
+}
+
+// CheckOperator returns an *operator.Denied, with identity's own reason,
+// unless the caller runs the deployment.
+func (c *Client) CheckOperator(ctx context.Context) error {
+	res, err := c.api.CheckOperatorWithResponse(ctx)
+	if err != nil {
+		return fmt.Errorf("ask identity about operators: %w", err)
+	}
+	if res.StatusCode() == http.StatusNoContent {
+		return nil
+	}
+	if p := res.ApplicationproblemJSON403; p != nil {
+		d := &operator.Denied{Code: p.Code, Title: p.Title}
+		if p.AcrValues != nil {
+			d.ACRValues = *p.AcrValues
+		}
+		return d
+	}
+	return fmt.Errorf("ask identity about operators: status %d", res.StatusCode())
 }

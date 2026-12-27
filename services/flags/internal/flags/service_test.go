@@ -174,6 +174,9 @@ func (f *fakeStore) DeleteSDKKey(_ context.Context, p, id uuid.UUID) error {
 // members says the caller is in the organisations listed, and no others.
 type members map[uuid.UUID]bool
 
+// Operators are the handler's concern: httpapi's tests cover them.
+func (m members) CheckOperator(context.Context) error { return nil }
+
 func (m members) Role(_ context.Context, org uuid.UUID) (string, error) {
 	if m[org] {
 		return "owner", nil
@@ -440,7 +443,7 @@ func TestStoreErrors(t *testing.T) {
 }
 
 // Membership errors other than "not a member" aren't hidden.
-type brokenMembers struct{}
+type brokenMembers struct{ members }
 
 func (brokenMembers) Role(context.Context, uuid.UUID) (string, error) {
 	return "", errors.New("identity unavailable")

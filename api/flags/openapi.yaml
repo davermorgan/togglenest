@@ -40,6 +40,8 @@ tags:
     description: A project's flags, managed by members of its organisation.
   - name: sdk-keys
     description: The keys OpenFeature SDKs evaluate flags with, one environment each.
+  - name: operator
+    description: For the people who run the deployment, in the admin console (ADR 0029). They look, and change nothing.
   - name: ofrep
     description: OpenFeature Remote Evaluation Protocol, authenticated by SDK key.
 paths:
@@ -298,6 +300,78 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /operator/projects:
+    get:
+      operationId: listAnyProjects
+      tags: [operator]
+      summary: Any organisation's projects (operators only)
+      parameters:
+        - name: organisationId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of projects
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/projects/{projectId}/flags:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: listAnyFlags
+      tags: [operator]
+      summary: Any project's flags, without their values or rules (operators only)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of flags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlagSummaryList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /operator/projects/{projectId}/sdk-keys:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: listAnySdkKeys
+      tags: [operator]
+      summary: Any project's SDK keys, without their secrets (operators only)
+      responses:
+        "200":
+          description: The keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SdkKeyList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /ofrep/v1/evaluate/flags/{key}:
     post:
       operationId: evaluateFlag
@@ -434,6 +508,15 @@ components:
             $ref: "#/components/schemas/Problem"
     ValidationFailed:
       description: "The request isn't valid (`validation_failed`), with an entry in `errors` for each field."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotOperator:
+      description: |
+        `not_operator`: only the deployment's operators can do this.
+        `step_up_required`: the caller is one, but has to sign in more
+        strongly. `acrValues` says what to ask the identity provider for.
       content:
         application/problem+json:
           schema:
@@ -710,6 +793,35 @@ components:
         nextCursor:
           type: string
           nullable: true
+    FlagSummary:
+      type: object
+      required: [key, name, type, enabledIn, updatedAt]
+      properties:
+        key:
+          $ref: "#/components/schemas/FlagKey"
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/FlagType"
+        enabledIn:
+          type: array
+          description: The environments it's on in.
+          items:
+            $ref: "#/components/schemas/EnvironmentKey"
+        updatedAt:
+          type: string
+          format: date-time
+    FlagSummaryList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FlagSummary"
+        nextCursor:
+          type: string
+          nullable: true
     NewSdkKey:
       type: object
       required: [environment, name]
@@ -857,6 +969,9 @@ components:
           type: string
         code:
           type: string
+        acrValues:
+          type: string
+          description: With `step_up_required`, the `acr_values` to sign in with, separated by spaces.
         errors:
           type: array
           items:

@@ -20,6 +20,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("people in an organisation", () => {
+  it("says when an operator made someone an owner", async () => {
+    const api = new FakeApi().joined();
+    api.members.push({ ...member("b", "Alex", "owner"), madeOwnerByOperatorAt: "2026-12-27T10:00:00Z" });
+    server.use(...api.handlers());
+    renderApp(`/organisations/${orgId}/people`);
+    expect(await screen.findByText(/made an owner by Togglenest's operators on 27\/12\/2026/)).toBeInTheDocument();
+  });
+
   it("lets an owner invite someone, and withdraw it", async () => {
     renderApp(`/organisations/${orgId}`);
     await userEvent.click(await screen.findByRole("link", { name: "People" }));

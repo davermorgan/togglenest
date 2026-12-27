@@ -133,9 +133,9 @@ func (s *Store) changeMember(ctx context.Context, organisationID uuid.UUID, memb
 func (s *Store) ChangeRole(ctx context.Context, organisationID uuid.UUID, memberID string, role accounts.Role) (accounts.OrganisationMember, error) {
 	var changed membershipDoc
 	err := s.changeMember(ctx, organisationID, memberID, role == accounts.Owner, func(ctx context.Context, d *membershipDoc) error {
-		d.Role = string(role)
+		d.Role, d.OperatorMadeOwnerAt = string(role), nil
 		changed = *d
-		_, err := s.memberships.UpdateOne(ctx, bson.M{"_id": d.ID}, bson.M{"$set": bson.M{"role": d.Role}})
+		_, err := s.memberships.UpdateOne(ctx, bson.M{"_id": d.ID}, bson.M{"$set": bson.M{"role": d.Role}, "$unset": bson.M{"operatorMadeOwnerAt": ""}})
 		return err
 	})
 	if err != nil {

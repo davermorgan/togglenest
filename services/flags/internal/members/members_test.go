@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/davermorgan/togglenest/libs/go/onbehalf"
+	"github.com/davermorgan/togglenest/libs/go/operator"
 	"github.com/davermorgan/togglenest/services/flags/internal/flags"
 	"github.com/davermorgan/togglenest/services/flags/internal/members"
 )
@@ -60,5 +61,46 @@ func TestRole(t *testing.T) {
 	identity.Close()
 	if _, err := c.Role(ctx, org); err == nil {
 		t.Fatal("identity down: no error")
+	}
+}
+
+func TestCheckOperator(t *testing.T) {
+	status, body := http.StatusNoContent, ""
+	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/identity/operator" || r.Header.Get("Authorization") != "Bearer ops-token" {
+			w.WriteHeader(http.StatusTeapot)
+			return
+		}
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	defer identity.Close()
+	c, err := members.New(identity.URL + "/api/identity")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := onbehalf.WithAuthorization(context.Background(), "Bearer ops-token")
+	if err := c.CheckOperator(ctx); err != nil {
+		t.Errorf("an operator: %v", err)
+	}
+	var denied *operator.Denied
+	status, body = http.StatusForbidden, `{"type":"/problems/not-operator","title":"No","status":403,"code":"not_operator"}`
+	if err := c.CheckOperator(ctx); !errors.As(err, &denied) || *denied != (operator.Denied{Code: "not_operator", Title: "No"}) {
+		t.Errorf("anyone else: %v", err)
+	}
+	body = `{"type":"/problems/step-up-required","title":"Again","status":403,"code":"step_up_required","acrValues":"mfa"}`
+	if err := c.CheckOperator(ctx); !errors.As(err, &denied) || denied.Code != "step_up_required" || denied.ACRValues != "mfa" {
+		t.Errorf("signed in weakly: %v", err)
+	}
+	// Anything but a clear yes isn't one.
+	for _, status = range []int{http.StatusOK, http.StatusUnauthorized, http.StatusInternalServerError} {
+		if err := c.CheckOperator(ctx); err == nil || errors.As(err, &denied) {
+			t.Errorf("status %d: %v", status, err)
+		}
+	}
+	identity.Close()
+	if err := c.CheckOperator(ctx); err == nil {
+		t.Error("identity down: no error")
 	}
 }
