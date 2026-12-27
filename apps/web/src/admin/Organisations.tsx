@@ -242,7 +242,8 @@ function Inside({ project }: { project: Project }) {
             <li key={k.id} className="py-2 text-sm">
               {k.name}
               <span className="block text-ink-soft">
-                {envName(k.environment)} · <span className="font-mono">{k.hint}…</span> · made {day(k.createdAt)}
+                {envName(k.environment)} · <span className="font-mono">{k.hint}…</span> · made {day(k.createdAt)} ·{" "}
+                {k.lastUsedAt ? `last used ${day(k.lastUsedAt)}` : "never used"}
                 {k.revoked && ` · revoked ${day(k.revoked.at)}`}
               </span>
             </li>

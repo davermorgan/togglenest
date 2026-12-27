@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { Account, FoundAccountDetail, FoundOrganisationDetail, InviteCode, Member, OperatorAction, Role, TeamInvite } from "../api/generated/identity";
-import type { CreatedSdkKey, Flag, FlagChange, NewFlag, Project, SdkKey } from "../api/generated/flags";
+import type { EvaluationCount, CreatedSdkKey, Flag, FlagChange, NewFlag, Project, SdkKey } from "../api/generated/flags";
 
 // An in-memory identity and flags API, enough for the web app's tests: it
 // checks what the real services check where a test depends on it.
@@ -36,6 +36,8 @@ export class FakeApi {
   /** Everyone and every organisation, as operators find them. */
   everyone: FoundAccountDetail[] = [];
   everywhere: FoundOrganisationDetail[] = [];
+  /** How often apps ask for flags. */
+  counts: EvaluationCount[] = [];
   /** Whether removing something can't be finished. */
   flagsDown = false;
   /** The organisations of those who joined with an invite code. */
@@ -314,7 +316,20 @@ export class FakeApi {
       http.get("*/api/flags/operator/usage", ({ request }) => {
         const n = new URL(request.url).searchParams.getAll("organisationId").length;
         if (n > 100) return problem(400, "validation_failed");
-        return HttpResponse.json({ withProject: n, withSdkKey: 1 });
+        return HttpResponse.json({ withProject: n, withSdkKey: 1, evaluating: 1 });
+      }),
+      http.get("*/api/flags/operator/evaluations", ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        const days = Number(query.get("days") ?? 7);
+        return HttpResponse.json({
+          from: days === 7 ? "2026-12-21" : "2026-11-28",
+          to: "2026-12-27",
+          items: this.counts.map(({ project, ...c }) => ({
+            ...c,
+            ...(query.get("by") === "project" && { project }),
+            days: [...Array<number>(days - 1).fill(0), c.requests],
+          })),
+        });
       }),
 
       http.get("*/api/flags/projects", ({ request }) => {

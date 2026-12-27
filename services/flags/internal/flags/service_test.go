@@ -18,11 +18,13 @@ import (
 // fakeStore is an in-memory flags.Store with the same rules as the MongoDB
 // one, whose integration tests are in package httpapi. Paging isn't faked.
 type fakeStore struct {
-	mu       sync.Mutex
-	projects map[uuid.UUID]flags.Project
-	flags    map[string]flags.Flag // projectID/key
-	keys     map[uuid.UUID]flags.SDKKey
-	fail     error
+	saved      []flags.KeyCount
+	countsFail error
+	mu         sync.Mutex
+	projects   map[uuid.UUID]flags.Project
+	flags      map[string]flags.Flag // projectID/key
+	keys       map[uuid.UUID]flags.SDKKey
+	fail       error
 }
 
 func newFakeStore() *fakeStore {
@@ -500,4 +502,16 @@ func (f *fakeStore) Actions(context.Context, int, string) (flags.Page[flags.Acti
 
 func (f *fakeStore) RemoveOrganisation(context.Context, uuid.UUID, flags.Action) (bool, error) {
 	return false, nil
+}
+
+func (f *fakeStore) AddCounts(_ context.Context, counts []flags.KeyCount) error {
+	if f.countsFail != nil {
+		return f.countsFail
+	}
+	f.saved = append(f.saved, counts...)
+	return nil
+}
+
+func (f *fakeStore) EvaluationCounts(context.Context, bool, time.Time, int) ([]flags.EvaluationCount, error) {
+	return nil, nil
 }

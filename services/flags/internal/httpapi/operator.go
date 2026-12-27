@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
@@ -83,7 +85,33 @@ func (s *server) GetUsage(ctx context.Context, req api.GetUsageRequestObject) (a
 	if err != nil {
 		return nil, err
 	}
-	return api.GetUsage200JSONResponse{WithProject: u.WithProject, WithSdkKey: u.WithSDKKey}, nil
+	return api.GetUsage200JSONResponse{WithProject: u.WithProject, WithSdkKey: u.WithSDKKey, Evaluating: u.Evaluating}, nil
+}
+
+func (s *server) CountEvaluations(ctx context.Context, req api.CountEvaluationsRequestObject) (api.CountEvaluationsResponseObject, error) {
+	days := 7
+	if req.Params.Days != nil {
+		days = *req.Params.Days
+	}
+	from, to, counts, err := s.svc.EvaluationCounts(ctx, req.Params.By == api.CountEvaluationsParamsByProject, days)
+	if err != nil {
+		return nil, err
+	}
+	out := api.CountEvaluations200JSONResponse{From: openapi_types.Date{Time: from}, To: openapi_types.Date{Time: to}, Items: make([]api.EvaluationCount, 0, len(counts))}
+	for _, c := range counts {
+		item := api.EvaluationCount{
+			OrganisationId: c.OrganisationID, Requests: c.Single + c.Bulk, Single: c.Single, Bulk: c.Bulk,
+			Unchanged: c.Unchanged, Previous: c.Previous, Days: c.Days,
+		}
+		if c.Project != nil {
+			item.Project = &struct {
+				Id   uuid.UUID `json:"id"`
+				Name string    `json:"name"`
+			}{c.Project.ID, c.Project.Name}
+		}
+		out.Items = append(out.Items, item)
+	}
+	return out, nil
 }
 
 // FindSdkKey never logs the secret, nor says anything of it in an error.

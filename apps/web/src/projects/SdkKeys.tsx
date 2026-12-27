@@ -64,7 +64,8 @@ export function SdkKeys({ project }: { project: Project }) {
               <div>
                 <span className="font-medium">{k.name}</span>
                 <span className="block text-sm text-ink-soft">
-                  {envName(k.environment)} · <span className="font-mono">{k.hint}…</span>
+                  {envName(k.environment)} · <span className="font-mono">{k.hint}…</span> ·{" "}
+                  {k.lastUsedAt ? `last used ${new Date(k.lastUsedAt).toLocaleDateString("en-GB")}` : "never used"}
                 </span>
                 {k.revoked && (
                   <span className="block text-sm text-red-700">

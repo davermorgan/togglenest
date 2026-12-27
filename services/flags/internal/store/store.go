@@ -1,12 +1,15 @@
 // Package store keeps projects, flags and SDK keys in MongoDB (ADR 0003).
 //
-// Three collections:
+// Five collections:
 //
 //   - projects: one per project, with its environments.
 //   - flags: one per flag, keyed by project and flag key. Variants are kept
 //     as JSON text, so any value comes back exactly as it was sent, whole
 //     numbers and all.
 //   - sdkKeys: one per key, with the SHA-256 of its secret, never the secret.
+//   - operatorActions: what operators did (ADR 0029).
+//   - evaluationCounts: one per SDK key and day, with how many requests it
+//     made (ADR 0031).
 package store
 
 import (
@@ -35,6 +38,7 @@ type Store struct {
 	flags    *mongo.Collection
 	keys     *mongo.Collection
 	actions  *mongo.Collection
+	counts   *mongo.Collection
 	client   *mongo.Client
 }
 
@@ -45,7 +49,7 @@ func New(client *mongo.Client, db string) *Store {
 	d := client.Database(db)
 	return &Store{
 		projects: d.Collection("projects"), flags: d.Collection("flags"), keys: d.Collection("sdkKeys"),
-		actions: d.Collection("operatorActions"), client: client,
+		actions: d.Collection("operatorActions"), counts: d.Collection("evaluationCounts"), client: client,
 	}
 }
 
@@ -72,6 +76,12 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		Keys: bson.D{{Key: "at", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(int32(flags.ActionsKeptFor.Seconds())),
 	}); err != nil {
 		return fmt.Errorf("operator actions index: %w", err)
+	}
+	if _, err := s.counts.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "day", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(int32(flags.CountsKeptFor.Seconds()))},
+		{Keys: bson.D{{Key: "projectId", Value: 1}, {Key: "day", Value: 1}}, Options: options.Index().SetName("project_day")},
+	}); err != nil {
+		return fmt.Errorf("evaluation counts indexes: %w", err)
 	}
 	return nil
 }
@@ -131,13 +141,14 @@ type flagDoc struct {
 }
 
 type keyDoc struct {
-	ID          string    `bson:"_id"`
-	ProjectID   string    `bson:"projectId"`
-	Environment string    `bson:"environment"`
-	Name        string    `bson:"name"`
-	Hint        string    `bson:"hint"`
-	Hash        string    `bson:"hash"`
-	CreatedAt   time.Time `bson:"createdAt"`
+	ID          string     `bson:"_id"`
+	ProjectID   string     `bson:"projectId"`
+	Environment string     `bson:"environment"`
+	Name        string     `bson:"name"`
+	Hint        string     `bson:"hint"`
+	Hash        string     `bson:"hash"`
+	CreatedAt   time.Time  `bson:"createdAt"`
+	LastUsedAt  *time.Time `bson:"lastUsedAt,omitempty"`
 	// Set together, when an operator revokes it. Its hash is changed too, so
 	// that nothing that looks keys up by their hash can miss it.
 	RevokedAt     *time.Time `bson:"revokedAt,omitempty"`
@@ -441,7 +452,7 @@ func toKey(d keyDoc) (flags.SDKKey, error) {
 	if err != nil {
 		return flags.SDKKey{}, fmt.Errorf("SDK key %s's project ID: %w", d.ID, err)
 	}
-	k := flags.SDKKey{ID: id, ProjectID: project, Environment: d.Environment, Name: d.Name, Hint: d.Hint, Hash: d.Hash, CreatedAt: d.CreatedAt}
+	k := flags.SDKKey{ID: id, ProjectID: project, Environment: d.Environment, Name: d.Name, Hint: d.Hint, Hash: d.Hash, CreatedAt: d.CreatedAt, LastUsedAt: d.LastUsedAt}
 	if d.RevokedAt != nil {
 		k.Revoked = &flags.Revocation{At: *d.RevokedAt, Reason: d.RevokedReason}
 	}
@@ -502,7 +513,7 @@ func (s *Store) Usage(ctx context.Context, organisationIDs []uuid.UUID) (flags.U
 	}
 	projectIDs := make([]string, len(projects))
 	organisationOf := make(map[string]string, len(projects))
-	withProject, withKey := map[string]bool{}, map[string]bool{}
+	withProject, withKey, evaluating := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for i, p := range projects {
 		projectIDs[i], organisationOf[p.ID] = p.ID, p.OrganisationID
 		withProject[p.OrganisationID] = true
@@ -514,7 +525,15 @@ func (s *Store) Usage(ctx context.Context, organisationIDs []uuid.UUID) (flags.U
 	for _, id := range keyed {
 		withKey[organisationOf[id]] = true
 	}
-	return flags.Usage{WithProject: len(withProject), WithSDKKey: len(withKey)}, nil
+	// From the counts, as a key that was used may be gone.
+	var counted []string
+	if err := s.counts.Distinct(ctx, "projectId", bson.M{"projectId": bson.M{"$in": projectIDs}}).Decode(&counted); err != nil {
+		return flags.Usage{}, err
+	}
+	for _, id := range counted {
+		evaluating[organisationOf[id]] = true
+	}
+	return flags.Usage{WithProject: len(withProject), WithSDKKey: len(withKey), Evaluating: len(evaluating)}, nil
 }
 
 func (s *Store) DeleteSDKKey(ctx context.Context, projectID, id uuid.UUID) error {

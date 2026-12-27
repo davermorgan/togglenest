@@ -86,7 +86,15 @@ func run() error {
 
 	if lambdahttp.OnLambda() {
 		log.Info("starting on Lambda", "database", cfg.MongoDatabase, "identity", cfg.IdentityURL)
-		lambda.StartWithOptions(telemetry.FlushAfter(tel, lambdahttp.Handler(handler)), lambda.WithContext(ctx))
+		lambda.StartWithOptions(telemetry.FlushAfter(tel, lambdahttp.Handler(handler)), lambda.WithContext(ctx),
+			// A last chance to save counts (ADR 0031): Lambda allows half a second.
+			lambda.WithEnableSIGTERM(func() {
+				saving, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
+				defer cancel()
+				if err := svc.SaveCounts(saving); err != nil {
+					log.Warn("couldn't save the last evaluation counts", "error", err)
+				}
+			}))
 		return nil
 	}
 
@@ -97,6 +105,20 @@ func run() error {
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 	}
+	// Requests save the counts when they're due, but there may not be another
+	// for a while.
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(flags.SaveEvery):
+				if err := svc.SaveCounts(ctx); err != nil {
+					log.Warn("couldn't save evaluation counts; will try again", "error", err)
+				}
+			}
+		}
+	}()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
 	log.Info("listening", "port", cfg.Port, "database", cfg.MongoDatabase, "identity", cfg.IdentityURL)
@@ -111,6 +133,9 @@ func run() error {
 	defer cancel()
 	if err := srv.Shutdown(shutdown); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	if err := svc.SaveCounts(shutdown); err != nil {
+		return fmt.Errorf("save evaluation counts: %w", err)
 	}
 	return nil
 }

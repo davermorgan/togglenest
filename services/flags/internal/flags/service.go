@@ -22,6 +22,7 @@ type Service struct {
 	store   Store
 	members Members
 	now     func() time.Time
+	counter counter
 }
 
 func NewService(store Store, members Members) *Service {

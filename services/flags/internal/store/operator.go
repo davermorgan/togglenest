@@ -97,6 +97,9 @@ func (s *Store) RemoveOrganisation(ctx context.Context, id uuid.UUID, a flags.Ac
 		if _, err := s.flags.DeleteMany(ctx, theirs); err != nil {
 			return err
 		}
+		if _, err := s.counts.DeleteMany(ctx, theirs); err != nil {
+			return err
+		}
 		if _, err := s.projects.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": projects}}); err != nil {
 			return err
 		}

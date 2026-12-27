@@ -66,6 +66,7 @@ function FoundKey({ found: { key, project } }: { found: FoundSdkKey }) {
       </Link>,
     ],
     ["Made", day(key.createdAt)],
+    ["Last used", key.lastUsedAt ? day(key.lastUsedAt) : "Never"],
   ] as const;
   return (
     <section aria-label="The key" className="flex flex-col gap-4 rounded-lg border border-line bg-white p-4">

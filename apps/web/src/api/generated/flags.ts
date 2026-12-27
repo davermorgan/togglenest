@@ -278,6 +278,42 @@ export interface Usage {
   withProject: number;
   /** How many have an SDK key in one of them. */
   withSdkKey: number;
+  /** How many have an app that has asked for its flags, in the last 400 days. */
+  evaluating: number;
+}
+
+/**
+ * Set when counting by project.
+ */
+export type EvaluationCountProject = {
+  id: string;
+  name: string;
+};
+
+export interface EvaluationCount {
+  organisationId: string;
+  /** Set when counting by project. */
+  project?: EvaluationCountProject;
+  /** Requests with a working SDK key, of either kind. */
+  requests: number;
+  /** Requests for one flag. */
+  single: number;
+  /** Requests for all a project's flags. */
+  bulk: number;
+  /** The bulk ones answered 304, as nothing had changed. */
+  unchanged: number;
+  /** Requests in the same number of days before. */
+  previous: number;
+  /** Requests on each day, oldest first. */
+  days: number[];
+}
+
+export interface EvaluationCounts {
+  /** The first day counted, in UTC. */
+  from: string;
+  /** The last day counted, today, so far. */
+  to: string;
+  items: EvaluationCount[];
 }
 
 export interface FlagSummary {
@@ -321,6 +357,11 @@ export interface SdkKey {
   /** The secret's first characters, to tell keys apart. */
   hint: string;
   createdAt: string;
+  /**
+     * When an app last asked for flags with it, give or take a minute.
+     * Missing if none has.
+     */
+  lastUsedAt?: string;
   /**
      * Set if the people who run this deployment stopped it from
      * working. A key its own members revoke is deleted instead.
@@ -620,6 +661,24 @@ export type GetUsageParams = {
    */
   organisationId: string[];
 };
+
+export type CountEvaluationsParams = {
+  by: CountEvaluationsBy;
+  /**
+   * How many days to count, up to today.
+   * @minimum 1
+   * @maximum 90
+   */
+  days?: number;
+};
+
+export type CountEvaluationsBy = typeof CountEvaluationsBy[keyof typeof CountEvaluationsBy];
+
+
+export const CountEvaluationsBy = {
+  organisation: 'organisation',
+  project: 'project',
+} as const;
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -2474,6 +2533,119 @@ export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError
   const queryOptions = getGetUsageQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsage>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Up to 20, the most requests first. Counts are saved every 30 seconds
+ * or so, and kept for 400 days (ADR 0031).
+ * @summary The organisations or projects whose apps ask for flags most (operators only)
+ */
+export const countEvaluations = (
+    params: CountEvaluationsParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<EvaluationCounts>(
+      {url: `/api/flags/operator/evaluations`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getCountEvaluationsQueryKey = (params?: CountEvaluationsParams,) => {
+    const queryKey = [
+    `/api/flags/operator/evaluations`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof countEvaluations>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getCountEvaluationsQueryOptions = <TData = Awaited<ReturnType<typeof countEvaluations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params: CountEvaluationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof countEvaluations>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCountEvaluationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof countEvaluations>>> = ({ signal }) => countEvaluations(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof countEvaluations>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof countEvaluations>>, TError> }
+}
+
+export type CountEvaluationsQueryResult = NonNullable<Awaited<ReturnType<typeof countEvaluations>>>
+export type CountEvaluationsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/**
+ * Up to 20, the most requests first. Counts are saved every 30 seconds
+ * or so, and kept for 400 days (ADR 0031).
+ * @summary The organisations or projects whose apps ask for flags most (operators only)
+ */
+export function useCountEvaluations<TData = Awaited<ReturnType<typeof countEvaluations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: CountEvaluationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof countEvaluations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof countEvaluations>>,
+          TError,
+          Awaited<ReturnType<typeof countEvaluations>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof countEvaluations>>, TError> }
+/**
+ * Up to 20, the most requests first. Counts are saved every 30 seconds
+ * or so, and kept for 400 days (ADR 0031).
+ * @summary The organisations or projects whose apps ask for flags most (operators only)
+ */
+export function useCountEvaluations<TData = Awaited<ReturnType<typeof countEvaluations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: CountEvaluationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof countEvaluations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof countEvaluations>>,
+          TError,
+          Awaited<ReturnType<typeof countEvaluations>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof countEvaluations>>, TError> }
+/**
+ * Up to 20, the most requests first. Counts are saved every 30 seconds
+ * or so, and kept for 400 days (ADR 0031).
+ * @summary The organisations or projects whose apps ask for flags most (operators only)
+ */
+export function useCountEvaluations<TData = Awaited<ReturnType<typeof countEvaluations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: CountEvaluationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof countEvaluations>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof countEvaluations>>, TError> }
+/**
+ * Up to 20, the most requests first. Counts are saved every 30 seconds
+ * or so, and kept for 400 days (ADR 0031).
+ * @summary The organisations or projects whose apps ask for flags most (operators only)
+ */
+export function useCountEvaluations<TData = Awaited<ReturnType<typeof countEvaluations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: CountEvaluationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof countEvaluations>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof countEvaluations>>, TError> } {
+
+  const queryOptions = getCountEvaluationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof countEvaluations>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
