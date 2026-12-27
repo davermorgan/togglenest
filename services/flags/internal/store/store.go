@@ -1,6 +1,6 @@
 // Package store keeps projects, flags and SDK keys in MongoDB (ADR 0003).
 //
-// Five collections:
+// Six collections:
 //
 //   - projects: one per project, with its environments.
 //   - flags: one per flag, keyed by project and flag key. Variants are kept
@@ -10,6 +10,7 @@
 //   - operatorActions: what operators did (ADR 0029).
 //   - evaluationCounts: one per SDK key and day, with how many requests it
 //     made (ADR 0031).
+//   - limits: one per organisation that has limits of its own (ADR 0032).
 package store
 
 import (
@@ -39,6 +40,7 @@ type Store struct {
 	keys     *mongo.Collection
 	actions  *mongo.Collection
 	counts   *mongo.Collection
+	limits   *mongo.Collection
 	client   *mongo.Client
 }
 
@@ -49,7 +51,7 @@ func New(client *mongo.Client, db string) *Store {
 	d := client.Database(db)
 	return &Store{
 		projects: d.Collection("projects"), flags: d.Collection("flags"), keys: d.Collection("sdkKeys"),
-		actions: d.Collection("operatorActions"), counts: d.Collection("evaluationCounts"), client: client,
+		actions: d.Collection("operatorActions"), counts: d.Collection("evaluationCounts"), limits: d.Collection("limits"), client: client,
 	}
 }
 

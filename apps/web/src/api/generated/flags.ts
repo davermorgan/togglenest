@@ -273,6 +273,52 @@ export interface Reason {
   reason: string;
 }
 
+/**
+ * The most an organisation can have. One that's missing isn't limited.
+ */
+export interface Limits {
+  /**
+     * Projects in the organisation.
+     * @minimum 1
+     * @maximum 1000000
+     */
+  projects?: number;
+  /**
+     * Flags in each project.
+     * @minimum 1
+     * @maximum 1000
+     */
+  flags?: number;
+  /**
+     * SDK keys in each project.
+     * @minimum 1
+     * @maximum 1000000
+     */
+  sdkKeys?: number;
+  /**
+     * Evaluation requests with each SDK key, on average, to each running copy of the service.
+     * @minimum 1
+     * @maximum 1000000
+     */
+  requestsPerSecond?: number;
+}
+
+export interface OrganisationLimits {
+  defaults: Limits;
+  own: Limits;
+}
+
+export interface LimitsChange {
+  own: Limits;
+  /**
+     * Kept in the record of what operators did.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
+}
+
 export interface Usage {
   /** How many organisations have a project. */
   withProject: number;
@@ -302,6 +348,8 @@ export interface EvaluationCount {
   bulk: number;
   /** The bulk ones answered 304, as nothing had changed. */
   unchanged: number;
+  /** Requests refused for being over the rate, which `requests` leaves out. */
+  refused: number;
   /** Requests in the same number of days before. */
   previous: number;
   /** Requests on each day, oldest first. */
@@ -544,6 +592,16 @@ export interface Problem {
   acrValues?: string;
   errors?: ProblemErrorsItem[];
 }
+
+/**
+ * It would be more than the organisation can have (`limit_reached`). The title says what the limit is.
+ */
+export type LimitReachedResponse = Problem;
+
+/**
+ * The SDK key is over its rate. SDKs wait, and use what they last had or the defaults in their code.
+ */
+export type TooManyRequestsResponse = void;
 
 /**
  * `account_suspended`: the people who run this deployment have stopped
@@ -812,7 +870,7 @@ export const createProject = (
 
 export const getCreateProjectMutationKey = () => ['createProject'] as const;
 
-export const getCreateProjectMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotMemberResponse,
+export const getCreateProjectMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotMemberResponse | LimitReachedResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext> => {
 
@@ -841,11 +899,11 @@ const {mutation: mutationOptions} = options ?
 
     export type CreateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createProject>>>
     export type CreateProjectMutationBody = NewProject
-    export type CreateProjectMutationError = ValidationFailedResponse | UnauthorizedResponse | NotMemberResponse
+    export type CreateProjectMutationError = ValidationFailedResponse | UnauthorizedResponse | NotMemberResponse | LimitReachedResponse
     export type CreateProjectMutationVariables = {data: NewProject}
 
     /** @summary Make a project, with the environments development and production */
-export const useCreateProject = <TError = ValidationFailedResponse | UnauthorizedResponse | NotMemberResponse,
+export const useCreateProject = <TError = ValidationFailedResponse | UnauthorizedResponse | NotMemberResponse | LimitReachedResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createProject>>,
@@ -1479,7 +1537,7 @@ export const createSdkKey = (
 
 export const getCreateSdkKeyMutationKey = () => ['createSdkKey'] as const;
 
-export const getCreateSdkKeyMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse,
+export const getCreateSdkKeyMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | LimitReachedResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSdkKey>>, TError,CreateSdkKeyMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createSdkKey>>, TError,CreateSdkKeyMutationVariables, TContext> => {
 
@@ -1508,14 +1566,14 @@ const {mutation: mutationOptions} = options ?
 
     export type CreateSdkKeyMutationResult = NonNullable<Awaited<ReturnType<typeof createSdkKey>>>
     export type CreateSdkKeyMutationBody = NewSdkKey
-    export type CreateSdkKeyMutationError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse
+    export type CreateSdkKeyMutationError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | LimitReachedResponse
     export type CreateSdkKeyMutationVariables = {projectId: string;data: NewSdkKey}
 
     /**
  * The answer is the only time the key's secret is shown. Only its hash is kept.
  * @summary Make an SDK key for one of the project's environments
  */
-export const useCreateSdkKey = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse,
+export const useCreateSdkKey = <TError = ValidationFailedResponse | UnauthorizedResponse | StoppedResponse | NotFoundResponse | LimitReachedResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSdkKey>>, TError,CreateSdkKeyMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createSdkKey>>,
@@ -2449,6 +2507,173 @@ export const useRemoveOrganisation = <TError = ValidationFailedResponse | Unauth
     }
 
 /**
+ * @summary An organisation's limits (operators only)
+ */
+export const getLimits = (
+    organisationId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<OrganisationLimits>(
+      {url: `/api/flags/operator/organisations/${organisationId}/limits`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getGetLimitsQueryKey = (organisationId: string,) => {
+    const queryKey = [
+    `/api/flags/operator/organisations/${organisationId}/limits`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getLimits>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getGetLimitsQueryOptions = <TData = Awaited<ReturnType<typeof getLimits>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLimits>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLimitsQueryKey(organisationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLimits>>> = ({ signal }) => getLimits(organisationId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: organisationId !== null && organisationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLimits>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLimits>>, TError> }
+}
+
+export type GetLimitsQueryResult = NonNullable<Awaited<ReturnType<typeof getLimits>>>
+export type GetLimitsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary An organisation's limits (operators only) */
+export function useGetLimits<TData = Awaited<ReturnType<typeof getLimits>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ organisationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLimits>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLimits>>,
+          TError,
+          Awaited<ReturnType<typeof getLimits>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLimits>>, TError> }
+/** @summary An organisation's limits (operators only) */
+export function useGetLimits<TData = Awaited<ReturnType<typeof getLimits>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLimits>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLimits>>,
+          TError,
+          Awaited<ReturnType<typeof getLimits>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLimits>>, TError> }
+/** @summary An organisation's limits (operators only) */
+export function useGetLimits<TData = Awaited<ReturnType<typeof getLimits>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLimits>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLimits>>, TError> }
+/** @summary An organisation's limits (operators only) */
+export function useGetLimits<TData = Awaited<ReturnType<typeof getLimits>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLimits>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLimits>>, TError> } {
+
+  const queryOptions = getGetLimitsQueryOptions(organisationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLimits>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Those left out go back to the deployment's (ADR 0032). What it has
+ * already is kept, even if it's over.
+ * @summary Give an organisation limits of its own (operators only)
+ */
+export const setLimits = (
+    organisationId: string,
+    limitsChange: LimitsChange,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<OrganisationLimits>(
+      {url: `/api/flags/operator/organisations/${organisationId}/limits`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: limitsChange, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getSetLimitsMutationKey = () => ['setLimits'] as const;
+
+export const getSetLimitsMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLimits>>, TError,SetLimitsMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof setLimits>>, TError,SetLimitsMutationVariables, TContext> => {
+
+const mutationKey = getSetLimitsMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLimits>>, SetLimitsMutationVariables> = (props) => {
+          const {organisationId,data} = props ?? {};
+
+          return  setLimits(organisationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetLimitsMutationResult = NonNullable<Awaited<ReturnType<typeof setLimits>>>
+    export type SetLimitsMutationBody = LimitsChange
+    export type SetLimitsMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+    export type SetLimitsMutationVariables = {organisationId: string;data: LimitsChange}
+
+    /**
+ * Those left out go back to the deployment's (ADR 0032). What it has
+ * already is kept, even if it's over.
+ * @summary Give an organisation limits of its own (operators only)
+ */
+export const useSetLimits = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLimits>>, TError,SetLimitsMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setLimits>>,
+        TError,
+        SetLimitsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetLimitsMutationOptions(options), queryClient);
+    }
+
+/**
  * @summary How many of these organisations have made something (operators only)
  */
 export const getUsage = (
@@ -2679,7 +2904,7 @@ export const evaluateFlag = (
 
 export const getEvaluateFlagMutationKey = () => ['evaluateFlag'] as const;
 
-export const getEvaluateFlagMutationOptions = <TError = EvaluationFailure | void,
+export const getEvaluateFlagMutationOptions = <TError = EvaluationFailure | void | TooManyRequestsResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof evaluateFlag>>, TError,EvaluateFlagMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof evaluateFlag>>, TError,EvaluateFlagMutationVariables, TContext> => {
 
@@ -2708,11 +2933,11 @@ const {mutation: mutationOptions} = options ?
 
     export type EvaluateFlagMutationResult = NonNullable<Awaited<ReturnType<typeof evaluateFlag>>>
     export type EvaluateFlagMutationBody = EvaluationRequest
-    export type EvaluateFlagMutationError = EvaluationFailure | void
+    export type EvaluateFlagMutationError = EvaluationFailure | void | TooManyRequestsResponse
     export type EvaluateFlagMutationVariables = {key: string;data: EvaluationRequest}
 
     /** @summary Evaluate one flag (OFREP, for server-side SDKs) */
-export const useEvaluateFlag = <TError = EvaluationFailure | void,
+export const useEvaluateFlag = <TError = EvaluationFailure | void | TooManyRequestsResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof evaluateFlag>>, TError,EvaluateFlagMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof evaluateFlag>>,
@@ -2745,7 +2970,7 @@ export const evaluateFlags = (
 
 export const getEvaluateFlagsMutationKey = () => ['evaluateFlags'] as const;
 
-export const getEvaluateFlagsMutationOptions = <TError = void | BulkEvaluationFailure,
+export const getEvaluateFlagsMutationOptions = <TError = void | BulkEvaluationFailure | TooManyRequestsResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof evaluateFlags>>, TError,EvaluateFlagsMutationVariables, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof evaluateFlags>>, TError,EvaluateFlagsMutationVariables, TContext> => {
 
@@ -2774,11 +2999,11 @@ const {mutation: mutationOptions} = options ?
 
     export type EvaluateFlagsMutationResult = NonNullable<Awaited<ReturnType<typeof evaluateFlags>>>
     export type EvaluateFlagsMutationBody = EvaluationRequest
-    export type EvaluateFlagsMutationError = void | BulkEvaluationFailure
+    export type EvaluateFlagsMutationError = void | BulkEvaluationFailure | TooManyRequestsResponse
     export type EvaluateFlagsMutationVariables = {data: EvaluationRequest}
 
     /** @summary Evaluate every flag in the key's project (OFREP, for client-side SDKs) */
-export const useEvaluateFlags = <TError = void | BulkEvaluationFailure,
+export const useEvaluateFlags = <TError = void | BulkEvaluationFailure | TooManyRequestsResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof evaluateFlags>>, TError,EvaluateFlagsMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof evaluateFlags>>,

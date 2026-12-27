@@ -220,6 +220,18 @@ type Store interface {
 	// EvaluationCounts lists the MostCounted organisations or projects with
 	// the most requests in the days from a day on.
 	EvaluationCounts(ctx context.Context, byProject bool, from time.Time, days int) ([]EvaluationCount, error)
+	// Limits returns an organisation's own limits, if it has any.
+	Limits(ctx context.Context, organisationID uuid.UUID) (Limits, error)
+	// ProjectLimits is Limits, for the organisation a project is in.
+	ProjectLimits(ctx context.Context, projectID uuid.UUID) (Limits, error)
+	// SetLimits replaces an organisation's own limits and saves the action,
+	// all or nothing.
+	SetLimits(ctx context.Context, organisationID uuid.UUID, own Limits, action Action) error
+	// CountProjects, CountFlags and CountSDKKeys count what there is. Keys
+	// an operator revoked aren't counted.
+	CountProjects(ctx context.Context, organisationID uuid.UUID) (int, error)
+	CountFlags(ctx context.Context, projectID uuid.UUID) (int, error)
+	CountSDKKeys(ctx context.Context, projectID uuid.UUID) (int, error)
 	// Usage counts which of the organisations have made something.
 	Usage(ctx context.Context, organisationIDs []uuid.UUID) (Usage, error)
 	// FindSDKKey is SDKKeyByHash, but finds revoked keys too.
@@ -231,7 +243,7 @@ type Store interface {
 	// ErrAlreadyRevoked.
 	RevokeSDKKey(ctx context.Context, id uuid.UUID, action Action) (SDKKey, error)
 	// RemoveOrganisation deletes an organisation's projects, their flags,
-	// SDK keys and evaluation counts, and saves the action, all or nothing. It reports
+	// SDK keys, evaluation counts and limits, and saves the action, all or nothing. It reports
 	// whether there was anything; if not, it saves nothing.
 	RemoveOrganisation(ctx context.Context, id uuid.UUID, action Action) (bool, error)
 	// Actions lists what operators did, newest first.

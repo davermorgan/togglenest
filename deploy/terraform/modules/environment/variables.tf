@@ -47,6 +47,17 @@ variable "sign_up" {
   }
 }
 
+variable "limits" {
+  description = "What each organisation can have (ADR 0032): projects, flags and SDK keys in each project, and evaluation requests a second with each SDK key, for each running copy of flags. Keep ten times that rate within the whole API's burst (modules/http-api)."
+  type = object({
+    projects            = number
+    flags               = number
+    sdk_keys            = number
+    requests_per_second = number
+  })
+  default = { projects = 10, flags = 200, sdk_keys = 10, requests_per_second = 10 }
+}
+
 variable "max_members" {
   description = "How many people an organisation can have, counting invites waiting: 1 to 100 (ADR 0028)."
   type        = number

@@ -20,7 +20,7 @@ export function Usage() {
       <h1 className="text-3xl">Usage</h1>
       <p className="max-w-prose text-ink-soft">
         How often apps ask for flags. An app asking for all its flags at once counts as one request, even when the answer
-        is that nothing has changed. Days are in UTC, and today's is so far.
+        is that nothing has changed. Those refused for coming too fast are counted apart. Days are in UTC, and today's is so far.
       </p>
       <div className="flex flex-wrap gap-x-8 gap-y-2">
         <Choice label="Count by" options={views} chosen={by} onChange={(v) => setParams({ by: v, days: String(days) })} />
@@ -44,6 +44,7 @@ export function Usage() {
                 <th className="py-2 pr-4 text-right">Requests</th>
                 <th className="py-2 pr-4 text-right">{days} days before</th>
                 <th className="py-2 pr-4 text-right">Nothing changed</th>
+                <th className="py-2 pr-4 text-right">Too fast</th>
                 <th className="py-2">Trend</th>
               </tr>
             </thead>
@@ -100,6 +101,7 @@ function Row({ count: c, from }: { count: EvaluationCount; from: string }) {
       <td className="py-2 pr-4 text-right font-semibold">{number(c.requests)}</td>
       <td className="py-2 pr-4 text-right">{number(c.previous)}</td>
       <td className="py-2 pr-4 text-right">{number(c.unchanged)}</td>
+      <td className="py-2 pr-4 text-right">{number(c.refused)}</td>
       <td className="py-2">
         <Trend days={c.days} from={from} />
       </td>

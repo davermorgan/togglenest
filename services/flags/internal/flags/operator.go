@@ -50,6 +50,9 @@ const (
 	SDKKeyRevoked ActionName = "sdk_key_revoked"
 	// OrganisationRemoved: they deleted all an organisation had here.
 	OrganisationRemoved ActionName = "organisation_removed"
+	// LimitsChanged: they gave an organisation limits of its own, or took
+	// them away.
+	LimitsChanged ActionName = "limits_changed"
 )
 
 const (

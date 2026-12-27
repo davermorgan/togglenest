@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -54,14 +55,31 @@ func sdkKeys(svc *flags.Service, log *slog.Logger, next http.Handler) http.Handl
 		ctx := telemetry.With(r.Context(),
 			ProjectID.String(key.ProjectID.String()), Environment.String(key.Environment), SDKKeyID.String(key.ID.String()))
 		ctx = context.WithValue(ctx, sdkKeyContext{}, key)
-		wait := svc.CountRequest(ctx, key, strings.TrimSuffix(r.URL.Path, "/") == OFREPPath+"v1/evaluate/flags")
+		ok, retryAfter, asked := svc.Allow(ctx, key)
+		request := flags.Requests{Single: 1}
+		switch {
+		case !ok:
+			request = flags.Requests{Refused: 1}
+		case strings.TrimSuffix(r.URL.Path, "/") == OFREPPath+"v1/evaluate/flags":
+			request = flags.Requests{Bulk: 1}
+		}
+		saved := svc.CountRequest(ctx, key, request)
 		defer func() {
-			// Not this request's problem: the counts are kept, and saved later.
-			if err := wait(); err != nil {
+			// Neither is this request's problem: both are tried again later.
+			if err := asked(); err != nil && !errors.Is(err, flags.ErrNotFound) {
+				telemetry.Error(ctx, err)
+				log.WarnContext(ctx, "couldn't get the SDK key's rate; using the last one", "error", err)
+			}
+			if err := saved(); err != nil {
 				telemetry.Error(ctx, err)
 				log.WarnContext(ctx, "couldn't save evaluation counts; will try again", "error", err)
 			}
 		}()
+		if !ok {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

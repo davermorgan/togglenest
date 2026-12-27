@@ -20,6 +20,7 @@ import (
 type fakeStore struct {
 	saved      []flags.KeyCount
 	countsFail error
+	own        flags.Limits
 	mu         sync.Mutex
 	projects   map[uuid.UUID]flags.Project
 	flags      map[string]flags.Flag // projectID/key
@@ -515,3 +516,19 @@ func (f *fakeStore) AddCounts(_ context.Context, counts []flags.KeyCount) error 
 func (f *fakeStore) EvaluationCounts(context.Context, bool, time.Time, int) ([]flags.EvaluationCount, error) {
 	return nil, nil
 }
+
+func (f *fakeStore) Limits(context.Context, uuid.UUID) (flags.Limits, error) { return f.own, nil }
+
+func (f *fakeStore) ProjectLimits(context.Context, uuid.UUID) (flags.Limits, error) {
+	return f.own, f.countsFail
+}
+
+func (f *fakeStore) SetLimits(context.Context, uuid.UUID, flags.Limits, flags.Action) error {
+	return nil
+}
+
+func (f *fakeStore) CountProjects(context.Context, uuid.UUID) (int, error) {
+	return len(f.projects), nil
+}
+func (f *fakeStore) CountFlags(context.Context, uuid.UUID) (int, error)   { return len(f.flags), nil }
+func (f *fakeStore) CountSDKKeys(context.Context, uuid.UUID) (int, error) { return len(f.keys), nil }

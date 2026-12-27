@@ -269,7 +269,7 @@ func TestCORSOnOpenPaths(t *testing.T) {
 	}
 	// The request itself goes to the service, with the headers added.
 	rec = send(g, http.MethodPost, path, "", map[string]string{"Origin": app})
-	if rec.Code != http.StatusTeapot || rec.Header().Get("Access-Control-Allow-Origin") != app || rec.Header().Get("Access-Control-Expose-Headers") != "ETag" {
+	if rec.Code != http.StatusTeapot || rec.Header().Get("Access-Control-Allow-Origin") != app || rec.Header().Get("Access-Control-Expose-Headers") != "ETag, Retry-After" {
 		t.Fatalf("request = %d %v", rec.Code, rec.Header())
 	}
 	<-got

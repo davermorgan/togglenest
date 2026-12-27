@@ -23,6 +23,8 @@ type Service struct {
 	members Members
 	now     func() time.Time
 	counter counter
+	limits  Limits
+	limiter limiter
 }
 
 func NewService(store Store, members Members) *Service {
@@ -81,6 +83,10 @@ func (s *Service) CreateProject(ctx context.Context, organisationID uuid.UUID, n
 	if err := s.memberToChange(ctx, organisationID); err != nil {
 		return Project{}, err
 	}
+	if err := s.checkLimit(ctx, organisationID, func(l Limits) int { return l.Projects }, "projects", "An organisation",
+		func() (int, error) { return s.store.CountProjects(ctx, organisationID) }); err != nil {
+		return Project{}, err
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Project{}, err
@@ -128,6 +134,10 @@ func (s *Service) CreateFlag(ctx context.Context, projectID uuid.UUID, in NewFla
 		ve.add("defaultVariant", "isn't one of the variants")
 	}
 	if err := ve.orNil(); err != nil {
+		return Flag{}, err
+	}
+	if err := s.checkLimit(ctx, p.OrganisationID, func(l Limits) int { return l.Flags }, "flags", "A project",
+		func() (int, error) { return s.store.CountFlags(ctx, projectID) }); err != nil {
 		return Flag{}, err
 	}
 	now := s.now().UTC()
@@ -378,6 +388,10 @@ func (s *Service) CreateSDKKey(ctx context.Context, projectID uuid.UUID, environ
 	}
 	if !p.HasEnvironment(environment) {
 		return SDKKey{}, "", &ValidationError{Fields: []FieldError{{Field: "environment", Message: "isn't one of the project's environments"}}}
+	}
+	if err := s.checkLimit(ctx, p.OrganisationID, func(l Limits) int { return l.SDKKeys }, "SDK keys", "A project",
+		func() (int, error) { return s.store.CountSDKKeys(ctx, projectID) }); err != nil {
+		return SDKKey{}, "", err
 	}
 	id, err := uuid.NewV7()
 	if err != nil {

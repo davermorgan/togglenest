@@ -1,6 +1,16 @@
 import { http, HttpResponse } from "msw";
 import type { Account, FoundAccountDetail, FoundOrganisationDetail, InviteCode, Member, OperatorAction, Role, TeamInvite } from "../api/generated/identity";
-import type { EvaluationCount, CreatedSdkKey, Flag, FlagChange, NewFlag, Project, SdkKey } from "../api/generated/flags";
+import type {
+  CreatedSdkKey,
+  EvaluationCount,
+  Flag,
+  FlagChange,
+  LimitsChange,
+  NewFlag,
+  OrganisationLimits,
+  Project,
+  SdkKey,
+} from "../api/generated/flags";
 
 // An in-memory identity and flags API, enough for the web app's tests: it
 // checks what the real services check where a test depends on it.
@@ -36,6 +46,8 @@ export class FakeApi {
   /** Everyone and every organisation, as operators find them. */
   everyone: FoundAccountDetail[] = [];
   everywhere: FoundOrganisationDetail[] = [];
+  /** Every organisation's limits. */
+  limits: OrganisationLimits = { defaults: { projects: 10 }, own: {} };
   /** How often apps ask for flags. */
   counts: EvaluationCount[] = [];
   /** Whether removing something can't be finished. */
@@ -317,6 +329,11 @@ export class FakeApi {
         const n = new URL(request.url).searchParams.getAll("organisationId").length;
         if (n > 100) return problem(400, "validation_failed");
         return HttpResponse.json({ withProject: n, withSdkKey: 1, evaluating: 1 });
+      }),
+      http.get("*/api/flags/operator/organisations/:org/limits", () => HttpResponse.json(this.limits)),
+      http.put("*/api/flags/operator/organisations/:org/limits", async ({ request }) => {
+        this.limits.own = ((await request.json()) as LimitsChange).own;
+        return HttpResponse.json(this.limits);
       }),
       http.get("*/api/flags/operator/evaluations", ({ request }) => {
         const query = new URL(request.url).searchParams;

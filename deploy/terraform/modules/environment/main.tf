@@ -78,6 +78,11 @@ module "flags" {
     MONGODB_DATABASE = "flags"
     # As the caller, through the API, like any client (ADR 0005).
     FLAGS_IDENTITY_URL = "${module.api.endpoint}/api/identity"
+    # Unless an operator gives an organisation its own (ADR 0032).
+    FLAGS_MAX_PROJECTS            = var.limits.projects
+    FLAGS_MAX_FLAGS               = var.limits.flags
+    FLAGS_MAX_SDK_KEYS            = var.limits.sdk_keys
+    FLAGS_MAX_REQUESTS_PER_SECOND = var.limits.requests_per_second
   }
   mongodb = {
     project_id   = module.mongodb.project_id

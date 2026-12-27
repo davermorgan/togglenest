@@ -101,7 +101,7 @@ func (s *server) CountEvaluations(ctx context.Context, req api.CountEvaluationsR
 	for _, c := range counts {
 		item := api.EvaluationCount{
 			OrganisationId: c.OrganisationID, Requests: c.Single + c.Bulk, Single: c.Single, Bulk: c.Bulk,
-			Unchanged: c.Unchanged, Previous: c.Previous, Days: c.Days,
+			Unchanged: c.Unchanged, Refused: c.Refused, Previous: c.Previous, Days: c.Days,
 		}
 		if c.Project != nil {
 			item.Project = &struct {
@@ -179,4 +179,45 @@ func (s *server) RemoveOrganisation(ctx context.Context, req api.RemoveOrganisat
 		s.log.InfoContext(ctx, "organisation's projects removed by an operator")
 	}
 	return api.RemoveOrganisation204Response{}, nil
+}
+
+func limits(l flags.Limits) api.Limits {
+	set := func(n int) *int {
+		if n == 0 {
+			return nil
+		}
+		return &n
+	}
+	return api.Limits{Projects: set(l.Projects), Flags: set(l.Flags), SdkKeys: set(l.SDKKeys), RequestsPerSecond: set(l.RequestsPerSecond)}
+}
+
+func (s *server) GetLimits(ctx context.Context, req api.GetLimitsRequestObject) (api.GetLimitsResponseObject, error) {
+	defaults, own, err := s.svc.OrganisationLimits(ctx, req.OrganisationId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetLimits200JSONResponse{Defaults: limits(defaults), Own: limits(own)}, nil
+}
+
+func (s *server) SetLimits(ctx context.Context, req api.SetLimitsRequestObject) (api.SetLimitsResponseObject, error) {
+	ctx = telemetry.With(ctx, OrganisationID.String(req.OrganisationId.String()))
+	by, _ := caller.FromContext(ctx)
+	get := func(n *int) int {
+		if n == nil {
+			return 0
+		}
+		return *n
+	}
+	l := req.Body.Own
+	own := flags.Limits{Projects: get(l.Projects), Flags: get(l.Flags), SDKKeys: get(l.SdkKeys), RequestsPerSecond: get(l.RequestsPerSecond)}
+	if err := s.svc.SetLimits(ctx, by, req.OrganisationId, own, req.Body.Reason); err != nil {
+		return nil, err
+	}
+	s.acted(ctx, flags.LimitsChanged)
+	s.log.InfoContext(ctx, "organisation's limits changed by an operator")
+	defaults, own, err := s.svc.OrganisationLimits(ctx, req.OrganisationId)
+	if err != nil {
+		return nil, err
+	}
+	return api.SetLimits200JSONResponse{Defaults: limits(defaults), Own: limits(own)}, nil
 }

@@ -68,7 +68,7 @@ func NewHandler(svc *flags.Service, log *slog.Logger) (http.Handler, error) {
 			writeProblem(w, validationFailed([]fieldError{{Field: "", Message: err.Error()}}))
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			if p, ok := suspended(err); ok {
+			if p, ok := refused(err); ok {
 				writeProblem(w, p)
 				return
 			}
