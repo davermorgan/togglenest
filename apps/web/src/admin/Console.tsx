@@ -33,8 +33,11 @@ export default function Console() {
       </nav>
       <Routes>
         <Route index element={<Home />} />
-        {sections.map(({ path, Page }) => (
-          <Route key={path} path={path} element={<Page />} />
+        {sections.map(({ path, Page, detail }) => (
+          <Route key={path} path={path}>
+            <Route index element={<Page />} />
+            {detail && <Route path={detail.path} element={<detail.Page />} />}
+          </Route>
         ))}
         <Route path="*" element={<NotFound />} />
       </Routes>

@@ -37,7 +37,7 @@ func lastOwnerResponse() api.LastOwnerApplicationProblemPlusJSONResponse {
 }
 
 func member(m accounts.OrganisationMember, caller string) api.Member {
-	return api.Member{Id: m.ID, DisplayName: m.DisplayName, Role: api.Role(m.Role), You: m.AccountID == caller, JoinedAt: m.CreatedAt}
+	return api.Member{Id: m.ID, DisplayName: m.DisplayName, Role: api.Role(m.Role), You: m.AccountID == caller, JoinedAt: m.CreatedAt, MadeOwnerByOperatorAt: m.OperatorMadeOwnerAt}
 }
 
 func teamInvite(i accounts.TeamInvite) api.TeamInvite {

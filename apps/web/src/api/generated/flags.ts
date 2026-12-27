@@ -29,18 +29,23 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useInfiniteQuery,
   useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -258,6 +263,21 @@ export interface FlagList {
   nextCursor: string | null;
 }
 
+export interface FlagSummary {
+  key: FlagKey;
+  name: string;
+  type: FlagType;
+  /** The environments it's on in. */
+  enabledIn: EnvironmentKey[];
+  updatedAt: string;
+}
+
+export interface FlagSummaryList {
+  items: FlagSummary[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
 export interface NewSdkKey {
   environment: EnvironmentKey;
   /**
@@ -389,6 +409,8 @@ export interface Problem {
   status: number;
   detail?: string;
   code: string;
+  /** With `step_up_required`, the `acr_values` to sign in with, separated by spaces. */
+  acrValues?: string;
   errors?: ProblemErrorsItem[];
 }
 
@@ -401,6 +423,13 @@ export type UnauthorizedResponse = Problem;
  * The request isn't valid (`validation_failed`), with an entry in `errors` for each field.
  */
 export type ValidationFailedResponse = Problem;
+
+/**
+ * `not_operator`: only the deployment's operators can do this.
+ * `step_up_required`: the caller is one, but has to sign in more
+ * strongly. `acrValues` says what to ask the identity provider for.
+ */
+export type NotOperatorResponse = Problem;
 
 /**
  * The caller isn't a member of the organisation (`not_member`).
@@ -434,6 +463,33 @@ export type ListProjectsParams = {
 };
 
 export type ListFlagsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /**
+   * `nextCursor` from the previous page.
+   * @maxLength 200
+   */
+  cursor?: CursorParameter;
+};
+
+export type ListAnyProjectsParams = {
+  organisationId: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /**
+   * `nextCursor` from the previous page.
+   * @maxLength 200
+   */
+  cursor?: CursorParameter;
+};
+
+export type ListAnyFlagsParams = {
   /**
    * @minimum 1
    * @maximum 100
@@ -1356,6 +1412,451 @@ export const useRevokeSdkKey = <TError = UnauthorizedResponse | NotFoundResponse
       > => {
       return useMutation(getRevokeSdkKeyMutationOptions(options), queryClient);
     }
+
+/**
+ * @summary Any organisation's projects (operators only)
+ */
+export const listAnyProjects = (
+    params: ListAnyProjectsParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<ProjectList>(
+      {url: `/api/flags/operator/projects`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListAnyProjectsInfiniteQueryKey = (params?: ListAnyProjectsParams,) => {
+    const queryKey = [
+    'infinite', `/api/flags/operator/projects`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+export const getListAnyProjectsQueryKey = (params?: ListAnyProjectsParams,) => {
+    const queryKey = [
+    `/api/flags/operator/projects`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listAnyProjects>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getListAnyProjectsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params: ListAnyProjectsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData, QueryKey, ListAnyProjectsParams['cursor']>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnyProjectsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnyProjects>>, QueryKey, ListAnyProjectsParams['cursor']> = ({ signal, pageParam }) => listAnyProjects({...params, ...(pageParam != null ? { 'cursor': pageParam } : {})}, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData, QueryKey, ListAnyProjectsParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError> }
+}
+
+export type ListAnyProjectsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listAnyProjects>>>
+export type ListAnyProjectsInfiniteQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary Any organisation's projects (operators only) */
+export function useListAnyProjectsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: ListAnyProjectsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData, QueryKey, ListAnyProjectsParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyProjects>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyProjects>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError> }
+/** @summary Any organisation's projects (operators only) */
+export function useListAnyProjectsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: ListAnyProjectsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData, QueryKey, ListAnyProjectsParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyProjects>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyProjects>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError> }
+/** @summary Any organisation's projects (operators only) */
+export function useListAnyProjectsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: ListAnyProjectsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData, QueryKey, ListAnyProjectsParams['cursor']>>, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError> }
+/** @summary Any organisation's projects (operators only) */
+export function useListAnyProjectsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: ListAnyProjectsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData, QueryKey, ListAnyProjectsParams['cursor']>>, }
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError> } {
+
+  const queryOptions = getListAnyProjectsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyProjects>>, ListAnyProjectsParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListAnyProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listAnyProjects>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params: ListAnyProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnyProjectsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnyProjects>>> = ({ signal }) => listAnyProjects(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyProjects>>, TError> }
+}
+
+export type ListAnyProjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnyProjects>>>
+export type ListAnyProjectsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary Any organisation's projects (operators only) */
+export function useListAnyProjects<TData = Awaited<ReturnType<typeof listAnyProjects>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: ListAnyProjectsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyProjects>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyProjects>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyProjects>>, TError> }
+/** @summary Any organisation's projects (operators only) */
+export function useListAnyProjects<TData = Awaited<ReturnType<typeof listAnyProjects>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: ListAnyProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyProjects>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyProjects>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyProjects>>, TError> }
+/** @summary Any organisation's projects (operators only) */
+export function useListAnyProjects<TData = Awaited<ReturnType<typeof listAnyProjects>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: ListAnyProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyProjects>>, TError> }
+/** @summary Any organisation's projects (operators only) */
+export function useListAnyProjects<TData = Awaited<ReturnType<typeof listAnyProjects>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: ListAnyProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyProjects>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyProjects>>, TError> } {
+
+  const queryOptions = getListAnyProjectsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyProjects>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Any project's flags, without their values or rules (operators only)
+ */
+export const listAnyFlags = (
+    projectId: string,
+    params?: ListAnyFlagsParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FlagSummaryList>(
+      {url: `/api/flags/operator/projects/${projectId}/flags`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListAnyFlagsInfiniteQueryKey = (projectId: string,
+    params?: ListAnyFlagsParams,) => {
+    const queryKey = [
+    'infinite', `/api/flags/operator/projects/${projectId}/flags`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>;
+    }
+
+export const getListAnyFlagsQueryKey = (projectId: string,
+    params?: ListAnyFlagsParams,) => {
+    const queryKey = [
+    `/api/flags/operator/projects/${projectId}/flags`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listAnyFlags>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>;
+    }
+
+
+export const getListAnyFlagsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(projectId: string,
+    params?: ListAnyFlagsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData, QueryKey, ListAnyFlagsParams['cursor']>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnyFlagsInfiniteQueryKey(projectId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnyFlags>>, QueryKey, ListAnyFlagsParams['cursor']> = ({ signal, pageParam }) => listAnyFlags(projectId,{...params, ...(pageParam != null ? { 'cursor': pageParam } : {})}, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData, QueryKey, ListAnyFlagsParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError> }
+}
+
+export type ListAnyFlagsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listAnyFlags>>>
+export type ListAnyFlagsInfiniteQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse
+
+
+/** @summary Any project's flags, without their values or rules (operators only) */
+export function useListAnyFlagsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string,
+    params: undefined |  ListAnyFlagsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData, QueryKey, ListAnyFlagsParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyFlags>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyFlags>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError> }
+/** @summary Any project's flags, without their values or rules (operators only) */
+export function useListAnyFlagsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string,
+    params?: ListAnyFlagsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData, QueryKey, ListAnyFlagsParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyFlags>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyFlags>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError> }
+/** @summary Any project's flags, without their values or rules (operators only) */
+export function useListAnyFlagsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string,
+    params?: ListAnyFlagsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData, QueryKey, ListAnyFlagsParams['cursor']>>, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError> }
+/** @summary Any project's flags, without their values or rules (operators only) */
+export function useListAnyFlagsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string,
+    params?: ListAnyFlagsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData, QueryKey, ListAnyFlagsParams['cursor']>>, }
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError> } {
+
+  const queryOptions = getListAnyFlagsInfiniteQueryOptions(projectId,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listAnyFlags>>, ListAnyFlagsParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListAnyFlagsQueryOptions = <TData = Awaited<ReturnType<typeof listAnyFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(projectId: string,
+    params?: ListAnyFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnyFlagsQueryKey(projectId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnyFlags>>> = ({ signal }) => listAnyFlags(projectId,params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyFlags>>, TError> }
+}
+
+export type ListAnyFlagsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnyFlags>>>
+export type ListAnyFlagsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse
+
+
+/** @summary Any project's flags, without their values or rules (operators only) */
+export function useListAnyFlags<TData = Awaited<ReturnType<typeof listAnyFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string,
+    params: undefined |  ListAnyFlagsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyFlags>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyFlags>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyFlags>>, TError> }
+/** @summary Any project's flags, without their values or rules (operators only) */
+export function useListAnyFlags<TData = Awaited<ReturnType<typeof listAnyFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string,
+    params?: ListAnyFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnyFlags>>,
+          TError,
+          Awaited<ReturnType<typeof listAnyFlags>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyFlags>>, TError> }
+/** @summary Any project's flags, without their values or rules (operators only) */
+export function useListAnyFlags<TData = Awaited<ReturnType<typeof listAnyFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string,
+    params?: ListAnyFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyFlags>>, TError> }
+/** @summary Any project's flags, without their values or rules (operators only) */
+export function useListAnyFlags<TData = Awaited<ReturnType<typeof listAnyFlags>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string,
+    params?: ListAnyFlagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnyFlags>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyFlags>>, TError> } {
+
+  const queryOptions = getListAnyFlagsQueryOptions(projectId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnyFlags>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Any project's SDK keys, without their secrets (operators only)
+ */
+export const listAnySdkKeys = (
+    projectId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<SdkKeyList>(
+      {url: `/api/flags/operator/projects/${projectId}/sdk-keys`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListAnySdkKeysQueryKey = (projectId: string,) => {
+    const queryKey = [
+    `/api/flags/operator/projects/${projectId}/sdk-keys`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>;
+    }
+
+
+export const getListAnySdkKeysQueryOptions = <TData = Awaited<ReturnType<typeof listAnySdkKeys>>, TError = UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnySdkKeys>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnySdkKeysQueryKey(projectId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnySdkKeys>>> = ({ signal }) => listAnySdkKeys(projectId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnySdkKeys>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, TError> }
+}
+
+export type ListAnySdkKeysQueryResult = NonNullable<Awaited<ReturnType<typeof listAnySdkKeys>>>
+export type ListAnySdkKeysQueryError = UnauthorizedResponse | NotOperatorResponse | NotFoundResponse
+
+
+/** @summary Any project's SDK keys, without their secrets (operators only) */
+export function useListAnySdkKeys<TData = Awaited<ReturnType<typeof listAnySdkKeys>>, TError = UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnySdkKeys>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnySdkKeys>>,
+          TError,
+          Awaited<ReturnType<typeof listAnySdkKeys>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, TError> }
+/** @summary Any project's SDK keys, without their secrets (operators only) */
+export function useListAnySdkKeys<TData = Awaited<ReturnType<typeof listAnySdkKeys>>, TError = UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnySdkKeys>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnySdkKeys>>,
+          TError,
+          Awaited<ReturnType<typeof listAnySdkKeys>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, TError> }
+/** @summary Any project's SDK keys, without their secrets (operators only) */
+export function useListAnySdkKeys<TData = Awaited<ReturnType<typeof listAnySdkKeys>>, TError = UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnySdkKeys>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, TError> }
+/** @summary Any project's SDK keys, without their secrets (operators only) */
+export function useListAnySdkKeys<TData = Awaited<ReturnType<typeof listAnySdkKeys>>, TError = UnauthorizedResponse | NotOperatorResponse | NotFoundResponse>(
+ projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnySdkKeys>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, TError> } {
+
+  const queryOptions = getListAnySdkKeysQueryOptions(projectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * @summary Evaluate one flag (OFREP, for server-side SDKs)

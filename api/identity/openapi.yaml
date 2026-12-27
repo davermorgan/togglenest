@@ -353,6 +353,144 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotOperator"
+  /operator/accounts:
+    get:
+      operationId: findAccounts
+      tags: [operator]
+      summary: Find accounts, by name (operators only)
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundAccountList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/account:
+    get:
+      operationId: getAnyAccount
+      tags: [operator]
+      summary: One account and its organisations (operators only)
+      description: |
+        The ID is a query parameter as it can hold any character, and as
+        query strings, unlike paths, are never logged.
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The account's `sub`.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundAccountDetail"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          description: "There's no such account (`not_joined`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /operator/organisations:
+    get:
+      operationId: findOrganisations
+      tags: [operator]
+      summary: Find organisations, by name (operators only)
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of organisations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundOrganisationList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+  /operator/organisations/{organisationId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+    get:
+      operationId: getAnyOrganisation
+      tags: [operator]
+      summary: One organisation and who's in it (operators only)
+      responses:
+        "200":
+          description: The organisation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundOrganisationDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotMember"
+  /operator/organisations/{organisationId}/owners:
+    parameters:
+      - $ref: "#/components/parameters/OrganisationId"
+    post:
+      operationId: makeOwner
+      tags: [operator]
+      summary: Make a member an owner (operators only)
+      description: |
+        For an organisation whose owner has left or lost access. Whoever
+        already owns it still does: the new owner can change that. Everyone
+        in the organisation sees that an operator did it, and it's recorded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOwner"
+      responses:
+        "200":
+          description: The organisation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundOrganisationDetail"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+        "404":
+          $ref: "#/components/responses/NotMember"
+        "409":
+          description: "They're an owner already (`already_owner`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /invite-codes:
     get:
       operationId: listInviteCodes
@@ -426,6 +564,13 @@ components:
       schema:
         type: string
         format: uuid
+    Search:
+      name: search
+      in: query
+      description: The start of a name, ignoring case and accents, or an exact ID. Everything if it's left out.
+      schema:
+        type: string
+        maxLength: 255
     Limit:
       name: limit
       in: query
@@ -559,6 +704,10 @@ components:
         joinedAt:
           type: string
           format: date-time
+        madeOwnerByOperatorAt:
+          type: string
+          format: date-time
+          description: When someone who runs this deployment made them an owner, if one did.
     MemberList:
       type: object
       required: [items]
@@ -714,6 +863,124 @@ components:
         nextCursor:
           type: string
           nullable: true
+    FoundAccount:
+      type: object
+      required: [id, displayName, createdAt]
+      properties:
+        id:
+          type: string
+          description: Their `sub`. Look them up with the identity provider for an email address.
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        createdAt:
+          type: string
+          format: date-time
+    FoundAccountList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FoundAccount"
+        nextCursor:
+          type: string
+          nullable: true
+    FoundAccountDetail:
+      type: object
+      required: [id, displayName, createdAt, operator, organisations]
+      properties:
+        id:
+          type: string
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        createdAt:
+          type: string
+          format: date-time
+        operator:
+          type: boolean
+        inviteCode:
+          type: object
+          required: [code]
+          description: The invite code they joined with. Left out if they joined without one, or with a team invite.
+          properties:
+            code:
+              type: string
+            note:
+              type: string
+        organisations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountOrganisation"
+    FoundOrganisation:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/OrganisationName"
+        createdAt:
+          type: string
+          format: date-time
+    FoundOrganisationList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FoundOrganisation"
+        nextCursor:
+          type: string
+          nullable: true
+    FoundOrganisationDetail:
+      type: object
+      required: [id, name, createdAt, members]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/OrganisationName"
+        createdAt:
+          type: string
+          format: date-time
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/FoundMember"
+    FoundMember:
+      type: object
+      required: [id, accountId, displayName, role, joinedAt]
+      properties:
+        id:
+          type: string
+          description: The membership's ID.
+        accountId:
+          type: string
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        role:
+          $ref: "#/components/schemas/Role"
+        joinedAt:
+          type: string
+          format: date-time
+    NewOwner:
+      type: object
+      required: [memberId, reason]
+      additionalProperties: false
+      properties:
+        memberId:
+          type: string
+          pattern: "^[0-9a-f]{24}$"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did. The organisation doesn't see it.
     InviteCodeList:
       type: object
       required: [items, nextCursor]

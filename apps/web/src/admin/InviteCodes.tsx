@@ -11,6 +11,7 @@ import {
   type InviteCode,
 } from "../api/generated/identity";
 import { Loading } from "../app/RequireAuth";
+import { More } from "./Finder";
 
 // Operators make invite codes for beta users (ADR 0006): each lets one
 // person join, before it expires.
@@ -49,16 +50,7 @@ export function InviteCodes() {
                 ))}
             </tbody>
           </table>
-          {codes.hasNextPage && (
-            <Button
-              label="More"
-              outlined
-              size="small"
-              className="self-start"
-              loading={codes.isFetchingNextPage}
-              onClick={() => void codes.fetchNextPage()}
-            />
-          )}
+          <More list={codes} />
         </>
       )}
     </section>

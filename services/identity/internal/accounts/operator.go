@@ -3,6 +3,7 @@ package accounts
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,11 +37,19 @@ func (s *Service) OperatorACR() []string { return s.opts.OperatorACR }
 // ActionName says what an operator did.
 type ActionName string
 
-// InviteCodeCreated: they made an invite code.
-const InviteCodeCreated ActionName = "invite_code_created"
+const (
+	// InviteCodeCreated: they made an invite code.
+	InviteCodeCreated ActionName = "invite_code_created"
+	// OwnerMade: they made a member an owner of their organisation.
+	OwnerMade ActionName = "owner_made"
+)
 
-// InviteCodeTarget is an invite code, by its code as shown.
-const InviteCodeTarget = "invite_code"
+const (
+	// InviteCodeTarget is an invite code, by its code as shown.
+	InviteCodeTarget = "invite_code"
+	// MemberTarget is a membership, by its organisation's ID and its own.
+	MemberTarget = "member"
+)
 
 // Target is what an action was done to.
 type Target struct {
@@ -81,4 +90,77 @@ func (s *Service) Actions(ctx context.Context, by Caller, limit int, cursor stri
 		return Page[RecordedAction]{}, err
 	}
 	return s.store.Actions(ctx, limit, cursor)
+}
+
+// FindAccounts lists accounts by name, starting with search, or the one
+// whose ID it is. Operators only.
+func (s *Service) FindAccounts(ctx context.Context, by Caller, search string, limit int, cursor string) (Page[Account], error) {
+	if err := s.CheckOperator(by); err != nil {
+		return Page[Account]{}, err
+	}
+	return s.store.FindAccounts(ctx, strings.TrimSpace(search), limit, cursor)
+}
+
+// FoundAccount is an account as operators see it.
+type FoundAccount struct {
+	Account
+	Operator    bool
+	Memberships []Membership
+	// InviteCode is what they joined with, or nil.
+	InviteCode *InviteCode
+}
+
+// AnyAccount returns someone's account, or ErrNotJoined. Operators only.
+func (s *Service) AnyAccount(ctx context.Context, by Caller, id string) (FoundAccount, error) {
+	if err := s.CheckOperator(by); err != nil {
+		return FoundAccount{}, err
+	}
+	a, err := s.store.Account(ctx, id)
+	if err != nil {
+		return FoundAccount{}, err
+	}
+	ms, err := s.store.Memberships(ctx, id)
+	if err != nil {
+		return FoundAccount{}, err
+	}
+	code, err := s.store.CodeUsedBy(ctx, id)
+	if err != nil {
+		return FoundAccount{}, err
+	}
+	return FoundAccount{Account: a, Operator: s.IsOperator(id), Memberships: ms, InviteCode: code}, nil
+}
+
+// FindOrganisations is FindAccounts for organisations. Operators only.
+func (s *Service) FindOrganisations(ctx context.Context, by Caller, search string, limit int, cursor string) (Page[Organisation], error) {
+	if err := s.CheckOperator(by); err != nil {
+		return Page[Organisation]{}, err
+	}
+	return s.store.FindOrganisations(ctx, strings.TrimSpace(search), limit, cursor)
+}
+
+// AnyOrganisation returns an organisation and who's in it, or ErrNotMember
+// if there isn't one. Operators only.
+func (s *Service) AnyOrganisation(ctx context.Context, by Caller, id uuid.UUID) (Organisation, []OrganisationMember, error) {
+	if err := s.CheckOperator(by); err != nil {
+		return Organisation{}, nil, err
+	}
+	o, err := s.store.Organisation(ctx, id)
+	if err != nil {
+		return Organisation{}, nil, err
+	}
+	ms, err := s.store.Members(ctx, id)
+	return o, ms, err
+}
+
+// MakeOwner makes a member an owner, for an organisation that has lost its
+// own. The owners it has stay owners. Operators only.
+func (s *Service) MakeOwner(ctx context.Context, by Caller, organisationID uuid.UUID, memberID, reason string) error {
+	if err := s.CheckOperator(by); err != nil {
+		return err
+	}
+	action, err := newAction(by, OwnerMade, Target{Type: MemberTarget, ID: organisationID.String() + "/" + memberID}, strings.TrimSpace(reason), s.opts.Now().UTC())
+	if err != nil {
+		return err
+	}
+	return s.store.MakeOwner(ctx, organisationID, memberID, action)
 }

@@ -68,6 +68,9 @@ type MemberId = string
 // OrganisationId defines model for OrganisationId.
 type OrganisationId = openapi_types.UUID
 
+// NotOperator Problem Details (RFC 9457).
+type NotOperator = Problem
+
 // Unauthorized Problem Details (RFC 9457).
 type Unauthorized = Problem
 
@@ -145,6 +148,14 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// CheckOperator Whether the caller may use the admin console
+	//
+	// Other services ask this, as the caller, before an operator operation
+	// of their own (ADR 0029).
+	//
+	// Corresponds with GET /operator (the `CheckOperator` operationId).
+	CheckOperator(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetMembership The caller's membership of an organisation
 	//
 	// Other services ask this, as the caller, before letting them near
@@ -152,6 +163,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /organisations/{organisationId}/membership (the `GetMembership` operationId).
 	GetMembership(ctx context.Context, organisationId OrganisationId, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// CheckOperator Whether the caller may use the admin console
+//
+// Other services ask this, as the caller, before an operator operation
+// of their own (ADR 0029).
+//
+// Corresponds with GET /operator (the `CheckOperator` operationId).
+func (c *Client) CheckOperator(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckOperatorRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetMembership The caller's membership of an organisation
@@ -170,6 +199,33 @@ func (c *Client) GetMembership(ctx context.Context, organisationId OrganisationI
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewCheckOperatorRequest constructs an http.Request for the CheckOperator method
+func NewCheckOperatorRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/operator"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetMembershipRequest constructs an http.Request for the GetMembership method
@@ -250,6 +306,16 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// CheckOperatorWithResponse Whether the caller may use the admin console
+	//
+	// Other services ask this, as the caller, before an operator operation
+	// of their own (ADR 0029).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /operator (the `CheckOperator` operationId).
+	CheckOperatorWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckOperatorResponse, error)
+
 	// GetMembershipWithResponse The caller's membership of an organisation
 	//
 	// Other services ask this, as the caller, before letting them near
@@ -259,6 +325,54 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /organisations/{organisationId}/membership (the `GetMembership` operationId).
 	GetMembershipWithResponse(ctx context.Context, organisationId OrganisationId, reqEditors ...RequestEditorFn) (*GetMembershipResponse, error)
+}
+
+type CheckOperatorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *NotOperator
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CheckOperatorResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CheckOperatorResponse) GetApplicationproblemJSON403() *NotOperator {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckOperatorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckOperatorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckOperatorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckOperatorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type GetMembershipResponse struct {
@@ -316,6 +430,22 @@ func (r GetMembershipResponse) ContentType() string {
 	return ""
 }
 
+// CheckOperatorWithResponse Whether the caller may use the admin console
+//
+// Other services ask this, as the caller, before an operator operation
+// of their own (ADR 0029).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /operator (the `CheckOperator` operationId).
+func (c *ClientWithResponses) CheckOperatorWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckOperatorResponse, error) {
+	rsp, err := c.CheckOperator(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckOperatorResponse(rsp)
+}
+
 // GetMembershipWithResponse The caller's membership of an organisation
 //
 // Other services ask this, as the caller, before letting them near
@@ -330,6 +460,42 @@ func (c *ClientWithResponses) GetMembershipWithResponse(ctx context.Context, org
 		return nil, err
 	}
 	return ParseGetMembershipResponse(rsp)
+}
+
+// ParseCheckOperatorResponse parses an HTTP response from a CheckOperatorWithResponse call
+func ParseCheckOperatorResponse(rsp *http.Response) (*CheckOperatorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckOperatorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest NotOperator
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseGetMembershipResponse parses an HTTP response from a GetMembershipWithResponse call

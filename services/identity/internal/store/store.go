@@ -81,6 +81,21 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("team invites indexes: %w", err)
 	}
+	if _, err := s.codes.Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys: bson.D{{Key: "usedBy", Value: 1}}, Options: options.Index().SetName("used_by").SetSparse(true),
+	}); err != nil {
+		return fmt.Errorf("used invite codes index: %w", err)
+	}
+	for _, by := range []struct {
+		of   *mongo.Collection
+		name string
+	}{{s.accounts, "displayName"}, {s.organisations, "name"}} {
+		if _, err := by.of.Indexes().CreateOne(ctx, mongo.IndexModel{
+			Keys: bson.D{{Key: by.name, Value: 1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("name").SetCollation(byName),
+		}); err != nil {
+			return fmt.Errorf("%s index: %w", by.name, err)
+		}
+	}
 	if _, err := s.actions.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "at", Value: -1}, {Key: "_id", Value: -1}}, Options: options.Index().SetName("newest")},
 		{Keys: bson.D{{Key: "at", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(int32(accounts.ActionsKeptFor.Seconds()))},
@@ -108,6 +123,8 @@ type membershipDoc struct {
 	AccountID      string        `bson:"accountId"`
 	Role           string        `bson:"role"`
 	CreatedAt      time.Time     `bson:"createdAt"`
+	// OperatorMadeOwnerAt goes when their role next changes.
+	OperatorMadeOwnerAt *time.Time `bson:"operatorMadeOwnerAt,omitempty"`
 }
 
 type codeDoc struct {
@@ -200,7 +217,7 @@ func toMembership(d membershipDoc, orgName string) (accounts.Membership, error) 
 	if err != nil {
 		return accounts.Membership{}, fmt.Errorf("membership's organisation ID %q: %w", d.OrganisationID, err)
 	}
-	return accounts.Membership{ID: d.ID.Hex(), OrganisationID: id, OrganisationName: orgName, AccountID: d.AccountID, Role: accounts.Role(d.Role), CreatedAt: d.CreatedAt}, nil
+	return accounts.Membership{ID: d.ID.Hex(), OrganisationID: id, OrganisationName: orgName, AccountID: d.AccountID, Role: accounts.Role(d.Role), CreatedAt: d.CreatedAt, OperatorMadeOwnerAt: d.OperatorMadeOwnerAt}, nil
 }
 
 // inTransaction runs f, retried if it conflicts with another transaction.

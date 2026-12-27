@@ -110,6 +110,8 @@ export interface Member {
   /** Whether this is the caller. */
   you: boolean;
   joinedAt: string;
+  /** When someone who runs this deployment made them an owner, if one did. */
+  madeOwnerByOperatorAt?: string;
 }
 
 export interface MemberList {
@@ -210,6 +212,77 @@ export interface OperatorActionList {
   nextCursor: string | null;
 }
 
+export interface FoundAccount {
+  /** Their `sub`. Look them up with the identity provider for an email address. */
+  id: string;
+  displayName: DisplayName;
+  createdAt: string;
+}
+
+export interface FoundAccountList {
+  items: FoundAccount[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
+/**
+ * The invite code they joined with. Left out if they joined without one, or with a team invite.
+ */
+export type FoundAccountDetailInviteCode = {
+  code: string;
+  note?: string;
+};
+
+export interface FoundAccountDetail {
+  id: string;
+  displayName: DisplayName;
+  createdAt: string;
+  operator: boolean;
+  /** The invite code they joined with. Left out if they joined without one, or with a team invite. */
+  inviteCode?: FoundAccountDetailInviteCode;
+  organisations: AccountOrganisation[];
+}
+
+export interface FoundOrganisation {
+  id: string;
+  name: OrganisationName;
+  createdAt: string;
+}
+
+export interface FoundOrganisationList {
+  items: FoundOrganisation[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
+export interface FoundMember {
+  /** The membership's ID. */
+  id: string;
+  accountId: string;
+  displayName: DisplayName;
+  role: Role;
+  joinedAt: string;
+}
+
+export interface FoundOrganisationDetail {
+  id: string;
+  name: OrganisationName;
+  createdAt: string;
+  members: FoundMember[];
+}
+
+export interface NewOwner {
+  /** @pattern ^[0-9a-f]{24}$ */
+  memberId: string;
+  /**
+     * Kept in the record of what operators did. The organisation doesn't see it.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
+}
+
 export interface InviteCodeList {
   items: InviteCode[];
   /** @nullable */
@@ -267,6 +340,11 @@ export type NotOwnerResponse = Problem;
  */
 export type LastOwnerResponse = Problem;
 
+/**
+ * The start of a name, ignoring case and accents, or an exact ID. Everything if it's left out.
+ */
+export type SearchParameter = string;
+
 export type LimitParameter = number;
 
 /**
@@ -275,6 +353,51 @@ export type LimitParameter = number;
 export type CursorParameter = string;
 
 export type ListOperatorActionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /**
+   * `nextCursor` from the previous page.
+   * @maxLength 200
+   */
+  cursor?: CursorParameter;
+};
+
+export type FindAccountsParams = {
+  /**
+   * The start of a name, ignoring case and accents, or an exact ID. Everything if it's left out.
+   * @maxLength 255
+   */
+  search?: SearchParameter;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /**
+   * `nextCursor` from the previous page.
+   * @maxLength 200
+   */
+  cursor?: CursorParameter;
+};
+
+export type GetAnyAccountParams = {
+  /**
+   * The account's `sub`.
+   * @minLength 1
+   * @maxLength 255
+   */
+  id: string;
+};
+
+export type FindOrganisationsParams = {
+  /**
+   * The start of a name, ignoring case and accents, or an exact ID. Everything if it's left out.
+   * @maxLength 255
+   */
+  search?: SearchParameter;
   /**
    * @minimum 1
    * @maximum 100
@@ -1463,6 +1586,626 @@ export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOpe
 
 
 
+
+/**
+ * @summary Find accounts, by name (operators only)
+ */
+export const findAccounts = (
+    params?: FindAccountsParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundAccountList>(
+      {url: `/api/identity/operator/accounts`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getFindAccountsInfiniteQueryKey = (params?: FindAccountsParams,) => {
+    const queryKey = [
+    'infinite', `/api/identity/operator/accounts`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+export const getFindAccountsQueryKey = (params?: FindAccountsParams,) => {
+    const queryKey = [
+    `/api/identity/operator/accounts`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof findAccounts>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getFindAccountsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: FindAccountsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData, QueryKey, FindAccountsParams['cursor']>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFindAccountsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof findAccounts>>, QueryKey, FindAccountsParams['cursor']> = ({ signal, pageParam }) => findAccounts({...params, ...(pageParam != null ? { 'cursor': pageParam } : {})}, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData, QueryKey, FindAccountsParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError> }
+}
+
+export type FindAccountsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof findAccounts>>>
+export type FindAccountsInfiniteQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary Find accounts, by name (operators only) */
+export function useFindAccountsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  FindAccountsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData, QueryKey, FindAccountsParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof findAccounts>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError> }
+/** @summary Find accounts, by name (operators only) */
+export function useFindAccountsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindAccountsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData, QueryKey, FindAccountsParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof findAccounts>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError> }
+/** @summary Find accounts, by name (operators only) */
+export function useFindAccountsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindAccountsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData, QueryKey, FindAccountsParams['cursor']>>, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError> }
+/** @summary Find accounts, by name (operators only) */
+export function useFindAccountsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindAccountsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData, QueryKey, FindAccountsParams['cursor']>>, }
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError> } {
+
+  const queryOptions = getFindAccountsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findAccounts>>, FindAccountsParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getFindAccountsQueryOptions = <TData = Awaited<ReturnType<typeof findAccounts>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: FindAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFindAccountsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof findAccounts>>> = ({ signal }) => findAccounts(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findAccounts>>, TError> }
+}
+
+export type FindAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof findAccounts>>>
+export type FindAccountsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary Find accounts, by name (operators only) */
+export function useFindAccounts<TData = Awaited<ReturnType<typeof findAccounts>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  FindAccountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof findAccounts>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findAccounts>>, TError> }
+/** @summary Find accounts, by name (operators only) */
+export function useFindAccounts<TData = Awaited<ReturnType<typeof findAccounts>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof findAccounts>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findAccounts>>, TError> }
+/** @summary Find accounts, by name (operators only) */
+export function useFindAccounts<TData = Awaited<ReturnType<typeof findAccounts>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findAccounts>>, TError> }
+/** @summary Find accounts, by name (operators only) */
+export function useFindAccounts<TData = Awaited<ReturnType<typeof findAccounts>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAccounts>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findAccounts>>, TError> } {
+
+  const queryOptions = getFindAccountsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findAccounts>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * The ID is a query parameter as it can hold any character, and as
+ * query strings, unlike paths, are never logged.
+ * @summary One account and its organisations (operators only)
+ */
+export const getAnyAccount = (
+    params: GetAnyAccountParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundAccountDetail>(
+      {url: `/api/identity/operator/account`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getGetAnyAccountQueryKey = (params?: GetAnyAccountParams,) => {
+    const queryKey = [
+    `/api/identity/operator/account`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAnyAccount>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem>;
+    }
+
+
+export const getGetAnyAccountQueryOptions = <TData = Awaited<ReturnType<typeof getAnyAccount>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem>(params: GetAnyAccountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyAccount>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnyAccountQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnyAccount>>> = ({ signal }) => getAnyAccount(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnyAccount>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyAccount>>, TError> }
+}
+
+export type GetAnyAccountQueryResult = NonNullable<Awaited<ReturnType<typeof getAnyAccount>>>
+export type GetAnyAccountQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem
+
+
+/**
+ * The ID is a query parameter as it can hold any character, and as
+ * query strings, unlike paths, are never logged.
+ * @summary One account and its organisations (operators only)
+ */
+export function useGetAnyAccount<TData = Awaited<ReturnType<typeof getAnyAccount>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem>(
+ params: GetAnyAccountParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyAccount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnyAccount>>,
+          TError,
+          Awaited<ReturnType<typeof getAnyAccount>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyAccount>>, TError> }
+/**
+ * The ID is a query parameter as it can hold any character, and as
+ * query strings, unlike paths, are never logged.
+ * @summary One account and its organisations (operators only)
+ */
+export function useGetAnyAccount<TData = Awaited<ReturnType<typeof getAnyAccount>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem>(
+ params: GetAnyAccountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyAccount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnyAccount>>,
+          TError,
+          Awaited<ReturnType<typeof getAnyAccount>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyAccount>>, TError> }
+/**
+ * The ID is a query parameter as it can hold any character, and as
+ * query strings, unlike paths, are never logged.
+ * @summary One account and its organisations (operators only)
+ */
+export function useGetAnyAccount<TData = Awaited<ReturnType<typeof getAnyAccount>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem>(
+ params: GetAnyAccountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyAccount>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyAccount>>, TError> }
+/**
+ * The ID is a query parameter as it can hold any character, and as
+ * query strings, unlike paths, are never logged.
+ * @summary One account and its organisations (operators only)
+ */
+export function useGetAnyAccount<TData = Awaited<ReturnType<typeof getAnyAccount>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | Problem>(
+ params: GetAnyAccountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyAccount>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyAccount>>, TError> } {
+
+  const queryOptions = getGetAnyAccountQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyAccount>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary Find organisations, by name (operators only)
+ */
+export const findOrganisations = (
+    params?: FindOrganisationsParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundOrganisationList>(
+      {url: `/api/identity/operator/organisations`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getFindOrganisationsInfiniteQueryKey = (params?: FindOrganisationsParams,) => {
+    const queryKey = [
+    'infinite', `/api/identity/operator/organisations`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+export const getFindOrganisationsQueryKey = (params?: FindOrganisationsParams,) => {
+    const queryKey = [
+    `/api/identity/operator/organisations`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof findOrganisations>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getFindOrganisationsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: FindOrganisationsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData, QueryKey, FindOrganisationsParams['cursor']>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFindOrganisationsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof findOrganisations>>, QueryKey, FindOrganisationsParams['cursor']> = ({ signal, pageParam }) => findOrganisations({...params, ...(pageParam != null ? { 'cursor': pageParam } : {})}, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData, QueryKey, FindOrganisationsParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError> }
+}
+
+export type FindOrganisationsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof findOrganisations>>>
+export type FindOrganisationsInfiniteQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary Find organisations, by name (operators only) */
+export function useFindOrganisationsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  FindOrganisationsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData, QueryKey, FindOrganisationsParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findOrganisations>>,
+          TError,
+          Awaited<ReturnType<typeof findOrganisations>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError> }
+/** @summary Find organisations, by name (operators only) */
+export function useFindOrganisationsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindOrganisationsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData, QueryKey, FindOrganisationsParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findOrganisations>>,
+          TError,
+          Awaited<ReturnType<typeof findOrganisations>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError> }
+/** @summary Find organisations, by name (operators only) */
+export function useFindOrganisationsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindOrganisationsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData, QueryKey, FindOrganisationsParams['cursor']>>, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError> }
+/** @summary Find organisations, by name (operators only) */
+export function useFindOrganisationsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindOrganisationsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData, QueryKey, FindOrganisationsParams['cursor']>>, }
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError> } {
+
+  const queryOptions = getFindOrganisationsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof findOrganisations>>, FindOrganisationsParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getFindOrganisationsQueryOptions = <TData = Awaited<ReturnType<typeof findOrganisations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: FindOrganisationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFindOrganisationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof findOrganisations>>> = ({ signal }) => findOrganisations(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findOrganisations>>, TError> }
+}
+
+export type FindOrganisationsQueryResult = NonNullable<Awaited<ReturnType<typeof findOrganisations>>>
+export type FindOrganisationsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary Find organisations, by name (operators only) */
+export function useFindOrganisations<TData = Awaited<ReturnType<typeof findOrganisations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  FindOrganisationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findOrganisations>>,
+          TError,
+          Awaited<ReturnType<typeof findOrganisations>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findOrganisations>>, TError> }
+/** @summary Find organisations, by name (operators only) */
+export function useFindOrganisations<TData = Awaited<ReturnType<typeof findOrganisations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindOrganisationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findOrganisations>>,
+          TError,
+          Awaited<ReturnType<typeof findOrganisations>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findOrganisations>>, TError> }
+/** @summary Find organisations, by name (operators only) */
+export function useFindOrganisations<TData = Awaited<ReturnType<typeof findOrganisations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindOrganisationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findOrganisations>>, TError> }
+/** @summary Find organisations, by name (operators only) */
+export function useFindOrganisations<TData = Awaited<ReturnType<typeof findOrganisations>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: FindOrganisationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findOrganisations>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findOrganisations>>, TError> } {
+
+  const queryOptions = getFindOrganisationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findOrganisations>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary One organisation and who's in it (operators only)
+ */
+export const getAnyOrganisation = (
+    organisationId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundOrganisationDetail>(
+      {url: `/api/identity/operator/organisations/${organisationId}`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getGetAnyOrganisationQueryKey = (organisationId: string,) => {
+    const queryKey = [
+    `/api/identity/operator/organisations/${organisationId}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAnyOrganisation>>, UnauthorizedResponse | NotOperatorResponse | NotMemberResponse>;
+    }
+
+
+export const getGetAnyOrganisationQueryOptions = <TData = Awaited<ReturnType<typeof getAnyOrganisation>>, TError = UnauthorizedResponse | NotOperatorResponse | NotMemberResponse>(organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyOrganisation>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnyOrganisationQueryKey(organisationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnyOrganisation>>> = ({ signal }) => getAnyOrganisation(organisationId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: organisationId !== null && organisationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnyOrganisation>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyOrganisation>>, TError> }
+}
+
+export type GetAnyOrganisationQueryResult = NonNullable<Awaited<ReturnType<typeof getAnyOrganisation>>>
+export type GetAnyOrganisationQueryError = UnauthorizedResponse | NotOperatorResponse | NotMemberResponse
+
+
+/** @summary One organisation and who's in it (operators only) */
+export function useGetAnyOrganisation<TData = Awaited<ReturnType<typeof getAnyOrganisation>>, TError = UnauthorizedResponse | NotOperatorResponse | NotMemberResponse>(
+ organisationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyOrganisation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnyOrganisation>>,
+          TError,
+          Awaited<ReturnType<typeof getAnyOrganisation>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyOrganisation>>, TError> }
+/** @summary One organisation and who's in it (operators only) */
+export function useGetAnyOrganisation<TData = Awaited<ReturnType<typeof getAnyOrganisation>>, TError = UnauthorizedResponse | NotOperatorResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyOrganisation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnyOrganisation>>,
+          TError,
+          Awaited<ReturnType<typeof getAnyOrganisation>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyOrganisation>>, TError> }
+/** @summary One organisation and who's in it (operators only) */
+export function useGetAnyOrganisation<TData = Awaited<ReturnType<typeof getAnyOrganisation>>, TError = UnauthorizedResponse | NotOperatorResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyOrganisation>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyOrganisation>>, TError> }
+/** @summary One organisation and who's in it (operators only) */
+export function useGetAnyOrganisation<TData = Awaited<ReturnType<typeof getAnyOrganisation>>, TError = UnauthorizedResponse | NotOperatorResponse | NotMemberResponse>(
+ organisationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnyOrganisation>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyOrganisation>>, TError> } {
+
+  const queryOptions = getGetAnyOrganisationQueryOptions(organisationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAnyOrganisation>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * For an organisation whose owner has left or lost access. Whoever
+ * already owns it still does: the new owner can change that. Everyone
+ * in the organisation sees that an operator did it, and it's recorded.
+ * @summary Make a member an owner (operators only)
+ */
+export const makeOwner = (
+    organisationId: string,
+    newOwner: NewOwner,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundOrganisationDetail>(
+      {url: `/api/identity/operator/organisations/${organisationId}/owners`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: newOwner, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getMakeOwnerMutationKey = () => ['makeOwner'] as const;
+
+export const getMakeOwnerMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeOwner>>, TError,MakeOwnerMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof makeOwner>>, TError,MakeOwnerMutationVariables, TContext> => {
+
+const mutationKey = getMakeOwnerMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeOwner>>, MakeOwnerMutationVariables> = (props) => {
+          const {organisationId,data} = props ?? {};
+
+          return  makeOwner(organisationId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeOwnerMutationResult = NonNullable<Awaited<ReturnType<typeof makeOwner>>>
+    export type MakeOwnerMutationBody = NewOwner
+    export type MakeOwnerMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem
+    export type MakeOwnerMutationVariables = {organisationId: string;data: NewOwner}
+
+    /**
+ * For an organisation whose owner has left or lost access. Whoever
+ * already owns it still does: the new owner can change that. Everyone
+ * in the organisation sees that an operator did it, and it's recorded.
+ * @summary Make a member an owner (operators only)
+ */
+export const useMakeOwner = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotMemberResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeOwner>>, TError,MakeOwnerMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeOwner>>,
+        TError,
+        MakeOwnerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMakeOwnerMutationOptions(options), queryClient);
+    }
 
 /**
  * @summary Invite codes, newest first (operators only)

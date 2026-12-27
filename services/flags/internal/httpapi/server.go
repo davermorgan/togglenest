@@ -17,6 +17,7 @@ import (
 
 	"github.com/davermorgan/togglenest/libs/go/caller"
 	"github.com/davermorgan/togglenest/libs/go/onbehalf"
+	"github.com/davermorgan/togglenest/libs/go/operator"
 	"github.com/davermorgan/togglenest/libs/go/telemetry"
 	"github.com/davermorgan/togglenest/services/flags/internal/api"
 	"github.com/davermorgan/togglenest/services/flags/internal/flags"
@@ -47,7 +48,8 @@ const (
 // NewHandler returns the service's HTTP handler. Every request goes through,
 // in order: tracing, recovering from panics, then either, for OFREP,
 // checking the SDK key, or otherwise reading the caller from X-User-Id and
-// keeping their token for calls to the identity service; then limiting the
+// keeping their token for calls to the identity service, and, for operator
+// operations, asking it whether they're an operator; then limiting the
 // body size and validating against the spec.
 func NewHandler(svc *flags.Service, log *slog.Logger) (http.Handler, error) {
 	validate, err := validator(log)
@@ -83,9 +85,19 @@ func NewHandler(svc *flags.Service, log *slog.Logger) (http.Handler, error) {
 	checked := limitBody(validate(routes))
 	evaluating := sdkKeys(svc, log, checked)
 	managing := caller.Middleware(onbehalf.Middleware(checked))
+	// Everything under /operator/ is for operators, so none can be missed.
+	operating := caller.Middleware(onbehalf.Middleware(operator.Middleware(svc.CheckOperator, func(w http.ResponseWriter, r *http.Request, err error) {
+		telemetry.Error(r.Context(), err)
+		log.ErrorContext(r.Context(), "couldn't check the caller is an operator", "error", err)
+		writeProblem(w, internalError())
+	})(checked)))
 	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isOFREP(r.URL.Path) {
 			evaluating.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, BasePath+"/operator/") {
+			operating.ServeHTTP(w, r)
 			return
 		}
 		managing.ServeHTTP(w, r)

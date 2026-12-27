@@ -49,6 +49,9 @@ type Membership struct {
 	AccountID        string
 	Role             Role
 	CreatedAt        time.Time
+	// OperatorMadeOwnerAt is when an operator made them an owner, if one did
+	// and they still are.
+	OperatorMadeOwnerAt *time.Time
 }
 
 // InviteCode lets one person join while sign-up is by invitation. Code is
@@ -157,6 +160,18 @@ type Store interface {
 	// Actions lists what operators did, newest first. A cursor the store
 	// didn't make is ErrInvalidCursor.
 	Actions(ctx context.Context, limit int, cursor string) (Page[RecordedAction], error)
+	// FindAccounts lists accounts by name: those whose name starts with
+	// search, ignoring case and accents, or the one whose ID it is.
+	FindAccounts(ctx context.Context, search string, limit int, cursor string) (Page[Account], error)
+	// CodeUsedBy returns the invite code an account joined with, or nil.
+	CodeUsedBy(ctx context.Context, accountID string) (*InviteCode, error)
+	// FindOrganisations is FindAccounts for organisations.
+	FindOrganisations(ctx context.Context, search string, limit int, cursor string) (Page[Organisation], error)
+	// Organisation returns ErrNotMember if there's no such organisation.
+	Organisation(ctx context.Context, id uuid.UUID) (Organisation, error)
+	// MakeOwner makes a member an owner and saves the operator's action, all
+	// or nothing. It returns ErrNotMember, and ErrAlreadyOwner.
+	MakeOwner(ctx context.Context, organisationID uuid.UUID, memberID string, action Action) error
 	// InviteCodes lists codes newest first. A cursor the store didn't make
 	// is ErrInvalidCursor.
 	InviteCodes(ctx context.Context, limit int, cursor string) (Page[InviteCode], error)
@@ -175,6 +190,7 @@ var (
 
 	ErrNotOwner         = errors.New("not an owner of the organisation")
 	ErrLastOwner        = errors.New("the organisation's only owner")
+	ErrAlreadyOwner     = errors.New("already an owner of the organisation")
 	ErrAlreadyMember    = errors.New("already in the organisation")
 	ErrOrganisationFull = errors.New("the organisation is full")
 	ErrTooManyInvites   = errors.New("too many team invites are waiting")

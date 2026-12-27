@@ -199,6 +199,9 @@ type Store interface {
 type Members interface {
 	// Role returns ErrNotMember if the caller isn't in the organisation.
 	Role(ctx context.Context, organisationID uuid.UUID) (string, error)
+	// CheckOperator returns an *operator.Denied unless the caller runs the
+	// deployment (ADR 0029).
+	CheckOperator(ctx context.Context) error
 }
 
 var (

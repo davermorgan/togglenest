@@ -53,3 +53,64 @@ test("nobody else can open the console, or downloads it", async ({ page }) => {
   await expect(page.getByText(/for the people who run this Togglenest/)).toBeVisible();
   expect(downloaded.filter((p) => /\/admin\/|Console/.test(p))).toEqual([]);
 });
+
+test("an operator finds an account, and gives its team a new owner", async ({ page, browser }) => {
+  // Sam joins, makes a project, and invites Alex.
+  await signInAsOps(page);
+  const join = page.getByRole("button", { name: "Join", exact: true });
+  await expect(join.or(page.getByRole("link", { name: "Admin console" }))).toBeVisible();
+  if (await join.isVisible()) await join.click();
+  await page.getByRole("link", { name: "Admin console" }).click();
+  const console = page.getByRole("navigation", { name: "Admin console" });
+  await console.getByRole("link", { name: "Invite codes" }).click();
+  await page.getByRole("button", { name: "Make a code" }).click();
+  const code = (await page.getByRole("status").locator("code").textContent()) ?? "";
+
+  const stamp = Date.now();
+  const samsContext = await browser.newContext();
+  const sam = await samsContext.newPage();
+  await signInAsNewUser(sam, `Sam ${stamp}`);
+  await sam.getByLabel("Invite code").fill(code);
+  await sam.getByRole("button", { name: "Join", exact: true }).click();
+  await sam.getByLabel("Project name").fill("Web shop");
+  await sam.getByRole("button", { name: "Create project" }).click();
+  await sam.getByRole("button", { name: "New flag" }).click();
+  await sam.getByLabel("Key").fill("new-checkout");
+  await sam.getByRole("button", { name: "Create flag" }).click();
+  await expect(sam.getByRole("switch", { name: "new-checkout in Production" })).toBeVisible();
+  await sam.goto("/");
+  await sam.getByRole("link", { name: "People" }).click();
+  await sam.getByRole("button", { name: "Make an invite" }).click();
+  const invite = (await sam.getByRole("status").locator("code").textContent()) ?? "";
+  const alexsContext = await browser.newContext();
+  const alex = await alexsContext.newPage();
+  await signInAsNewUser(alex, `Alex ${stamp}`);
+  await alex.getByLabel("Invite code").fill(invite);
+  await alex.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(alex.getByRole("link", { name: /Web shop/ })).toBeVisible();
+
+  // Ops finds Sam, their organisation, and what's in it.
+  await console.getByRole("link", { name: "People" }).click();
+  await page.getByLabel("Start of a name, or an ID").fill(`sam ${stamp}`);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("link", { name: `Sam ${stamp}` }).click();
+  await expect(page.getByText(code)).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: /^Sam / }).click();
+  await page.getByRole("button", { name: "Web shop" }).click();
+  await expect(page.getByText("new-checkout")).toBeVisible();
+  await expect(page.getByText(/off everywhere/)).toBeVisible();
+
+  // Alex becomes an owner, and can see why they are.
+  await page.getByRole("button", { name: `Make Alex ${stamp} an owner` }).click();
+  await page.getByLabel("Reason").fill("Sam lost their phone");
+  await page.getByRole("button", { name: `Make Alex ${stamp} an owner` }).click();
+  await expect(page.getByRole("list", { name: "Members" }).getByText(/^Owner/)).toHaveCount(2);
+  await console.getByRole("link", { name: "Record" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Sam lost their phone" }).first()).toContainText("Made a member an owner");
+
+  await alex.reload();
+  await alex.getByRole("link", { name: "People" }).first().click();
+  await expect(alex.getByText(/made an owner by Togglenest's operators/)).toBeVisible();
+  await samsContext.close();
+  await alexsContext.close();
+});

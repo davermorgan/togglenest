@@ -1,10 +1,12 @@
-import { Button } from "primereact/button";
+import { Link } from "react-router";
 import { ErrorMessage } from "../api/ErrorMessage";
-import { useListOperatorActionsInfinite } from "../api/generated/identity";
+import { useListOperatorActionsInfinite, type OperatorActionTarget } from "../api/generated/identity";
 import { Loading } from "../app/RequireAuth";
+import { More } from "./Finder";
 
 const did: { [action: string]: string } = {
   invite_code_created: "Made an invite code",
+  owner_made: "Made a member an owner",
 };
 
 // What operators have done (ADR 0029). Nothing here can be changed.
@@ -47,7 +49,9 @@ export function Record() {
                   </td>
                   <td className="py-2 pr-4">{a.operator.displayName ?? a.operator.id}</td>
                   <td className="py-2 pr-4">{did[a.action] ?? a.action}</td>
-                  <td className="whitespace-nowrap py-2 pr-4 font-mono">{a.target.id}</td>
+                  <td className="whitespace-nowrap py-2 pr-4 font-mono">
+                    <Target {...a.target} />
+                  </td>
                   <td className="py-2 pr-4">{a.reason}</td>
                 </tr>
               ))}
@@ -55,16 +59,17 @@ export function Record() {
           </table>
         </div>
       )}
-      {actions.hasNextPage && (
-        <Button
-          label="More"
-          outlined
-          size="small"
-          className="self-start"
-          loading={actions.isFetchingNextPage}
-          onClick={() => void actions.fetchNextPage()}
-        />
-      )}
+      <More list={actions} />
     </section>
+  );
+}
+
+// A member is "<organisation>/<membership>": the organisation's page says who.
+function Target({ type, id }: OperatorActionTarget) {
+  if (type !== "member") return id;
+  return (
+    <Link to={`/admin/organisations/${id.split("/")[0]}`} className="font-sans text-link underline">
+      Organisation
+    </Link>
   );
 }

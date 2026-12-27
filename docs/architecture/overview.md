@@ -15,7 +15,7 @@
              MongoDB: identity                     MongoDB: flags
 ```
 
-- **identity** (`services/identity`): accounts, joining with an invite code, organisations and memberships, invite codes, operators (ADR 0006), inviting teammates (ADR 0028), and the record of what operators did (ADR 0029).
+- **identity** (`services/identity`): accounts, joining with an invite code, organisations and memberships, invite codes, operators (ADR 0006), inviting teammates (ADR 0028), and what the admin console needs: finding accounts and organisations, and the record of what operators did (ADR 0029).
 - **flags** (`services/flags`): projects with their environments (development and production), flags with variants and per-environment settings, SDK keys, and OFREP evaluation (ADR 0001, ADR 0007). Before acting for a signed-in user it asks identity whether they're in the project's organisation, through the gateway, with their own token (ADR 0005).
 - **gateway**: checks OpenID Connect tokens, sets `X-User-Id` from `sub` and `X-Auth-Acr` from `acr`, leaves OFREP's paths open, and routes by the first path segment (ADR 0004).
 - **web** (`apps/web`): the admin app (ADR 0008).

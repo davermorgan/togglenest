@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
 )
 
@@ -14,6 +16,27 @@ func (f *fakeStore) Actions(context.Context, int, string) (accounts.Page[account
 		p.Items = append(p.Items, accounts.RecordedAction{Action: a})
 	}
 	return p, f.fail
+}
+
+// Finding things is the store's work: integration tests cover it.
+func (f *fakeStore) FindAccounts(context.Context, string, int, string) (accounts.Page[accounts.Account], error) {
+	return accounts.Page[accounts.Account]{}, f.fail
+}
+
+func (f *fakeStore) FindOrganisations(context.Context, string, int, string) (accounts.Page[accounts.Organisation], error) {
+	return accounts.Page[accounts.Organisation]{}, f.fail
+}
+
+func (f *fakeStore) CodeUsedBy(context.Context, string) (*accounts.InviteCode, error) {
+	return nil, f.fail
+}
+
+func (f *fakeStore) Organisation(context.Context, uuid.UUID) (accounts.Organisation, error) {
+	return accounts.Organisation{}, f.fail
+}
+
+func (f *fakeStore) MakeOwner(context.Context, uuid.UUID, string, accounts.Action) error {
+	return f.fail
 }
 
 func TestCheckOperator(t *testing.T) {
