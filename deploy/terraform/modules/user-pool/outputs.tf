@@ -1,5 +1,9 @@
 data "aws_region" "current" {}
 
+output "id" {
+  value = aws_cognito_user_pool.this.id
+}
+
 output "issuer" {
   description = "The pool's OpenID Connect issuer, for the API's authorizer and the web app."
   value       = "https://cognito-idp.${data.aws_region.current.region}.amazonaws.com/${aws_cognito_user_pool.this.id}"

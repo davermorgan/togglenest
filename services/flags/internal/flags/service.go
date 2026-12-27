@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/davermorgan/togglenest/libs/go/about"
 )
 
 // Service applies the rules on top of a Store, letting only members of a
@@ -25,6 +27,7 @@ type Service struct {
 	counter counter
 	limits  Limits
 	limiter limiter
+	about   about.Service
 }
 
 func NewService(store Store, members Members) *Service {

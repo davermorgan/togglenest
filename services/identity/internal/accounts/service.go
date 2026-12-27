@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/davermorgan/togglenest/libs/go/about"
 )
 
 // SignUp says who may join.
@@ -38,6 +40,10 @@ type Options struct {
 	// Projects deletes what organisations have in the flags service. Without
 	// it, nothing can be removed.
 	Projects Projects
+	// About, SDKURL and Links are only for operators to see (ADR 0034).
+	About  about.Service
+	SDKURL string
+	Links  []Link
 	// Now is the clock; time.Now if nil.
 	Now func() time.Time
 }

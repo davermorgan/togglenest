@@ -179,6 +179,8 @@ type Page[T any] struct {
 
 // Store keeps accounts, organisations, memberships and invite codes.
 type Store interface {
+	// Ping is nil if the database answers.
+	Ping(ctx context.Context) error
 	// Account returns ErrNotJoined if there's no such account.
 	Account(ctx context.Context, id string) (Account, error)
 	// Memberships lists an account's organisations, oldest first.

@@ -587,6 +587,22 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotOperator"
+  /operator/deployment:
+    get:
+      operationId: getFlagsDeployment
+      tags: [operator]
+      summary: What's running, and whether it's well (operators only)
+      responses:
+        "200":
+          description: The service
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlagsDeployment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
   /operator/evaluations:
     get:
       operationId: countEvaluations
@@ -1113,6 +1129,31 @@ components:
           minimum: 1
           maximum: 1000000
           description: Evaluation requests with each SDK key, on average, to each running copy of the service.
+    FlagsService:
+      type: object
+      description: The copy of this service that answered (ADR 0034).
+      required: [version, telemetry, databaseReachable]
+      properties:
+        version:
+          type: string
+          description: Such as `v1.2.0`, or `development` if what deployed it didn't say.
+        commit:
+          type: string
+          description: What it was built from.
+        telemetry:
+          type: boolean
+          description: Whether it sends traces, metrics or logs anywhere (ADR 0010).
+        databaseReachable:
+          type: boolean
+          description: Whether its database just answered, within two seconds.
+    FlagsDeployment:
+      type: object
+      required: [service, limits]
+      properties:
+        service:
+          $ref: "#/components/schemas/FlagsService"
+        limits:
+          $ref: "#/components/schemas/Limits"
     OrganisationLimits:
       type: object
       required: [defaults, own]

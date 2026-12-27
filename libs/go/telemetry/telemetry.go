@@ -131,6 +131,11 @@ func Setup(ctx context.Context, o Options) (*Telemetry, error) {
 	return t, nil
 }
 
+// Exporting is whether any telemetry is sent anywhere.
+func Exporting(getenv func(string) string) bool {
+	return exporting(getenv, "TRACES") || exporting(getenv, "METRICS") || exporting(getenv, "LOGS")
+}
+
 // exporting reports whether a signal (TRACES, METRICS or LOGS) is exported.
 func exporting(getenv func(string) string, signal string) bool {
 	if getenv("OTEL_SDK_DISABLED") == "true" {

@@ -18,6 +18,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/davermorgan/togglenest/libs/go/about"
 	"github.com/davermorgan/togglenest/libs/go/lambdahttp"
 	"github.com/davermorgan/togglenest/libs/go/telemetry"
 	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
@@ -73,7 +74,8 @@ func run() error {
 	}
 	cancelIndexes()
 
-	opts := accounts.Options{SignUp: cfg.SignUp, Operators: cfg.Operators, OperatorACR: cfg.OperatorACR, MaxMembers: cfg.MaxMembers}
+	opts := accounts.Options{SignUp: cfg.SignUp, Operators: cfg.Operators, OperatorACR: cfg.OperatorACR, MaxMembers: cfg.MaxMembers,
+		About: about.Read(os.Getenv), SDKURL: cfg.SDKURL, Links: cfg.Links}
 	if cfg.FlagsURL != "" {
 		// Projects and flags are the flags service's to delete (ADR 0030).
 		if opts.Projects, err = projects.New(cfg.FlagsURL); err != nil {

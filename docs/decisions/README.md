@@ -39,3 +39,4 @@ Copy [0000-template.md](0000-template.md) and use the next number.
 | [0031](0031-counting-evaluations.md) | Counting evaluations | Accepted |
 | [0032](0032-limits.md) | Limits on what an organisation can have | Accepted |
 | [0033](0033-notices.md) | Notices in the web app | Accepted |
+| [0034](0034-deployment-health-and-links.md) | What's running, and links to the tools that watch it | Accepted |

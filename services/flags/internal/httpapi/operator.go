@@ -191,6 +191,18 @@ func limits(l flags.Limits) api.Limits {
 	return api.Limits{Projects: set(l.Projects), Flags: set(l.Flags), SdkKeys: set(l.SDKKeys), RequestsPerSecond: set(l.RequestsPerSecond)}
 }
 
+func (s *server) GetFlagsDeployment(ctx context.Context, _ api.GetFlagsDeploymentRequestObject) (api.GetFlagsDeploymentResponseObject, error) {
+	d := s.svc.Deployment(ctx)
+	out := api.GetFlagsDeployment200JSONResponse{
+		Service: api.FlagsService{Version: d.About.Version, Telemetry: d.About.Telemetry, DatabaseReachable: d.DatabaseReachable},
+		Limits:  limits(d.Limits),
+	}
+	if d.About.Commit != "" {
+		out.Service.Commit = &d.About.Commit
+	}
+	return out, nil
+}
+
 func (s *server) GetLimits(ctx context.Context, req api.GetLimitsRequestObject) (api.GetLimitsResponseObject, error) {
 	defaults, own, err := s.svc.OrganisationLimits(ctx, req.OrganisationId)
 	if err != nil {

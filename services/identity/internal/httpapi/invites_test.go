@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/davermorgan/togglenest/libs/go/about"
 	"github.com/davermorgan/togglenest/libs/go/servicetest"
 	"github.com/davermorgan/togglenest/services/identity/internal/accounts"
 	"github.com/davermorgan/togglenest/services/identity/internal/api"
@@ -149,10 +150,20 @@ func TestWhoJoined(t *testing.T) {
 }
 
 func TestDeployment(t *testing.T) {
-	h := newHarnessWith(t, accounts.Options{SignUp: accounts.ByInvite, MaxMembers: 6})
+	h := newHarnessWith(t, accounts.Options{
+		SignUp: accounts.ByInvite, MaxMembers: 6, SDKURL: "https://api.example.com/flags",
+		About: about.Service{Version: "v1.2.0", Environment: "prod"},
+		Links: []accounts.Link{{Name: "Alarms", URL: "https://example.com/alarms"}},
+	})
 	var d api.Deployment
 	h.do(t, operator, http.MethodGet, "/identity/operator/deployment", nil).Decode(t, &d)
-	if d.SignUp != "invite" || d.MaxMembers != 6 {
+	if d.SignUp != "invite" || d.MaxMembers != 6 || *d.SdkUrl != "https://api.example.com/flags" || *d.Environment != "prod" {
 		t.Errorf("deployment = %+v", d)
+	}
+	if s := d.Service; s.Version != "v1.2.0" || s.Commit != nil || s.Telemetry || !s.DatabaseReachable {
+		t.Errorf("service = %+v", s)
+	}
+	if len(d.Links) != 1 || d.Links[0].Name != "Alarms" || d.Links[0].Url != "https://example.com/alarms" {
+		t.Errorf("links = %+v", d.Links)
 	}
 }

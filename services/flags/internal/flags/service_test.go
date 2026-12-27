@@ -532,3 +532,5 @@ func (f *fakeStore) CountProjects(context.Context, uuid.UUID) (int, error) {
 }
 func (f *fakeStore) CountFlags(context.Context, uuid.UUID) (int, error)   { return len(f.flags), nil }
 func (f *fakeStore) CountSDKKeys(context.Context, uuid.UUID) (int, error) { return len(f.keys), nil }
+
+func (f *fakeStore) Ping(context.Context) error { return nil }

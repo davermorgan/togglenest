@@ -7,7 +7,7 @@
 #              AWS_REGION, DOMAIN_NAME, API_DOMAIN_NAME,
 #              CLOUDFLARE_ZONE_ID, OPERATORS (comma-separated subs),
 #              SIGN_UP (invite or open), SES_EMAIL (true once SES has
-#              production access, ADR 0026)
+#              production access, ADR 0026), CONSOLE_LINKS (ADR 0034)
 #   secrets    MONGODB_ATLAS_CLIENT_ID, MONGODB_ATLAS_CLIENT_SECRET,
 #              CLOUDFLARE_API_TOKEN with a domain, ALERT_EMAIL (ADR 0023),
 #              and in dev SITE_PASSWORD (ADR 0019)
@@ -78,6 +78,11 @@ jobs:
           # An owner and 5 people they invite, for the beta (ADR 0028).
           TF_VAR_max_members: ${{ vars.MAX_MEMBERS || '6' }}
           TF_VAR_ses_email: ${{ vars.SES_EMAIL == 'true' }}
+          # What operators see in the console (ADR 0034).
+          TF_VAR_app_version: ${{ github.ref_name }}
+          TF_VAR_app_commit: ${{ github.sha }}
+          TF_VAR_repository: ${{ github.repository }}
+          TF_VAR_console_links: ${{ vars.CONSOLE_LINKS }}
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
           # Dev's pages ask for it (ADR 0019); envs/prod doesn't read it.
           TF_VAR_site_password: ${{ secrets.SITE_PASSWORD }}

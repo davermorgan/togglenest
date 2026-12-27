@@ -78,3 +78,27 @@ variable "ses_email" {
   type        = bool
   default     = false
 }
+
+variable "app_version" {
+  description = "The version being deployed, such as v1.2.0, for operators to see (ADR 0034)."
+  type        = string
+  default     = ""
+}
+
+variable "app_commit" {
+  description = "The commit being deployed."
+  type        = string
+  default     = ""
+}
+
+variable "repository" {
+  description = "The GitHub repository that deploys this, as owner/name, for the console's links. Empty for none."
+  type        = string
+  default     = ""
+}
+
+variable "console_links" {
+  description = "More links for the admin console, one a line: a name and then a URL."
+  type        = string
+  default     = ""
+}

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/davermorgan/togglenest/libs/go/about"
 )
 
 // What operators can do, and the record of what they did (ADR 0029).
@@ -207,16 +209,29 @@ func (s *Service) Joined(ctx context.Context, by Caller, note string) (Joined, e
 	return s.store.Joined(ctx, strings.TrimSpace(note))
 }
 
-// Deployment is how the deployment is set up, for operators to see.
-type Deployment struct {
-	SignUp     SignUp
-	MaxMembers int
+// Link is to a tool that watches the deployment.
+type Link struct {
+	Name, URL string
 }
 
-// Deployment returns the deployment's settings. Operators only.
-func (s *Service) Deployment(by Caller) (Deployment, error) {
+// Deployment is what's running and how it's set up, for operators to see.
+type Deployment struct {
+	About             about.Service
+	DatabaseReachable bool
+	SignUp            SignUp
+	MaxMembers        int
+	SDKURL            string
+	Links             []Link
+}
+
+// Deployment returns the deployment's settings, and whether the database
+// answers. Operators only.
+func (s *Service) Deployment(ctx context.Context, by Caller) (Deployment, error) {
 	if err := s.CheckOperator(by); err != nil {
 		return Deployment{}, err
 	}
-	return Deployment{SignUp: s.opts.SignUp, MaxMembers: s.opts.MaxMembers}, nil
+	return Deployment{
+		About: s.opts.About, DatabaseReachable: about.Reachable(ctx, s.store.Ping),
+		SignUp: s.opts.SignUp, MaxMembers: s.opts.MaxMembers, SDKURL: s.opts.SDKURL, Links: s.opts.Links,
+	}, nil
 }

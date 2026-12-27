@@ -45,12 +45,7 @@ func pageOf(limit *int, cursor *string) (int, string) {
 	return l, c
 }
 
-func nextCursor(c string) *string {
-	if c == "" {
-		return nil
-	}
-	return &c
-}
+func nextCursor(c string) *string { return optional(c) }
 
 func badCursor() api.ValidationFailedApplicationProblemPlusJSONResponse {
 	return api.ValidationFailedApplicationProblemPlusJSONResponse(invalidCursor())

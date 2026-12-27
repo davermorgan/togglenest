@@ -303,6 +303,25 @@ export interface Limits {
   requestsPerSecond?: number;
 }
 
+/**
+ * The copy of this service that answered (ADR 0034).
+ */
+export interface FlagsService {
+  /** Such as `v1.2.0`, or `development` if what deployed it didn't say. */
+  version: string;
+  /** What it was built from. */
+  commit?: string;
+  /** Whether it sends traces, metrics or logs anywhere (ADR 0010). */
+  telemetry: boolean;
+  /** Whether its database just answered, within two seconds. */
+  databaseReachable: boolean;
+}
+
+export interface FlagsDeployment {
+  service: FlagsService;
+  limits: Limits;
+}
+
 export interface OrganisationLimits {
   defaults: Limits;
   own: Limits;
@@ -2758,6 +2777,100 @@ export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError
   const queryOptions = getGetUsageQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUsage>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * @summary What's running, and whether it's well (operators only)
+ */
+export const getFlagsDeployment = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FlagsDeployment>(
+      {url: `/api/flags/operator/deployment`, method: 'GET', ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getGetFlagsDeploymentQueryKey = () => {
+    const queryKey = [
+    `/api/flags/operator/deployment`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getFlagsDeployment>>, UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getGetFlagsDeploymentQueryOptions = <TData = Awaited<ReturnType<typeof getFlagsDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlagsDeployment>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlagsDeploymentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlagsDeployment>>> = ({ signal }) => getFlagsDeployment(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlagsDeployment>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlagsDeployment>>, TError> }
+}
+
+export type GetFlagsDeploymentQueryResult = NonNullable<Awaited<ReturnType<typeof getFlagsDeployment>>>
+export type GetFlagsDeploymentQueryError = UnauthorizedResponse | NotOperatorResponse
+
+
+/** @summary What's running, and whether it's well (operators only) */
+export function useGetFlagsDeployment<TData = Awaited<ReturnType<typeof getFlagsDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlagsDeployment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlagsDeployment>>,
+          TError,
+          Awaited<ReturnType<typeof getFlagsDeployment>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlagsDeployment>>, TError> }
+/** @summary What's running, and whether it's well (operators only) */
+export function useGetFlagsDeployment<TData = Awaited<ReturnType<typeof getFlagsDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlagsDeployment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlagsDeployment>>,
+          TError,
+          Awaited<ReturnType<typeof getFlagsDeployment>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlagsDeployment>>, TError> }
+/** @summary What's running, and whether it's well (operators only) */
+export function useGetFlagsDeployment<TData = Awaited<ReturnType<typeof getFlagsDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlagsDeployment>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlagsDeployment>>, TError> }
+/** @summary What's running, and whether it's well (operators only) */
+export function useGetFlagsDeployment<TData = Awaited<ReturnType<typeof getFlagsDeployment>>, TError = UnauthorizedResponse | NotOperatorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlagsDeployment>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlagsDeployment>>, TError> } {
+
+  const queryOptions = getGetFlagsDeploymentQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFlagsDeployment>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

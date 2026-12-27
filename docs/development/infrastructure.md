@@ -49,6 +49,7 @@ For each environment (`deploy/terraform/envs/dev`, `envs/prod`, both using `modu
    | environment variable (optional, with a domain) | `SES_EMAIL` | `true` to send sign-in emails through SES, once the account has production access (below, ADR 0026) |
    | environment secret | `MONGODB_ATLAS_CLIENT_ID`, `MONGODB_ATLAS_CLIENT_SECRET` | the Atlas service account |
    | environment secret (with a domain) | `CLOUDFLARE_API_TOKEN` | DNS edit on the zone |
+   | environment variable (optional) | `CONSOLE_LINKS` | more links for the admin console, such as Grafana's: one a line, a name and then a URL, without a password. The AWS, Atlas and GitHub ones are made for you (ADR 0034) |
    | environment secret (optional) | `ALERT_EMAIL` | where the environment's alarms send email (ADR 0023). A secret, so it stays out of the public logs. Follow the link in the email AWS sends to confirm it |
    | environment secret (`dev` only) | `SITE_PASSWORD` | at least 12 characters: dev's pages ask for it, with the username `togglenest` (ADR 0019) |
 

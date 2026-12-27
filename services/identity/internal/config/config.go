@@ -37,6 +37,12 @@ type Config struct {
 	// http://localhost:8180/api/flags. Without it, operators can't remove
 	// accounts and organisations (ADR 0030).
 	FlagsURL string
+	// SDKURL: IDENTITY_SDK_URL, the base URL apps ask for flags at, shown to
+	// operators (ADR 0034).
+	SDKURL string
+	// Links: IDENTITY_LINKS, to the tools that watch this deployment, shown
+	// to operators: one a line, a name and then a URL (ADR 0034).
+	Links []accounts.Link
 	// LogLevel is debug, info, warn or error. LOG_LEVEL, default info.
 	LogLevel slog.Level
 }
@@ -84,6 +90,22 @@ func Load(getenv func(string) string) (Config, error) {
 			errs = append(errs, fmt.Errorf("IDENTITY_FLAGS_URL %q isn't an http or https URL", c.FlagsURL))
 		}
 	}
+	if c.SDKURL = strings.TrimSpace(getenv("IDENTITY_SDK_URL")); c.SDKURL != "" && !webAddress(c.SDKURL) {
+		errs = append(errs, fmt.Errorf("IDENTITY_SDK_URL %q isn't an http or https URL", c.SDKURL))
+	}
+	for line := range strings.Lines(getenv("IDENTITY_LINKS")) {
+		words := strings.Fields(line)
+		if len(words) == 0 {
+			continue
+		}
+		last := len(words) - 1
+		// Not the line itself: it could have a password in it.
+		if last == 0 || !webAddress(words[last]) {
+			errs = append(errs, errors.New("an IDENTITY_LINKS line isn't a name and then an http or https URL without a password"))
+			continue
+		}
+		c.Links = append(c.Links, accounts.Link{Name: strings.Join(words[:last], " "), URL: words[last]})
+	}
 	for sub := range strings.SplitSeq(getenv("IDENTITY_OPERATORS"), ",") {
 		sub = strings.TrimSpace(sub)
 		if sub == "" {
@@ -113,4 +135,10 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 	return c, errors.Join(errs...)
+}
+
+// webAddress is whether v is an http or https URL with no sign-in in it.
+func webAddress(v string) bool {
+	u, err := url.Parse(v)
+	return err == nil && u.Host != "" && u.User == nil && (u.Scheme == "http" || u.Scheme == "https")
 }

@@ -64,6 +64,8 @@ func New(client *mongo.Client, db string) *Store {
 	}
 }
 
+func (s *Store) Ping(ctx context.Context) error { return s.client.Ping(ctx, nil) }
+
 // EnsureIndexes creates the indexes the queries need. It's safe to run on
 // every start.
 func (s *Store) EnsureIndexes(ctx context.Context) error {
