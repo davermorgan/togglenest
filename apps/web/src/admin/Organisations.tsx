@@ -24,6 +24,7 @@ import {
 import { Loading } from "../app/RequireAuth";
 import { accountPath } from "./Accounts";
 import { day, Found, SearchBox, useSearch } from "./Finder";
+import { Limits } from "./Limits";
 import { over, Standing } from "./Standing";
 
 const pages = {
@@ -77,6 +78,7 @@ export function Organisation() {
       </ul>
       <h2 className="text-xl">Projects</h2>
       <Found list={projects} what="projects" row={(p) => <ProjectView key={p.id} project={p} />} />
+      <Limits organisationId={organisationId} />
       <OrganisationStanding organisation={org.data} />
     </section>
   );

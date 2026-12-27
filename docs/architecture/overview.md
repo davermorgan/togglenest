@@ -16,7 +16,7 @@
 ```
 
 - **identity** (`services/identity`): accounts, joining with an invite code, organisations and memberships, invite codes, operators (ADR 0006), inviting teammates (ADR 0028), and what the admin console needs: finding accounts and organisations, suspending and removing them (ADR 0030), and the record of what operators did (ADR 0029). To remove an organisation it asks flags to delete its part first, through the gateway, as the operator.
-- **flags** (`services/flags`): projects with their environments (development and production), flags with variants and per-environment settings, SDK keys, and OFREP evaluation (ADR 0001, ADR 0007). It counts evaluation requests in memory and saves them every 30 seconds or so (ADR 0031). Before acting for a signed-in user it asks identity whether they're in the project's organisation, through the gateway, with their own token (ADR 0005).
+- **flags** (`services/flags`): projects with their environments (development and production), flags with variants and per-environment settings, SDK keys, and OFREP evaluation (ADR 0001, ADR 0007). It counts evaluation requests in memory and saves them every 30 seconds or so (ADR 0031). It holds organisations to their limits, and SDK keys to their rate (ADR 0032). Before acting for a signed-in user it asks identity whether they're in the project's organisation, through the gateway, with their own token (ADR 0005).
 - **gateway**: checks OpenID Connect tokens, sets `X-User-Id` from `sub` and `X-Auth-Acr` from `acr`, leaves OFREP's paths open, and routes by the first path segment (ADR 0004).
 - **web** (`apps/web`): the admin app (ADR 0008).
 - The public site, `togglenest.com`, is in its own private repository, `togglenest-site` (ADR 0022).

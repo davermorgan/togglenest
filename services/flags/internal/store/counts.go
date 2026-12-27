@@ -23,7 +23,7 @@ func (s *Store) AddCounts(ctx context.Context, counts []flags.KeyCount) error {
 			SetUpdate(bson.M{"$max": bson.M{"lastUsedAt": n.LastUsedAt}}))
 		added = append(added, mongo.NewUpdateOneModel().SetFilter(bson.M{"_id": n.Day.Format(time.DateOnly) + "/" + key}).
 			SetUpdate(bson.M{
-				"$inc":         bson.M{"single": n.Single, "bulk": n.Bulk, "unchanged": n.Unchanged},
+				"$inc":         bson.M{"single": n.Single, "bulk": n.Bulk, "unchanged": n.Unchanged, "refused": n.Refused},
 				"$setOnInsert": bson.M{"day": n.Day, "keyId": key, "projectId": n.ProjectID.String()},
 			}).SetUpsert(true))
 	}
@@ -44,6 +44,7 @@ type countDoc struct {
 	Single    int64        `bson:"single"`
 	Bulk      int64        `bson:"bulk"`
 	Unchanged int64        `bson:"unchanged"`
+	Refused   int64        `bson:"refused"`
 	Previous  int64        `bson:"previous"`
 	Projects  []projectDoc `bson:"projects"`
 }
@@ -60,10 +61,10 @@ func (s *Store) EvaluationCounts(ctx context.Context, byProject bool, from time.
 	cur, err := s.counts.Aggregate(ctx, mongo.Pipeline{
 		{{Key: "$match", Value: bson.M{"day": bson.M{"$gte": from.AddDate(0, 0, -days), "$lt": from.AddDate(0, 0, days)}}}},
 		{{Key: "$group", Value: bson.M{"_id": "$projectId", "single": sumIf(now, "$single"), "bulk": sumIf(now, "$bulk"),
-			"unchanged": sumIf(now, "$unchanged"), "previous": sumIf(bson.M{"$not": bson.A{now}}, requests)}}},
+			"unchanged": sumIf(now, "$unchanged"), "refused": sumIf(now, "$refused"), "previous": sumIf(bson.M{"$not": bson.A{now}}, requests)}}},
 		{{Key: "$lookup", Value: bson.M{"from": s.projects.Name(), "localField": "_id", "foreignField": "_id", "as": "project"}}},
 		{{Key: "$unwind", Value: "$project"}},
-		{{Key: "$group", Value: bson.M{"_id": group, "single": sum("single"), "bulk": sum("bulk"), "unchanged": sum("unchanged"),
+		{{Key: "$group", Value: bson.M{"_id": group, "single": sum("single"), "bulk": sum("bulk"), "unchanged": sum("unchanged"), "refused": sum("refused"),
 			"previous": sum("previous"), "projects": bson.M{"$push": "$project"}}}},
 		{{Key: "$set", Value: bson.M{"requests": requests}}},
 		{{Key: "$match", Value: bson.M{"requests": bson.M{"$gt": 0}}}},
@@ -81,7 +82,7 @@ func (s *Store) EvaluationCounts(ctx context.Context, byProject bool, from time.
 	of := map[string]int{} // which of out a project is part of
 	projects := []string{}
 	for i, d := range docs {
-		out[i] = flags.EvaluationCount{Requests: flags.Requests{Single: d.Single, Bulk: d.Bulk, Unchanged: d.Unchanged}, Previous: d.Previous, Days: make([]int64, days)}
+		out[i] = flags.EvaluationCount{Requests: flags.Requests{Single: d.Single, Bulk: d.Bulk, Unchanged: d.Unchanged, Refused: d.Refused}, Previous: d.Previous, Days: make([]int64, days)}
 		for _, pd := range d.Projects {
 			p, err := toProject(pd)
 			if err != nil {

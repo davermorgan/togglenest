@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/davermorgan/togglenest/services/flags/internal/flags"
 )
 
 type Config struct {
@@ -23,6 +25,10 @@ type Config struct {
 	// who belongs to which organisation (ADR 0005), e.g.
 	// http://localhost:8180/api/identity. FLAGS_IDENTITY_URL. Required.
 	IdentityURL string
+	// Limits are what each organisation can have, unless an operator gave it
+	// its own (ADR 0032): FLAGS_MAX_PROJECTS, FLAGS_MAX_FLAGS,
+	// FLAGS_MAX_SDK_KEYS and FLAGS_MAX_REQUESTS_PER_SECOND. None by default.
+	Limits flags.Limits
 	// LogLevel is debug, info, warn or error. LOG_LEVEL, default info.
 	LogLevel slog.Level
 }
@@ -45,6 +51,20 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if u, err := url.Parse(c.IdentityURL); c.IdentityURL == "" || err != nil || u.Scheme == "" || u.Host == "" {
 		errs = append(errs, fmt.Errorf("FLAGS_IDENTITY_URL %q isn't a URL like http://localhost:8180/api/identity", c.IdentityURL))
+	}
+	for name, limit := range map[string]*int{
+		"FLAGS_MAX_PROJECTS": &c.Limits.Projects, "FLAGS_MAX_FLAGS": &c.Limits.Flags,
+		"FLAGS_MAX_SDK_KEYS": &c.Limits.SDKKeys, "FLAGS_MAX_REQUESTS_PER_SECOND": &c.Limits.RequestsPerSecond,
+	} {
+		v := getenv(name)
+		if v == "" {
+			continue
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 1_000_000 {
+			errs = append(errs, fmt.Errorf("%s %q isn't a number from 1 to 1000000: leave it out for no limit", name, v))
+		}
+		*limit = n
 	}
 	if v := getenv("PORT"); v != "" {
 		p, err := strconv.Atoi(v)

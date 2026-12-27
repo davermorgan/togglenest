@@ -16,6 +16,8 @@
 
 **Flag.** What an app asks for by **key**, e.g. `new-checkout`. Has a **type** (boolean, string, integer, float or object), named **variants** with values of that type, and for each environment a **setting**: on or off, **rules** and a **default** (ADR 0027). Changes carry a **version** so two people can't overwrite each other.
 
+**Limits.** The most projects an organisation can have, flags and SDK keys in each project, and requests a second with each SDK key. The deployment sets them, and an operator can give an organisation its own (ADR 0032).
+
 **Suspended.** Stopped by an operator, until it's lifted or a time they gave (ADR 0030). A suspended account can't use Togglenest. A suspended organisation can be seen but not changed, and its apps keep getting its flags.
 
 **Removed.** Deleted for good by an operator, with everything only it had: an organisation's projects, flags and SDK keys, or an account's place in its organisations.

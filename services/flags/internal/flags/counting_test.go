@@ -18,7 +18,11 @@ func TestCounting(t *testing.T) {
 	key := flags.SDKKey{ID: uuid.New(), ProjectID: uuid.New()}
 	count := func(bulk bool) {
 		t.Helper()
-		if err := svc.CountRequest(t.Context(), key, bulk)(); err != nil {
+		r := flags.Requests{Single: 1}
+		if bulk {
+			r = flags.Requests{Bulk: 1}
+		}
+		if err := svc.CountRequest(t.Context(), key, r)(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -37,7 +41,7 @@ func TestCounting(t *testing.T) {
 	// Saving fails: they're kept, with those since, on the days they were.
 	now = now.Add(time.Minute)
 	st.countsFail = errors.New("the database is down")
-	if err := svc.CountRequest(t.Context(), key, false)(); err == nil {
+	if err := svc.CountRequest(t.Context(), key, flags.Requests{Single: 1})(); err == nil {
 		t.Error("no error")
 	}
 	st.countsFail, st.saved = nil, nil
@@ -59,7 +63,7 @@ func TestCounting(t *testing.T) {
 	// Many at once lose none.
 	var wg sync.WaitGroup
 	for range 200 {
-		wg.Go(func() { _ = svc.CountRequest(t.Context(), key, false)() })
+		wg.Go(func() { _ = svc.CountRequest(t.Context(), key, flags.Requests{Single: 1})() })
 	}
 	wg.Wait()
 	_ = svc.SaveCounts(t.Context())

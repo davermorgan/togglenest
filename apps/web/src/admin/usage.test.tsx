@@ -25,13 +25,14 @@ it("lists who asks for flags most, by organisation and by project", async () => 
   const api = setup();
   const project = { id: "01940000-0000-7000-8000-0000000000bb", name: "Web shop" };
   api.counts = [
-    { organisationId: org, project, requests: 12345, single: 5, bulk: 12340, unchanged: 12000, previous: 99, days: [] },
+    { organisationId: org, project, requests: 12345, single: 5, bulk: 12340, unchanged: 12000, refused: 7, previous: 99, days: [] },
   ];
   renderApp("/admin/usage");
   expect(await screen.findByRole("link", { name: "Alex's Team" })).toHaveAttribute("href", `/admin/organisations/${org}`);
   const row = screen.getAllByRole("row")[1]!;
   expect(within(row).getByText("12,345")).toBeInTheDocument();
   expect(within(row).getByText("99")).toBeInTheDocument();
+  expect(within(row).getByText("7")).toBeInTheDocument();
   expect(within(row).getByRole("img")).toHaveAccessibleName("Requests each day: 0, 0, 0, 0, 0, 0, 12,345");
   expect(within(row).getByText("27/12/2026: 12,345")).toBeInTheDocument();
   expect(screen.queryByText("Web shop")).not.toBeInTheDocument();

@@ -22,6 +22,7 @@ const did: { [action: string]: string } = {
   organisation_suspended: "Suspended an organisation",
   organisation_lifted: "Lifted an organisation's suspension",
   organisation_removed: "Removed an organisation",
+  limits_changed: "Changed an organisation's limits",
 };
 
 const pages = {
@@ -45,7 +46,7 @@ export function Record() {
       <p className="text-sm text-ink-soft">What operators have done, newest first. Each is kept for a year.</p>
       <nav aria-label="Record of" className="flex gap-4">
         {tab("/admin/record", "People and invitations", !keys)}
-        {tab("/admin/record?of=sdk-keys", "Projects and SDK keys", keys)}
+        {tab("/admin/record?of=sdk-keys", "Projects, SDK keys and limits", keys)}
       </nav>
       {keys ? <FlagsActions /> : <IdentityActions />}
     </section>

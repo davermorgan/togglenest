@@ -100,6 +100,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotMember"
+        "409":
+          $ref: "#/components/responses/LimitReached"
   /projects/{projectId}:
     parameters:
       - $ref: "#/components/parameters/ProjectId"
@@ -176,7 +178,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "The project already has a flag with that key (`flag_exists`)."
+          description: "The project already has a flag with that key (`flag_exists`), or as many flags as it can have (`limit_reached`)."
           content:
             application/problem+json:
               schema:
@@ -296,6 +298,8 @@ paths:
           $ref: "#/components/responses/Stopped"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/LimitReached"
   /projects/{projectId}/sdk-keys/{sdkKeyId}:
     parameters:
       - $ref: "#/components/parameters/ProjectId"
@@ -503,6 +507,57 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotOperator"
+  /operator/organisations/{organisationId}/limits:
+    parameters:
+      - name: organisationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getLimits
+      tags: [operator]
+      summary: An organisation's limits (operators only)
+      responses:
+        "200":
+          description: The limits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationLimits"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
+    put:
+      operationId: setLimits
+      tags: [operator]
+      summary: Give an organisation limits of its own (operators only)
+      description: |
+        Those left out go back to the deployment's (ADR 0032). What it has
+        already is kept, even if it's over.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LimitsChange"
+      responses:
+        "200":
+          description: The limits as they are now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationLimits"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/NotOperator"
   /operator/usage:
     get:
       operationId: getUsage
@@ -609,6 +664,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EvaluationFailure"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /ofrep/v1/evaluate/flags:
     post:
       operationId: evaluateFlags
@@ -650,6 +707,8 @@ paths:
                 $ref: "#/components/schemas/BulkEvaluationFailure"
         "401":
           description: No SDK key, or one that isn't valid or was revoked
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 components:
   securitySchemes:
     bearerAuth:
@@ -703,6 +762,19 @@ components:
         type: string
         maxLength: 200
   responses:
+    LimitReached:
+      description: "It would be more than the organisation can have (`limit_reached`). The title says what the limit is."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyRequests:
+      description: The SDK key is over its rate. SDKs wait, and use what they last had or the defaults in their code.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
     Stopped:
       description: |
         `account_suspended`: the people who run this deployment have stopped
@@ -1017,6 +1089,51 @@ components:
           maxLength: 500
           pattern: '\S'
           description: Kept in the record of what operators did.
+    Limits:
+      type: object
+      description: The most an organisation can have. One that's missing isn't limited.
+      properties:
+        projects:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: Projects in the organisation.
+        flags:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Flags in each project.
+        sdkKeys:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: SDK keys in each project.
+        requestsPerSecond:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: Evaluation requests with each SDK key, on average, to each running copy of the service.
+    OrganisationLimits:
+      type: object
+      required: [defaults, own]
+      properties:
+        defaults:
+          $ref: "#/components/schemas/Limits"
+        own:
+          $ref: "#/components/schemas/Limits"
+    LimitsChange:
+      type: object
+      required: [own, reason]
+      additionalProperties: false
+      properties:
+        own:
+          $ref: "#/components/schemas/Limits"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: Kept in the record of what operators did.
     Usage:
       type: object
       required: [withProject, withSdkKey, evaluating]
@@ -1048,7 +1165,7 @@ components:
             $ref: "#/components/schemas/EvaluationCount"
     EvaluationCount:
       type: object
-      required: [organisationId, requests, single, bulk, unchanged, previous, days]
+      required: [organisationId, requests, single, bulk, unchanged, refused, previous, days]
       properties:
         organisationId:
           type: string
@@ -1079,6 +1196,10 @@ components:
           type: integer
           format: int64
           description: The bulk ones answered 304, as nothing had changed.
+        refused:
+          type: integer
+          format: int64
+          description: Requests refused for being over the rate, which `requests` leaves out.
         previous:
           type: integer
           format: int64

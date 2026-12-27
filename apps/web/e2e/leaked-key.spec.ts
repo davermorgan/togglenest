@@ -34,7 +34,7 @@ test("an operator finds a leaked key from its secret, and revokes it", async ({ 
   await page.getByRole("navigation", { name: "Admin console" }).getByRole("link", { name: "Record" }).click();
   await page
     .getByRole("navigation", { name: "Record of" })
-    .getByRole("link", { name: "Projects and SDK keys" })
+    .getByRole("link", { name: "Projects, SDK keys and limits" })
     .click();
   await expect(page.getByRole("row").nth(1)).toContainText("Revoked an SDK key");
 

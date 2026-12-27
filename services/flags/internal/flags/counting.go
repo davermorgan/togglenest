@@ -30,10 +30,12 @@ type Requests struct {
 	Single, Bulk int64
 	// Unchanged are the bulk ones answered 304.
 	Unchanged int64
+	// Refused are over the rate, and in neither Single nor Bulk.
+	Refused int64
 }
 
 func (r Requests) plus(o Requests) Requests {
-	return Requests{Single: r.Single + o.Single, Bulk: r.Bulk + o.Bulk, Unchanged: r.Unchanged + o.Unchanged}
+	return Requests{Single: r.Single + o.Single, Bulk: r.Bulk + o.Bulk, Unchanged: r.Unchanged + o.Unchanged, Refused: r.Refused + o.Refused}
 }
 
 // KeyCount is an SDK key's requests in a day, to add to what's saved.
@@ -95,14 +97,9 @@ func (s *Service) count(key SDKKey, r Requests) {
 	s.counter.add(KeyCount{KeyID: key.ID, ProjectID: key.ProjectID, Day: Day(now), Requests: r, LastUsedAt: now})
 }
 
-// CountRequest counts a request with key, for one flag or, if bulk, all of
-// them. If counts are due to be saved, it starts that alongside the request.
+// CountRequest counts a request with key. If counts are due to be saved, it starts that alongside the request.
 // Call wait before finishing the request, as Lambda stops everything then.
-func (s *Service) CountRequest(ctx context.Context, key SDKKey, bulk bool) (wait func() error) {
-	r := Requests{Single: 1}
-	if bulk {
-		r = Requests{Bulk: 1}
-	}
+func (s *Service) CountRequest(ctx context.Context, key SDKKey, r Requests) (wait func() error) {
 	s.count(key, r)
 	due := s.counter.take(s.now(), false)
 	if due == nil {

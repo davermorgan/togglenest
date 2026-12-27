@@ -78,7 +78,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("identity client: %w", err)
 	}
-	svc := flags.NewService(st, who)
+	svc := flags.NewService(st, who).WithLimits(cfg.Limits)
 	handler, err := httpapi.NewHandler(svc, log)
 	if err != nil {
 		return err

@@ -83,6 +83,9 @@ func (s *Store) RemoveOrganisation(ctx context.Context, id uuid.UUID, a flags.Ac
 	removed := false
 	err := s.inTransaction(ctx, func(ctx context.Context) error {
 		removed = false // from an attempt that was retried
+		if _, err := s.limits.DeleteOne(ctx, bson.M{"_id": id.String()}); err != nil {
+			return err
+		}
 		var projects []string
 		if err := s.projects.Distinct(ctx, "_id", bson.M{"organisationId": id.String()}).Decode(&projects); err != nil {
 			return err
