@@ -7,13 +7,6 @@ packages:
 # Dependabot's cooldown. A security fix needed sooner goes in
 # minimumReleaseAgeExclude, with why, until it's 7 days old.
 minimumReleaseAge: 10080
-# Already in the lockfile when the age went from 3 days to 7 (#44). They're all
-# 7 days old by 22 December 2026: take these out after that.
-minimumReleaseAgeExclude:
-  - "@redocly/cli@2.92.0"
-  - "@types/react@19.3.4"
-  - "msw@3.0.11"
-  - "vite@8.4.3"
 
 # Refuse a version with weaker provenance than the one before it (a sign of a
 # hijacked publish), and transitive dependencies from git or tarball URLs.
