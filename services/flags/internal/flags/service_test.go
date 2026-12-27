@@ -481,3 +481,19 @@ func TestSalt(t *testing.T) {
 func (f *fakeStore) Usage(context.Context, []uuid.UUID) (flags.Usage, error) {
 	return flags.Usage{}, nil
 }
+
+func (f *fakeStore) FindSDKKey(context.Context, string) (flags.SDKKey, error) {
+	return flags.SDKKey{}, flags.ErrNotFound
+}
+
+func (f *fakeStore) SDKKey(context.Context, uuid.UUID) (flags.SDKKey, error) {
+	return flags.SDKKey{}, flags.ErrNotFound
+}
+
+func (f *fakeStore) RevokeSDKKey(context.Context, uuid.UUID, flags.Action) (flags.SDKKey, error) {
+	return flags.SDKKey{}, flags.ErrNotFound
+}
+
+func (f *fakeStore) Actions(context.Context, int, string) (flags.Page[flags.Action], error) {
+	return flags.Page[flags.Action]{}, nil
+}

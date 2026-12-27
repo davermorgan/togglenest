@@ -56,6 +56,10 @@ func flagExists() api.Problem {
 	return problem(http.StatusConflict, "flag_exists", "The project already has a flag with that key")
 }
 
+func alreadyRevoked() api.Problem {
+	return problem(http.StatusConflict, "already_revoked", "That key has already been revoked")
+}
+
 func versionConflict() api.Problem {
 	return problem(http.StatusConflict, "version_conflict", "This flag has changed since you started")
 }

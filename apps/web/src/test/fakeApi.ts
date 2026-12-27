@@ -31,6 +31,8 @@ export class FakeApi {
   inviteCodes: InviteCode[] = [];
   updates: FlagChange[] = [];
   actions: OperatorAction[] = [];
+  /** The same, that the flags service keeps. */
+  keyActions: OperatorAction[] = [];
   /** Everyone and every organisation, as operators find them. */
   everyone: FoundAccountDetail[] = [];
   everywhere: FoundOrganisationDetail[] = [];
@@ -207,6 +209,23 @@ export class FakeApi {
       http.get("*/api/flags/operator/projects/:projectId/sdk-keys", ({ params }) =>
         HttpResponse.json({ items: this.keys.get(String(params.projectId)) ?? [] }),
       ),
+      http.post("*/api/flags/operator/sdk-keys/find", async ({ request }) => {
+        const { secret } = (await request.json()) as { secret: string };
+        for (const project of this.projects) {
+          const key = this.keys.get(project.id)?.find((k) => secret.startsWith(k.hint));
+          if (key) return HttpResponse.json({ key, project });
+        }
+        return problem(404, "not_found");
+      }),
+      http.post("*/api/flags/operator/sdk-keys/:keyId/revoke", async ({ params, request }) => {
+        const { reason } = (await request.json()) as { reason: string };
+        const key = [...this.keys.values()].flat().find((k) => k.id === params.keyId);
+        if (!key) return problem(404, "not_found");
+        if (key.revoked) return problem(409, "already_revoked", "That key has already been revoked");
+        key.revoked = { at: "2026-12-27T10:00:00Z", reason };
+        return HttpResponse.json(key);
+      }),
+      http.get("*/api/flags/operator/actions", () => HttpResponse.json({ items: this.keyActions, nextCursor: null })),
       http.get("*/api/identity/invite-codes", ({ request }) => {
         if (!this.operator) return problem(403, "not_operator");
         const params = new URL(request.url).searchParams;

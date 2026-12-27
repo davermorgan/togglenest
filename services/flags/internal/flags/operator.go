@@ -2,12 +2,14 @@ package flags
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
 
-// What operators can see of anyone's projects, in the admin console (ADR
-// 0029). Nothing here changes anything. The handler has already checked,
+// What operators can see of anyone's projects, and do to them, in the admin
+// console, and the record of what they did (ADR 0029). The handler has already checked,
 // with CheckOperator, that the caller is one.
 
 // CheckOperator returns an *operator.Denied unless the caller runs the
@@ -38,4 +40,72 @@ func (s *Service) AnySDKKeys(ctx context.Context, projectID uuid.UUID) ([]SDKKey
 // Usage counts which of the organisations have made something.
 func (s *Service) Usage(ctx context.Context, organisationIDs []uuid.UUID) (Usage, error) {
 	return s.store.Usage(ctx, organisationIDs)
+}
+
+// ActionName says what an operator did.
+type ActionName string
+
+// SDKKeyRevoked: they stopped an SDK key from working.
+const SDKKeyRevoked ActionName = "sdk_key_revoked"
+
+// SDKKeyTarget is an SDK key, by its organisation's ID, its project's and its
+// own.
+const SDKKeyTarget = "sdk_key"
+
+// Target is what an action was done to.
+type Target struct {
+	Type string
+	ID   string
+}
+
+// Action is something an operator did. The store saves it with the change it
+// describes, and never changes it. It never holds evaluation contexts, flag
+// values or secrets.
+type Action struct {
+	ID         uuid.UUID
+	OperatorID string
+	Name       ActionName
+	Target     Target
+	Reason     string
+	At         time.Time
+}
+
+// ActionsKeptFor is how long the record keeps an action.
+const ActionsKeptFor = 365 * 24 * time.Hour
+
+// Actions lists what operators did, newest first.
+func (s *Service) Actions(ctx context.Context, limit int, cursor string) (Page[Action], error) {
+	return s.store.Actions(ctx, limit, cursor)
+}
+
+// FindSDKKey returns the key with secret, revoked or not, and its project, or
+// ErrNotFound. The secret goes no further than its hash.
+func (s *Service) FindSDKKey(ctx context.Context, secret string) (SDKKey, Project, error) {
+	k, err := s.store.FindSDKKey(ctx, HashSecret(strings.TrimSpace(secret)))
+	if err != nil {
+		return SDKKey{}, Project{}, err
+	}
+	p, err := s.store.Project(ctx, k.ProjectID)
+	return k, p, err
+}
+
+// RevokeAnySDKKey stops any project's key from working. Its project keeps it,
+// with the reason, until a member removes it.
+func (s *Service) RevokeAnySDKKey(ctx context.Context, operator string, id uuid.UUID, reason string) (SDKKey, error) {
+	k, err := s.store.SDKKey(ctx, id)
+	if err != nil {
+		return SDKKey{}, err
+	}
+	p, err := s.store.Project(ctx, k.ProjectID)
+	if err != nil {
+		return SDKKey{}, err
+	}
+	actionID, err := uuid.NewV7()
+	if err != nil {
+		return SDKKey{}, err
+	}
+	return s.store.RevokeSDKKey(ctx, id, Action{
+		ID: actionID, OperatorID: operator, Name: SDKKeyRevoked, Reason: strings.TrimSpace(reason), At: s.now().UTC(),
+		Target: Target{Type: SDKKeyTarget, ID: p.OrganisationID.String() + "/" + p.ID.String() + "/" + id.String()},
+	})
 }

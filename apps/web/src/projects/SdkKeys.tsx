@@ -66,15 +66,21 @@ export function SdkKeys({ project }: { project: Project }) {
                 <span className="block text-sm text-ink-soft">
                   {envName(k.environment)} · <span className="font-mono">{k.hint}…</span>
                 </span>
+                {k.revoked && (
+                  <span className="block text-sm text-red-700">
+                    Revoked by Togglenest's operators on {new Date(k.revoked.at).toLocaleDateString("en-GB")}:{" "}
+                    {k.revoked.reason} Apps using it no longer get flags, so give them a new key.
+                  </span>
+                )}
               </div>
               <Button
-                label="Revoke"
+                label={k.revoked ? "Remove" : "Revoke"}
                 size="small"
                 severity="danger"
                 outlined
-                aria-label={`Revoke ${k.name}`}
+                aria-label={`${k.revoked ? "Remove" : "Revoke"} ${k.name}`}
                 onClick={() => {
-                  if (window.confirm(`Revoke ${k.name}? Apps using it will stop getting flags.`)) {
+                  if (k.revoked || window.confirm(`Revoke ${k.name}? Apps using it will stop getting flags.`)) {
                     revoke.mutate({ projectId: project.id, sdkKeyId: k.id });
                   }
                 }}

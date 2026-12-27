@@ -194,6 +194,7 @@ function Inside({ project }: { project: Project }) {
               {k.name}
               <span className="block text-ink-soft">
                 {envName(k.environment)} · <span className="font-mono">{k.hint}…</span> · made {day(k.createdAt)}
+                {k.revoked && ` · revoked ${day(k.revoked.at)}`}
               </span>
             </li>
           ))}

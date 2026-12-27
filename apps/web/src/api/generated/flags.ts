@@ -295,6 +295,15 @@ export interface NewSdkKey {
   name: string;
 }
 
+/**
+ * Set if the people who run this deployment stopped it from
+ * working. A key its own members revoke is deleted instead.
+ */
+export type SdkKeyRevoked = {
+  at: string;
+  reason: string;
+};
+
 export interface SdkKey {
   id: string;
   environment: EnvironmentKey;
@@ -302,6 +311,70 @@ export interface SdkKey {
   /** The secret's first characters, to tell keys apart. */
   hint: string;
   createdAt: string;
+  /**
+     * Set if the people who run this deployment stopped it from
+     * working. A key its own members revoke is deleted instead.
+     */
+  revoked?: SdkKeyRevoked;
+}
+
+export interface SdkKeySecret {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  secret: string;
+}
+
+export interface SdkKeyRevocation {
+  /**
+     * Kept in the record of what operators did, and shown to the project's members.
+     * @minLength 1
+     * @maxLength 500
+     * @pattern \S
+     */
+  reason: string;
+}
+
+export interface FoundSdkKey {
+  key: SdkKey;
+  project: Project;
+}
+
+/**
+ * The identity API has their name.
+ */
+export type OperatorActionOperator = {
+  /** Their `sub`. */
+  id: string;
+};
+
+/**
+ * What it was done to.
+ */
+export type OperatorActionTarget = {
+  /** Such as `sdk_key`. */
+  type: string;
+  /** For an `sdk_key`, `<organisation>/<project>/<key>`. */
+  id: string;
+};
+
+export interface OperatorAction {
+  id: string;
+  /** What was done, such as `sdk_key_revoked`. More will be added. */
+  action: string;
+  /** The identity API has their name. */
+  operator: OperatorActionOperator;
+  /** What it was done to. */
+  target: OperatorActionTarget;
+  reason?: string;
+  at: string;
+}
+
+export interface OperatorActionList {
+  items: OperatorAction[];
+  /** @nullable */
+  nextCursor: string | null;
 }
 
 export type CreatedSdkKey = SdkKey & {
@@ -497,6 +570,19 @@ export type ListAnyProjectsParams = {
 };
 
 export type ListAnyFlagsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /**
+   * `nextCursor` from the previous page.
+   * @maxLength 200
+   */
+  cursor?: CursorParameter;
+};
+
+export type ListOperatorActionsParams = {
   /**
    * @minimum 1
    * @maximum 100
@@ -1863,6 +1949,345 @@ export function useListAnySdkKeys<TData = Awaited<ReturnType<typeof listAnySdkKe
   const queryOptions = getListAnySdkKeysQueryOptions(projectId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAnySdkKeys>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * For when someone reports a leaked key. The secret is hashed to look
+ * it up, and never stored or logged.
+ * @summary Which SDK key a secret is (operators only)
+ */
+export const findSdkKey = (
+    sdkKeySecret: SdkKeySecret,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<FoundSdkKey>(
+      {url: `/api/flags/operator/sdk-keys/find`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: sdkKeySecret, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getFindSdkKeyMutationKey = () => ['findSdkKey'] as const;
+
+export const getFindSdkKeyMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof findSdkKey>>, TError,FindSdkKeyMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof findSdkKey>>, TError,FindSdkKeyMutationVariables, TContext> => {
+
+const mutationKey = getFindSdkKeyMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof findSdkKey>>, FindSdkKeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  findSdkKey(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FindSdkKeyMutationResult = NonNullable<Awaited<ReturnType<typeof findSdkKey>>>
+    export type FindSdkKeyMutationBody = SdkKeySecret
+    export type FindSdkKeyMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse
+    export type FindSdkKeyMutationVariables = {data: SdkKeySecret}
+
+    /**
+ * For when someone reports a leaked key. The secret is hashed to look
+ * it up, and never stored or logged.
+ * @summary Which SDK key a secret is (operators only)
+ */
+export const useFindSdkKey = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof findSdkKey>>, TError,FindSdkKeyMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof findSdkKey>>,
+        TError,
+        FindSdkKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFindSdkKeyMutationOptions(options), queryClient);
+    }
+
+/**
+ * Apps using it stop getting flags at once. It stays in its project's
+ * list, with the reason, until a member removes it.
+ * @summary Stop any SDK key from working (operators only)
+ */
+export const revokeAnySdkKey = (
+    sdkKeyId: string,
+    sdkKeyRevocation: SdkKeyRevocation,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<SdkKey>(
+      {url: `/api/flags/operator/sdk-keys/${sdkKeyId}/revoke`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: sdkKeyRevocation, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getRevokeAnySdkKeyMutationKey = () => ['revokeAnySdkKey'] as const;
+
+export const getRevokeAnySdkKeyMutationOptions = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeAnySdkKey>>, TError,RevokeAnySdkKeyMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof revokeAnySdkKey>>, TError,RevokeAnySdkKeyMutationVariables, TContext> => {
+
+const mutationKey = getRevokeAnySdkKeyMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeAnySdkKey>>, RevokeAnySdkKeyMutationVariables> = (props) => {
+          const {sdkKeyId,data} = props ?? {};
+
+          return  revokeAnySdkKey(sdkKeyId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeAnySdkKeyMutationResult = NonNullable<Awaited<ReturnType<typeof revokeAnySdkKey>>>
+    export type RevokeAnySdkKeyMutationBody = SdkKeyRevocation
+    export type RevokeAnySdkKeyMutationError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse | Problem
+    export type RevokeAnySdkKeyMutationVariables = {sdkKeyId: string;data: SdkKeyRevocation}
+
+    /**
+ * Apps using it stop getting flags at once. It stays in its project's
+ * list, with the reason, until a member removes it.
+ * @summary Stop any SDK key from working (operators only)
+ */
+export const useRevokeAnySdkKey = <TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse | NotFoundResponse | Problem,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeAnySdkKey>>, TError,RevokeAnySdkKeyMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeAnySdkKey>>,
+        TError,
+        RevokeAnySdkKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeAnySdkKeyMutationOptions(options), queryClient);
+    }
+
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export const listOperatorActions = (
+    params?: ListOperatorActionsParams,
+ signal?: AbortSignal
+) => {
+
+
+      return apiFetch<OperatorActionList>(
+      {url: `/api/flags/operator/actions`, method: 'GET',
+        params, ...(signal ? { signal }: {})
+    },
+      );
+    }
+
+
+
+
+export const getListOperatorActionsInfiniteQueryKey = (params?: ListOperatorActionsParams,) => {
+    const queryKey = [
+    'infinite', `/api/flags/operator/actions`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+export const getListOperatorActionsQueryKey = (params?: ListOperatorActionsParams,) => {
+    const queryKey = [
+    `/api/flags/operator/actions`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listOperatorActions>>, ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>;
+    }
+
+
+export const getListOperatorActionsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: ListOperatorActionsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperatorActionsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperatorActions>>, QueryKey, ListOperatorActionsParams['cursor']> = ({ signal, pageParam }) => listOperatorActions({...params, ...(pageParam != null ? { 'cursor': pageParam } : {})}, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> }
+}
+
+export type ListOperatorActionsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listOperatorActions>>>
+export type ListOperatorActionsInfiniteQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  ListOperatorActionsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperatorActions>>,
+          TError,
+          Awaited<ReturnType<typeof listOperatorActions>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperatorActions>>,
+          TError,
+          Awaited<ReturnType<typeof listOperatorActions>>, QueryKey
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>>, }
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData, QueryKey, ListOperatorActionsParams['cursor']>>, }
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> } {
+
+  const queryOptions = getListOperatorActionsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listOperatorActions>>, ListOperatorActionsParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListOperatorActionsQueryOptions = <TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(params?: ListOperatorActionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperatorActionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperatorActions>>> = ({ signal }) => listOperatorActions(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> }
+}
+
+export type ListOperatorActionsQueryResult = NonNullable<Awaited<ReturnType<typeof listOperatorActions>>>
+export type ListOperatorActionsQueryError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse
+
+
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params: undefined |  ListOperatorActionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperatorActions>>,
+          TError,
+          Awaited<ReturnType<typeof listOperatorActions>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperatorActions>>,
+          TError,
+          Awaited<ReturnType<typeof listOperatorActions>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> }
+/**
+ * Kept for a year. Nothing changes or deletes one before then.
+ * @summary What operators have done in this service, newest first (operators only)
+ */
+export function useListOperatorActions<TData = Awaited<ReturnType<typeof listOperatorActions>>, TError = ValidationFailedResponse | UnauthorizedResponse | NotOperatorResponse>(
+ params?: ListOperatorActionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperatorActions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> } {
+
+  const queryOptions = getListOperatorActionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperatorActions>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

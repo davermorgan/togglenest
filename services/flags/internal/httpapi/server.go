@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
@@ -144,6 +145,7 @@ type server struct {
 	log         *slog.Logger
 	evaluations metric.Int64Counter
 	changes     metric.Int64Counter
+	actions     metric.Int64Counter
 }
 
 func newServer(svc *flags.Service, log *slog.Logger) (*server, error) {
@@ -154,6 +156,9 @@ func newServer(svc *flags.Service, log *slog.Logger) (*server, error) {
 		return nil, err
 	}
 	if s.changes, err = m.Int64Counter("togglenest.flags.changes", metric.WithUnit("{change}"), metric.WithDescription("Flags made, changed and deleted, by what happened.")); err != nil {
+		return nil, err
+	}
+	if s.actions, err = m.Int64Counter("togglenest.flags.operator.actions", metric.WithUnit("{action}"), metric.WithDescription("Things operators did, by action.")); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -430,7 +435,14 @@ func (s *server) DeleteFlag(ctx context.Context, req api.DeleteFlagRequestObject
 // SDK keys.
 
 func sdkKeyOut(k flags.SDKKey) api.SdkKey {
-	return api.SdkKey{Id: k.ID, Environment: k.Environment, Name: k.Name, Hint: k.Hint, CreatedAt: k.CreatedAt}
+	out := api.SdkKey{Id: k.ID, Environment: k.Environment, Name: k.Name, Hint: k.Hint, CreatedAt: k.CreatedAt}
+	if k.Revoked != nil {
+		out.Revoked = &struct {
+			At     time.Time `json:"at"`
+			Reason string    `json:"reason"`
+		}{At: k.Revoked.At, Reason: k.Revoked.Reason}
+	}
+	return out
 }
 
 func (s *server) ListSdkKeys(ctx context.Context, req api.ListSdkKeysRequestObject) (api.ListSdkKeysResponseObject, error) {

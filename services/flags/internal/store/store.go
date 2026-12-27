@@ -34,6 +34,8 @@ type Store struct {
 	projects *mongo.Collection
 	flags    *mongo.Collection
 	keys     *mongo.Collection
+	actions  *mongo.Collection
+	client   *mongo.Client
 }
 
 var _ flags.Store = (*Store)(nil)
@@ -41,7 +43,10 @@ var _ flags.Store = (*Store)(nil)
 // New uses database db on client. Call EnsureIndexes before serving.
 func New(client *mongo.Client, db string) *Store {
 	d := client.Database(db)
-	return &Store{projects: d.Collection("projects"), flags: d.Collection("flags"), keys: d.Collection("sdkKeys")}
+	return &Store{
+		projects: d.Collection("projects"), flags: d.Collection("flags"), keys: d.Collection("sdkKeys"),
+		actions: d.Collection("operatorActions"), client: client,
+	}
 }
 
 // EnsureIndexes creates the indexes the queries need. It's safe to run on
@@ -62,6 +67,11 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "projectId", Value: 1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("project")},
 	}); err != nil {
 		return fmt.Errorf("SDK keys indexes: %w", err)
+	}
+	if _, err := s.actions.Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys: bson.D{{Key: "at", Value: 1}}, Options: options.Index().SetName("expired").SetExpireAfterSeconds(int32(flags.ActionsKeptFor.Seconds())),
+	}); err != nil {
+		return fmt.Errorf("operator actions index: %w", err)
 	}
 	return nil
 }
@@ -128,6 +138,10 @@ type keyDoc struct {
 	Hint        string    `bson:"hint"`
 	Hash        string    `bson:"hash"`
 	CreatedAt   time.Time `bson:"createdAt"`
+	// Set together, when an operator revokes it. Its hash is changed too, so
+	// that nothing that looks keys up by their hash can miss it.
+	RevokedAt     *time.Time `bson:"revokedAt,omitempty"`
+	RevokedReason string     `bson:"revokedReason,omitempty"`
 }
 
 func (s *Store) CreateProject(ctx context.Context, p flags.Project) error {
@@ -427,7 +441,11 @@ func toKey(d keyDoc) (flags.SDKKey, error) {
 	if err != nil {
 		return flags.SDKKey{}, fmt.Errorf("SDK key %s's project ID: %w", d.ID, err)
 	}
-	return flags.SDKKey{ID: id, ProjectID: project, Environment: d.Environment, Name: d.Name, Hint: d.Hint, Hash: d.Hash, CreatedAt: d.CreatedAt}, nil
+	k := flags.SDKKey{ID: id, ProjectID: project, Environment: d.Environment, Name: d.Name, Hint: d.Hint, Hash: d.Hash, CreatedAt: d.CreatedAt}
+	if d.RevokedAt != nil {
+		k.Revoked = &flags.Revocation{At: *d.RevokedAt, Reason: d.RevokedReason}
+	}
+	return k, nil
 }
 
 func (s *Store) SDKKeys(ctx context.Context, projectID uuid.UUID) ([]flags.SDKKey, error) {
@@ -451,8 +469,12 @@ func (s *Store) SDKKeys(ctx context.Context, projectID uuid.UUID) ([]flags.SDKKe
 }
 
 func (s *Store) SDKKeyByHash(ctx context.Context, hash string) (flags.SDKKey, error) {
+	return s.oneKey(ctx, bson.M{"hash": hash})
+}
+
+func (s *Store) oneKey(ctx context.Context, filter bson.M) (flags.SDKKey, error) {
 	var d keyDoc
-	err := s.keys.FindOne(ctx, bson.M{"hash": hash}).Decode(&d)
+	err := s.keys.FindOne(ctx, filter).Decode(&d)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return flags.SDKKey{}, flags.ErrNotFound
 	}

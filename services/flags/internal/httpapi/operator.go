@@ -5,6 +5,11 @@ import (
 	"errors"
 	"slices"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/davermorgan/togglenest/libs/go/caller"
+	"github.com/davermorgan/togglenest/libs/go/telemetry"
 	"github.com/davermorgan/togglenest/services/flags/internal/api"
 	"github.com/davermorgan/togglenest/services/flags/internal/flags"
 )
@@ -79,4 +84,52 @@ func (s *server) GetUsage(ctx context.Context, req api.GetUsageRequestObject) (a
 		return nil, err
 	}
 	return api.GetUsage200JSONResponse{WithProject: u.WithProject, WithSdkKey: u.WithSDKKey}, nil
+}
+
+// FindSdkKey never logs the secret, nor says anything of it in an error.
+func (s *server) FindSdkKey(ctx context.Context, req api.FindSdkKeyRequestObject) (api.FindSdkKeyResponseObject, error) {
+	k, p, err := s.svc.FindSDKKey(ctx, req.Body.Secret)
+	if errors.Is(err, flags.ErrNotFound) {
+		return api.FindSdkKey404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse: nf}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.FindSdkKey200JSONResponse{Key: sdkKeyOut(k), Project: project(p)}, nil
+}
+
+func (s *server) RevokeAnySdkKey(ctx context.Context, req api.RevokeAnySdkKeyRequestObject) (api.RevokeAnySdkKeyResponseObject, error) {
+	ctx = telemetry.With(ctx, SDKKeyID.String(req.SdkKeyId.String()))
+	by, _ := caller.FromContext(ctx)
+	k, err := s.svc.RevokeAnySDKKey(ctx, by, req.SdkKeyId, req.Body.Reason)
+	switch {
+	case errors.Is(err, flags.ErrNotFound):
+		return api.RevokeAnySdkKey404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse: nf}, nil
+	case errors.Is(err, flags.ErrAlreadyRevoked):
+		return api.RevokeAnySdkKey409ApplicationProblemPlusJSONResponse(alreadyRevoked()), nil
+	case err != nil:
+		return nil, err
+	}
+	s.actions.Add(ctx, 1, metric.WithAttributes(attribute.String("togglenest.operator.action", string(flags.SDKKeyRevoked))))
+	s.log.InfoContext(ctx, "SDK key revoked by an operator")
+	return api.RevokeAnySdkKey200JSONResponse(sdkKeyOut(k)), nil
+}
+
+func (s *server) ListOperatorActions(ctx context.Context, req api.ListOperatorActionsRequestObject) (api.ListOperatorActionsResponseObject, error) {
+	limit, cursor := page(req.Params.Limit, req.Params.Cursor, 50)
+	as, err := s.svc.Actions(ctx, limit, cursor)
+	if errors.Is(err, flags.ErrInvalidCursor) {
+		return api.ListOperatorActions400ApplicationProblemPlusJSONResponse{ValidationFailedApplicationProblemPlusJSONResponse: bad(invalidCursor())}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := api.ListOperatorActions200JSONResponse{Items: make([]api.OperatorAction, 0, len(as.Items)), NextCursor: nextCursor(as.NextCursor)}
+	for _, a := range as.Items {
+		o := api.OperatorAction{Id: a.ID, Action: string(a.Name), At: a.At, Reason: &a.Reason}
+		o.Operator.Id = a.OperatorID
+		o.Target.Type, o.Target.Id = a.Target.Type, a.Target.ID
+		out.Items = append(out.Items, o)
+	}
+	return out, nil
 }

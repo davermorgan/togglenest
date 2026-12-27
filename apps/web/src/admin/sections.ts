@@ -3,6 +3,7 @@ import { Account, Accounts } from "./Accounts";
 import { InviteCodes } from "./InviteCodes";
 import { Organisation, Organisations } from "./Organisations";
 import { Record } from "./Record";
+import { LeakedKeys } from "./LeakedKeys";
 
 export interface Section {
   /** Its path under /admin. */
@@ -32,5 +33,6 @@ export const sections: Section[] = [
     detail: { path: ":organisationId", Page: Organisation },
   },
   { path: "invite-codes", label: "Invite codes", about: "Let people into the beta, and see who joined.", Page: InviteCodes },
+  { path: "sdk-keys", label: "SDK keys", about: "Find a leaked key from its secret, and revoke it.", Page: LeakedKeys },
   { path: "record", label: "Record", about: "What operators have done, for the last year.", Page: Record },
 ];
