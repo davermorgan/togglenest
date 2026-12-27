@@ -88,7 +88,7 @@ func (s *Service) CreateTeamInvite(ctx context.Context, caller string, organisat
 	}
 	err = withNewCode(func(c string) error {
 		i.Code = c
-		return s.store.CreateTeamInvite(ctx, i)
+		return s.store.CreateTeamInvite(ctx, i, s.opts.MaxMembers)
 	})
 	if err != nil {
 		return TeamInvite{}, fmt.Errorf("create team invite: %w", err)
@@ -122,5 +122,5 @@ func (s *Service) AcceptTeamInvite(ctx context.Context, caller, code string) (Me
 	if code == "" {
 		return Membership{}, ErrInviteInvalid
 	}
-	return s.store.AcceptTeamInvite(ctx, caller, code, s.opts.Now().UTC())
+	return s.store.AcceptTeamInvite(ctx, caller, code, s.opts.Now().UTC(), s.opts.MaxMembers)
 }

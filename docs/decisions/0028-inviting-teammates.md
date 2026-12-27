@@ -1,6 +1,6 @@
 # 0028. Inviting teammates to an organisation
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 
 ## Context
@@ -17,7 +17,8 @@ Joining Togglenest itself is by invite code while it's in private beta. A teamma
 - Someone who has **already joined** uses it from the web app (`POST /me/organisations`).
 - Someone **new** types it where an invite code goes (`POST /me`). It counts as their invitation to Togglenest, even while sign-up is by invitation, and they join the team's organisation as well as getting their own. Their own comes second, so the web app opens the team's.
 - Using a team invite deletes it. Unused ones are deleted when they expire. Owners can list and withdraw them.
-- At most 20 invites waiting and 100 members in an organisation. That bounds how far a beta can spread through one organisation, and means neither list needs pages.
+- At most 20 invites waiting and 100 members in an organisation, so neither list needs pages.
+- A deployment can allow fewer: `IDENTITY_MAX_MEMBERS` counts members and the invites waiting. The hosted beta sets **6**: an owner and **5 invites**. An invite that's withdrawn or expires, or someone leaving, frees its place.
 
 ### Members and roles
 
@@ -33,7 +34,7 @@ Each change to who's in an organisation is a transaction that also writes to the
 
 ## Consequences
 
-- Beta users can bring people in without an operator. An operator who wants to know who joined can't see team invites yet: that's for the admin console (#35).
+- Beta users can bring people in without an operator: 5 each. Whoever they invite gets an organisation of their own with 5 more, so the limit slows the beta's spread but doesn't stop it. An operator who wants to know who joined can't see team invites yet: that's for the admin console (#35).
 - An unknown code is now refused even where none is needed (open sign-up, operators), rather than ignored, so a teammate with an expired code finds out.
 - The hosted service's privacy notice has to say that teammates see your display name and role.
 - Deleting an organisation, renaming one, and making a second one aren't covered here.

@@ -137,6 +137,8 @@ func (s *server) CreateTeamInvite(ctx context.Context, req api.CreateTeamInviteR
 		return api.CreateTeamInvite403ApplicationProblemPlusJSONResponse{NotOwnerApplicationProblemPlusJSONResponse: notOwnerResponse()}, nil
 	case errors.Is(err, accounts.ErrTooManyInvites):
 		return api.CreateTeamInvite409ApplicationProblemPlusJSONResponse(tooManyInvites()), nil
+	case errors.Is(err, accounts.ErrOrganisationFull):
+		return api.CreateTeamInvite409ApplicationProblemPlusJSONResponse(noRoomToInvite()), nil
 	case err != nil:
 		return nil, err
 	}

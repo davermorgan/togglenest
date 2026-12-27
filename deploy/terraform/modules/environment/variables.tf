@@ -47,6 +47,17 @@ variable "sign_up" {
   }
 }
 
+variable "max_members" {
+  description = "How many people an organisation can have, counting invites waiting: 1 to 100 (ADR 0028)."
+  type        = number
+  default     = 100
+
+  validation {
+    condition     = var.max_members >= 1 && var.max_members <= 100
+    error_message = "max_members is from 1 to 100."
+  }
+}
+
 variable "operators" {
   description = "Subs of the people who run the deployment: they join without a code and make invite codes."
   type        = list(string)

@@ -260,7 +260,10 @@ paths:
         "404":
           $ref: "#/components/responses/NotMember"
         "409":
-          description: "There are 20 waiting already (`too_many_invites`): withdraw one first."
+          description: |
+            `too_many_invites`: there are 20 waiting already.
+            `organisation_full`: the members and the invites waiting come to
+            the most this deployment allows. Withdraw an invite first.
           content:
             application/problem+json:
               schema:

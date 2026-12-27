@@ -215,7 +215,7 @@ func (s *Store) Join(ctx context.Context, j accounts.Joining) (*accounts.Members
 			return err
 		}
 		if j.InviteCode != "" {
-			m, err := s.acceptTeamInvite(ctx, j.Account.ID, j.InviteCode, j.Account.CreatedAt)
+			m, err := s.acceptTeamInvite(ctx, j.Account.ID, j.InviteCode, j.Account.CreatedAt, j.MaxMembers)
 			switch {
 			case err == nil:
 				team = &m

@@ -75,6 +75,8 @@ jobs:
           TF_VAR_api_domain_name: ${{ vars.API_DOMAIN_NAME }}
           TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
           TF_VAR_sign_up: ${{ vars.SIGN_UP || 'invite' }}
+          # An owner and 5 people they invite, for the beta (ADR 0028).
+          TF_VAR_max_members: ${{ vars.MAX_MEMBERS || '6' }}
           TF_VAR_ses_email: ${{ vars.SES_EMAIL == 'true' }}
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
           # Dev's pages ask for it (ADR 0019); envs/prod doesn't read it.

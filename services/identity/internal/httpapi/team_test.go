@@ -211,13 +211,33 @@ func TestTeamLimits(t *testing.T) {
 	}
 	expect(t, "one invite too many", h.do(t, operator, http.MethodPost, orgPath(org, "invites"), map[string]any{"role": "member"}), http.StatusConflict, "too_many_invites")
 
-	// Fill it up, all but one place.
-	for n := 1; n < accounts.MaxMembers-1; n++ {
-		i := n % len(codes)
-		h.join(t, fmt.Sprintf("user-%d", n), "User", codes[i])
+}
+
+// The hosted beta's limit: an owner and five people they invited.
+func TestMaxMembers(t *testing.T) {
+	h := newHarnessWith(t, accounts.Options{SignUp: accounts.Open, MaxMembers: 6})
+	org := h.join(t, operator, "Ops", "").Organisations[0].Id
+	invite := func() servicetest.Response {
+		return h.do(t, operator, http.MethodPost, orgPath(org, "invites"), map[string]any{"role": "member"})
+	}
+	codes := make([]string, 5)
+	for i := range codes {
 		codes[i] = h.teamInvite(t, operator, org, "member").Code
 	}
-	// Two people after the last place: one gets it.
+	expect(t, "a sixth invite", invite(), http.StatusConflict, "organisation_full")
+	h.join(t, sam, "Sam", codes[0])
+	expect(t, "still five invited", invite(), http.StatusConflict, "organisation_full")
+	// Removing someone makes room.
+	expect(t, "remove", h.do(t, operator, http.MethodDelete, orgPath(org, "members/"+h.members(t, operator, org)[1].Id), nil), http.StatusNoContent, "")
+	h.teamInvite(t, operator, org, "member")
+}
+
+// Lowering the limit leaves more invites waiting than there's room for.
+func TestTheLastPlaceGoesToOnePerson(t *testing.T) {
+	h := newHarness(t, accounts.Open)
+	org := h.join(t, operator, "Ops", "").Organisations[0].Id
+	codes := []string{h.teamInvite(t, operator, org, "member").Code, h.teamInvite(t, operator, org, "member").Code, h.teamInvite(t, operator, org, "member").Code}
+	h = h.with(t, accounts.Options{SignUp: accounts.Open, MaxMembers: 2})
 	var wg sync.WaitGroup
 	got := make([]servicetest.Response, 2)
 	for i := range got {
@@ -233,7 +253,7 @@ func TestTeamLimits(t *testing.T) {
 	expect(t, "too late", got[1], http.StatusConflict, "organisation_full")
 	h.join(t, sam, "Sam", "")
 	expect(t, "full", h.do(t, sam, http.MethodPost, "/identity/me/organisations", map[string]any{"code": codes[2]}), http.StatusConflict, "organisation_full")
-	if n := len(h.members(t, operator, org)); n != accounts.MaxMembers {
+	if n := len(h.members(t, operator, org)); n != 2 {
 		t.Errorf("%d members", n)
 	}
 }

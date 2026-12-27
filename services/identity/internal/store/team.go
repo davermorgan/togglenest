@@ -146,7 +146,7 @@ func (s *Store) RemoveMember(ctx context.Context, organisationID uuid.UUID, memb
 	})
 }
 
-func (s *Store) CreateTeamInvite(ctx context.Context, i accounts.TeamInvite) error {
+func (s *Store) CreateTeamInvite(ctx context.Context, i accounts.TeamInvite, maxMembers int) error {
 	org := i.OrganisationID.String()
 	err := s.inTransaction(ctx, func(ctx context.Context) error {
 		if err := s.lockOrganisation(ctx, org); err != nil {
@@ -158,6 +158,13 @@ func (s *Store) CreateTeamInvite(ctx context.Context, i accounts.TeamInvite) err
 		}
 		if waiting >= accounts.MaxTeamInvites {
 			return accounts.ErrTooManyInvites
+		}
+		members, err := s.memberships.CountDocuments(ctx, bson.M{"organisationId": org})
+		if err != nil {
+			return err
+		}
+		if members+waiting >= int64(maxMembers) {
+			return accounts.ErrOrganisationFull
 		}
 		_, err = s.teamInvites.InsertOne(ctx, teamInviteDoc{
 			ID: i.ID.String(), OrganisationID: org, Code: i.Code, Role: string(i.Role), Note: i.Note,
@@ -206,11 +213,11 @@ func (s *Store) DeleteTeamInvite(ctx context.Context, organisationID, inviteID u
 	return nil
 }
 
-func (s *Store) AcceptTeamInvite(ctx context.Context, accountID, code string, at time.Time) (accounts.Membership, error) {
+func (s *Store) AcceptTeamInvite(ctx context.Context, accountID, code string, at time.Time, maxMembers int) (accounts.Membership, error) {
 	var m accounts.Membership
 	err := s.inTransaction(ctx, func(ctx context.Context) error {
 		var err error
-		m, err = s.acceptTeamInvite(ctx, accountID, code, at)
+		m, err = s.acceptTeamInvite(ctx, accountID, code, at, maxMembers)
 		return err
 	})
 	return m, err
@@ -218,7 +225,7 @@ func (s *Store) AcceptTeamInvite(ctx context.Context, accountID, code string, at
 
 // acceptTeamInvite does the work of AcceptTeamInvite, in the caller's
 // transaction. ErrInviteInvalid means nothing was written.
-func (s *Store) acceptTeamInvite(ctx context.Context, accountID, code string, at time.Time) (accounts.Membership, error) {
+func (s *Store) acceptTeamInvite(ctx context.Context, accountID, code string, at time.Time, maxMembers int) (accounts.Membership, error) {
 	var i teamInviteDoc
 	err := s.teamInvites.FindOneAndDelete(ctx, bson.M{"code": code, "expiresAt": bson.M{"$gt": at}}).Decode(&i)
 	if errors.Is(err, mongo.ErrNoDocuments) {
@@ -240,7 +247,7 @@ func (s *Store) acceptTeamInvite(ctx context.Context, accountID, code string, at
 	if n, err = s.memberships.CountDocuments(ctx, bson.M{"organisationId": i.OrganisationID}); err != nil {
 		return accounts.Membership{}, err
 	}
-	if n >= accounts.MaxMembers {
+	if n >= int64(maxMembers) {
 		return accounts.Membership{}, accounts.ErrOrganisationFull
 	}
 	d := membershipDoc{ID: bson.NewObjectID(), OrganisationID: i.OrganisationID, AccountID: accountID, Role: i.Role, CreatedAt: at}

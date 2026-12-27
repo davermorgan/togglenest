@@ -28,7 +28,7 @@ func (f *fakeStore) accept(accountID, code string, at time.Time) (accounts.Membe
 	return m, nil
 }
 
-func (f *fakeStore) AcceptTeamInvite(_ context.Context, accountID, code string, at time.Time) (accounts.Membership, error) {
+func (f *fakeStore) AcceptTeamInvite(_ context.Context, accountID, code string, at time.Time, _ int) (accounts.Membership, error) {
 	return f.accept(accountID, code, at)
 }
 
@@ -64,7 +64,7 @@ func (f *fakeStore) RemoveMember(_ context.Context, org uuid.UUID, id string) er
 	return nil
 }
 
-func (f *fakeStore) CreateTeamInvite(_ context.Context, i accounts.TeamInvite) error {
+func (f *fakeStore) CreateTeamInvite(_ context.Context, i accounts.TeamInvite, _ int) error {
 	if f.fail != nil {
 		return f.fail
 	}

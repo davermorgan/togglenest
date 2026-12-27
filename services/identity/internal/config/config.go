@@ -26,6 +26,9 @@ type Config struct {
 	// Operators: IDENTITY_OPERATORS, comma-separated subs of the people who
 	// run this deployment. They can join without a code, and make codes.
 	Operators []string
+	// MaxMembers: IDENTITY_MAX_MEMBERS, how many people an organisation can
+	// have, from 1 to 100 (default), counting invites waiting (ADR 0028).
+	MaxMembers int
 	// LogLevel is debug, info, warn or error. LOG_LEVEL, default info.
 	LogLevel slog.Level
 }
@@ -37,6 +40,7 @@ func Load(getenv func(string) string) (Config, error) {
 		MongoURI:      getenv("MONGODB_URI"),
 		MongoDatabase: getenv("MONGODB_DATABASE"),
 		SignUp:        accounts.ByInvite,
+		MaxMembers:    accounts.MaxMembers,
 		LogLevel:      slog.LevelInfo,
 	}
 	var errs []error
@@ -59,6 +63,13 @@ func Load(getenv func(string) string) (Config, error) {
 		c.SignUp = v
 	default:
 		errs = append(errs, fmt.Errorf("IDENTITY_SIGN_UP %q isn't invite or open", v))
+	}
+	if v := getenv("IDENTITY_MAX_MEMBERS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > accounts.MaxMembers {
+			errs = append(errs, fmt.Errorf("IDENTITY_MAX_MEMBERS %q isn't a number from 1 to %d", v, accounts.MaxMembers))
+		}
+		c.MaxMembers = n
 	}
 	for sub := range strings.SplitSeq(getenv("IDENTITY_OPERATORS"), ",") {
 		sub = strings.TrimSpace(sub)

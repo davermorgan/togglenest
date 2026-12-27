@@ -83,8 +83,8 @@ type TeamInvite struct {
 	ExpiresAt      time.Time
 }
 
-// Limits on an organisation, so neither list needs pages and a private beta
-// can only spread so far through one (ADR 0028).
+// Limits on an organisation, so neither list needs pages (ADR 0028). A
+// deployment can set a lower limit on members: Options.MaxMembers.
 const (
 	MaxMembers     = 100
 	MaxTeamInvites = 20
@@ -99,6 +99,8 @@ type Joining struct {
 	// invite's or an invite code. The store uses it only if it's unused and
 	// unexpired at Account.CreatedAt.
 	InviteCode string
+	// MaxMembers is how many a team invite's organisation may have.
+	MaxMembers int
 }
 
 // Page is a page of a list, newest first.
@@ -134,8 +136,10 @@ type Store interface {
 	RemoveMember(ctx context.Context, organisationID uuid.UUID, memberID string) error
 
 	// CreateTeamInvite saves a new invite. It returns ErrTooManyInvites if
-	// MaxTeamInvites are waiting at its CreatedAt, and ErrCodeTaken.
-	CreateTeamInvite(ctx context.Context, i TeamInvite) error
+	// MaxTeamInvites are waiting at its CreatedAt, ErrOrganisationFull if
+	// the members and the invites waiting come to maxMembers, and
+	// ErrCodeTaken.
+	CreateTeamInvite(ctx context.Context, i TeamInvite, maxMembers int) error
 	// TeamInvites lists the invites that can still be used at now, newest
 	// first.
 	TeamInvites(ctx context.Context, organisationID uuid.UUID, now time.Time) ([]TeamInvite, error)
@@ -144,7 +148,7 @@ type Store interface {
 	// AcceptTeamInvite uses up the invite and makes the membership, all or
 	// nothing. It returns ErrInviteInvalid, ErrAlreadyMember or
 	// ErrOrganisationFull.
-	AcceptTeamInvite(ctx context.Context, accountID, code string, at time.Time) (Membership, error)
+	AcceptTeamInvite(ctx context.Context, accountID, code string, at time.Time, maxMembers int) (Membership, error)
 
 	// CreateInviteCode saves a new code. It returns ErrCodeTaken if the code
 	// exists, which is vanishingly rare.

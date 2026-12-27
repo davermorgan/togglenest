@@ -69,6 +69,11 @@ func organisationFull() api.Problem {
 	return problem(http.StatusConflict, "organisation_full", "That organisation has no room for anyone else")
 }
 
+// noRoomToInvite is organisationFull for the owner inviting someone.
+func noRoomToInvite() api.Problem {
+	return problem(http.StatusConflict, "organisation_full", "There's no room for anyone else, counting the invites waiting")
+}
+
 func tooManyInvites() api.Problem {
 	return problem(http.StatusConflict, "too_many_invites", "Too many invites are waiting: withdraw one first")
 }

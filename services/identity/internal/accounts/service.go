@@ -29,6 +29,9 @@ type Options struct {
 	// Operators are the subs of the accounts that run the deployment: they
 	// can always join, and they make invite codes.
 	Operators []string
+	// MaxMembers is how many people an organisation can have, counting team
+	// invites that are waiting; the constant MaxMembers if 0.
+	MaxMembers int
 	// Now is the clock; time.Now if nil.
 	Now func() time.Time
 }
@@ -42,6 +45,9 @@ type Service struct {
 func NewService(store Store, opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
+	}
+	if opts.MaxMembers == 0 {
+		opts.MaxMembers = MaxMembers
 	}
 	if opts.SignUp == "" {
 		opts.SignUp = ByInvite
@@ -101,6 +107,7 @@ func (s *Service) Join(ctx context.Context, caller string, in JoinInput) (Accoun
 		Organisation: Organisation{ID: orgID, Name: orgName, CreatedAt: now},
 		Membership:   Membership{OrganisationID: orgID, OrganisationName: orgName, AccountID: caller, Role: Owner, CreatedAt: now},
 		InviteCode:   code,
+		MaxMembers:   s.opts.MaxMembers,
 	}
 	if code != "" {
 		// Memberships are listed oldest first. If the code is a team
